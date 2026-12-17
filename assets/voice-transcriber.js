@@ -1,12 +1,11 @@
 (()=>{
 "use strict";
 const engine=["https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js",5804767,"29504515526e974f4cb053cf08811c4de5fb2a74007c0a5a957db50eaa8d5d0c"];
-const model=["https://huggingface.co/rhasspy/vosk-models/resolve/e7ac2109d134b5f2404ba95389b2fb51916d4cab/ru/vosk-model-small-ru-0.22.zip",46236750,"961d5ff98a17f4aa6de69864d0aa71fa5bac682301d2b5d17a3f24c5c99a46d4",true];
-const legacy=["https://raw.githubusercontent.com/ccoreilly/vosk-browser/49772cd2fb0da14645cb73cea431a2ce6c6e90d0/models/vosk-model-small-ru-0.4.tar.gz",40810065,"b855cf79a513023af4090739caa407203754d7db98ccb3b8d4162f5d7f6a3f8e"];
+const model=["https://raw.githubusercontent.com/ccoreilly/vosk-browser/49772cd2fb0da14645cb73cea431a2ce6c6e90d0/models/vosk-model-small-ru-0.4.tar.gz",40810065,"b855cf79a513023af4090739caa407203754d7db98ccb3b8d4162f5d7f6a3f8e"];
 const Decode=window.OfflineAudioContext||window.webkitOfflineAudioContext;
 if(!Decode||!window.WebAssembly||!window.crypto?.subtle||!window.MessageChannel)return;
-async function asset([url,size,sha,redirect],signal){
- const r=await fetch(url,{signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:redirect?"follow":"error",cache:"force-cache"});
+async function asset([url,size,sha],signal){
+ const r=await fetch(url,{signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"force-cache"});
  if(!r.ok||!r.body)throw new Error("asset");
  const result=new Uint8Array(size),reader=r.body.getReader();let written=0;
  try{for(;;){const next=await reader.read();if(next.done)break;
@@ -17,12 +16,6 @@ async function asset([url,size,sha,redirect],signal){
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",result)),x=>x.toString(16).padStart(2,"0")).join("");
  if(hash!==sha)throw new Error("hash");
  return result.buffer;
-}
-async function loadModel(signal){
- try{
-  new DecompressionStream("deflate-raw");
-  return await asset(model,signal);
- }catch(e){signal.throwIfAborted();return await asset(legacy,signal);}
 }
 async function pcm(clip){const ctx=new Decode(1,1,16000);
  const b=await ctx.decodeAudioData(await clip.arrayBuffer());
@@ -61,7 +54,7 @@ async function run(clip,signal,onStatus=()=>{}){
  const deadline=setTimeout(()=>child.abort(new Error("timeout")),240000);
  try{
   onStatus("Загружаю модель для расшифровки…");
-  const data=await Promise.all([asset(engine,child.signal),loadModel(child.signal),pcm(clip)]);
+  const data=await Promise.all([asset(engine,child.signal),asset(model,child.signal),pcm(clip)]);
   return await recognize(data,child.signal,onStatus);
  }finally{clearTimeout(deadline);signal.removeEventListener("abort",abort);child.abort();}
 }

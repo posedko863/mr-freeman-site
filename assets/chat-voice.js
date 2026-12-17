@@ -1,10 +1,6 @@
 (()=>{
 "use strict";
 const maxSeconds=120,limit=maxSeconds*1000,max=786432,formats=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"],allowed=/^audio\/(?:webm|ogg|mp4)$/;
-const timeLabel=value=>{
- const n=Number.isFinite(value)?Math.max(0,Math.floor(value)):0;
- return Math.floor(n/60)+":"+String(n%60).padStart(2,"0");
-};
 const mime=x=>String(x||"").toLowerCase().split(";")[0];
 function describe(v){const d=Number(v?.duration),m=mime(v?.mime);return Number.isFinite(d)&&d>0&&d<=maxSeconds&&allowed.test(m)?{duration:d,mime:m}:null;}
 const rates=[1,1.5,2];
@@ -101,8 +97,8 @@ function create(o){
    };
    run.rec.onerror=()=>{if(s===run){reset("Не удалось записать звук.");sync();}};
    run.rec.start(250);run.stop=setTimeout(finish,limit);startMeter(run);
-   run.tick=setInterval(()=>{note.textContent="Запись: "+timeLabel(Math.min(maxSeconds,(performance.now()-run.started)/1000))+" / "+timeLabel(maxSeconds);},500);
-   note.textContent="Запись: 0:00 / "+timeLabel(maxSeconds);sync();
+   run.tick=setInterval(()=>{note.textContent="Запись: "+Math.min(maxSeconds,Math.floor((performance.now()-run.started)/1000))+" / "+maxSeconds+" с";},500);
+   note.textContent="Запись: 0 / "+maxSeconds+" с";sync();
   }catch{tracks(stream);if(s===run){reset("Микрофон недоступен или нет разрешения.");sync();}}
  }
  function finish(){
@@ -129,19 +125,8 @@ function create(o){
   const wrap=el("div");wrap.className="chat-voice-play";
   const audio=el("audio");audio.controls=true;audio.preload="none";audio.hidden=true;audio.setAttribute("aria-label","Голосовое сообщение");
   const speed=speeds(audio);
-  const clock=el("small");clock.className="chat-voice-clock";clock.hidden=true;
-  clock.setAttribute("aria-label","Прослушано / длительность голосового");
-  function updateClock(){
-   const duration=audio.duration;
-   // Native controls already show elapsed and total when the container has duration metadata.
-   clock.hidden=audio.hidden||(Number.isFinite(duration)&&duration>0);
-   const total=Math.min(maxSeconds,Math.max(1,Math.round(v.duration)));
-   const elapsed=audio.ended?total:Math.min(total,Math.max(0,Number(audio.currentTime)||0));
-   clock.textContent=timeLabel(elapsed)+" / "+timeLabel(total);
-  }
-  for(const event of ["loadedmetadata","durationchange","timeupdate","seeking","ended"])audio.addEventListener(event,updateClock);
   const msg=el("span");msg.setAttribute("role","status");
-  const play=button("Голосовое · "+timeLabel(Math.min(maxSeconds,Math.max(1,Math.round(v.duration)))),async()=>{
+  const play=button("Голосовое · "+Math.ceil(v.duration)+" с",async()=>{
    if(!o.canRead()||document.hidden||p.controller)return;
    if(active&&active!==p)active.audio.pause();
    const c=new AbortController();p.controller=c;play.disabled=true;msg.textContent="Загрузка…";const timeout=setTimeout(()=>c.abort(),25000);
@@ -149,13 +134,13 @@ function create(o){
     const r=await o.download(row.id,c.signal);if(!r.ok||mime(r.headers.get("Content-Type"))!==v.mime)throw Error("audio");
     const blob=await r.blob();if(players.get(node)!==p||document.hidden||!o.canRead())return;
     if(!blob.size||blob.size>max)throw Error("size");
-    p.blob=blob;p.url=URL.createObjectURL(blob);audio.src=p.url;audio.hidden=false;updateClock();if(speed)speed.hidden=false;play.hidden=true;msg.textContent="";active=p;audio.play().catch(()=>{});
+    p.blob=blob;p.url=URL.createObjectURL(blob);audio.src=p.url;audio.hidden=false;if(speed)speed.hidden=false;play.hidden=true;msg.textContent="";active=p;audio.play().catch(()=>{});
    }catch{if(players.get(node)===p)msg.textContent="Голосовое недоступно.";}
    finally{clearTimeout(timeout);p.controller=null;play.disabled=false;}
   });
   const p={audio,controller:null,url:null,blob:null,transcription:null};players.set(node,p);
   play.classList.add("chat-voice-action");
-  const output=el("p");output.title="Автоматическая расшифровка может содержать ошибки";output.className="chat-voice-transcript";output.setAttribute("role","status");output.hidden=true;
+  const output=el("p");output.className="chat-voice-transcript";output.setAttribute("role","status");output.hidden=true;
   let transcript=null;
   const show=button("Текст",async()=>{
    if(!o.canRead()||document.hidden||players.get(node)!==p)return;
@@ -191,7 +176,7 @@ function create(o){
   show.classList.add("chat-voice-action","chat-voice-text-button");show.title="Показать текст голосового (первая загрузка около 45 МБ)";
   show.setAttribute("aria-label","Показать текст голосового");show.setAttribute("aria-expanded","false");
   audio.addEventListener("play",()=>{if(active&&active!==p)active.audio.pause();active=p;});
-  wrap.append(play,audio,show);if(speed)wrap.append(speed);wrap.append(clock,msg,output);node.append(wrap);
+  wrap.append(play,audio,show);if(speed)wrap.append(speed);wrap.append(msg,output);node.append(wrap);
  }
  function suspend(){const uncertain=s?.phase==="upload";reset(uncertain?"Не удалось подтвердить отправку. Проверь чат перед повтором.":"");sync();for(const p of players.values()){p.controller?.abort();p.transcription?.abort();p.audio.pause();}}
  document.addEventListener("visibilitychange",()=>{if(document.hidden)suspend();});window.addEventListener("pagehide",suspend);
