@@ -35,7 +35,30 @@ section{scroll-margin-top:140px}.photos{display:grid;grid-template-columns:repea
 .share-site{display:grid;justify-items:start;gap:8px;width:min(100%,590px);margin:0 0 12px}.share-site button{font:inherit;font-weight:700;min-height:46px;border-radius:12px;border:1px solid #75d9ff;background:#1c3548;color:#edf9ff;padding:9px 15px;cursor:pointer}.share-site button:hover{background:#26485f}.share-site button:focus-visible,.share-site input:focus-visible{outline:2px solid #9feaff;outline-offset:3px}.share-site input{font:inherit;width:100%;min-width:0;padding:8px;color:#f5f7ff;background:#07131d;border:1px solid #83a9bf;border-radius:8px}.share-site [role=status]{color:#bfe8ff;font-size:.9rem}.share-site [role=status]:empty{display:none}
 .site-qr{width:min(100%,330px);margin:0 0 16px;border:1px solid #75d9ff76;border-radius:12px;background:#102339;color:#edf9ff;padding:0 12px 0;scroll-margin-top:110px}.site-qr summary{display:list-item;cursor:pointer;line-height:1.3;padding:12px 0;min-height:46px;font-weight:700}.site-qr summary:focus-visible,.site-qr a:focus-visible{outline:2px solid #9feaff;outline-offset:3px}.site-qr img{display:block;width:min(100%,270px);height:auto;margin:2px 0 10px;border-radius:8px}.site-qr a{display:inline-block;padding:8px 0 13px;color:#b5eaff}
 .gallery-card{margin:0;min-width:0}.gallery-card .photo{width:100%}.gallery-card figcaption{margin:8px 3px 2px;font-size:.94rem;line-height:1.5;color:#d4e4ed}.viewer-caption{margin:10px 5px 3px;color:#eef5fa;max-width:65ch;line-height:1.5}
-</style></head>
+</style><script>(() => {
+  // Keep the public URL stable; only skip a cached copy when GitHub Pages has a newer build.
+  const current = new URL(location.href);
+  const marker = '__site_fresh';
+  const stamp = Number(current.searchParams.get(marker));
+  if (stamp && Math.abs(Date.now() - stamp) < 30000) return;
+  const loaded = Date.parse(document.lastModified);
+  if (!Number.isFinite(loaded)) return;
+  const probe = new URL(location.pathname, location.origin);
+  probe.searchParams.set('__version_check', String(Date.now()));
+  const timeout = new AbortController();
+  const stop = setTimeout(() => timeout.abort(), 4500);
+  fetch(probe, {method:'HEAD', cache:'no-store', credentials:'same-origin', signal:timeout.signal})
+    .then(response => {
+      const last = response.ok && response.headers.get('Last-Modified');
+      const available = last ? Date.parse(last) : NaN;
+      if (!Number.isFinite(available) || available <= loaded) return;
+      current.searchParams.set(marker, String(Date.now()));
+      location.replace(current.href);
+    })
+    .catch(() => {})
+    .finally(() => clearTimeout(stop));
+})();</script>
+</head>
 <body>
 <header><a class="brand" href="#top"><img src="assets/emblem.webp" alt="Эмблема Жизнь от Mr. Freeman"><span>MR. FREEMAN</span></a><nav aria-label="Основная навигация"><a href="#about">Обо мне</a><a href="#life">Моя жизнь</a><a href="#gallery">Фото</a><a href="#diary">Дневник</a><a href="#music">Музыка</a><a href="#goals">Мои цели</a><a href="#contact">Контакты</a></nav></header>
 <main id="top"><section class="hero"><div class="eyebrow">Личный сайт</div><h1>Жизнь от <span>Mr. Freeman</span></h1><p class="lead" id="tagline">Моя жизнь. Мои правила. Моя история.</p><a class="button" href="#about">Познакомиться со мной</a><nav class="quick-links" aria-label="Быстрые ссылки"><a href="#gallery">Фото</a><a href="#music">Музыка</a><a href="#irkutsk">Иркутск</a><a href="#contact">Контакты</a></nav><div class="share-site"><button type="button" id="shareSite">Поделиться сайтом</button><span id="shareStatus" role="status" aria-live="polite"></span><input id="shareLink" type="url" aria-label="Публичная ссылка на сайт" readonly hidden value="https://posedko863.github.io/mr-freeman-site/"></div><details id="site-qr" class="site-qr"><summary>QR-код сайта</summary><img src="assets/mr-freeman-qr.png" width="720" height="900" loading="lazy" decoding="async" alt="QR-код для открытия сайта «Жизнь от Mr. Freeman»"><a href="assets/mr-freeman-qr.png" download="mr-freeman-qr.png">Скачать QR-код (PNG)</a></details><div class="meta">Местное время: <span id="clock">—</span> · <span class="status" id="updateStatus">Загрузка данных…</span></div></section>
