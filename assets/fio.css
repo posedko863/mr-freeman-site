@@ -41,12 +41,9 @@
 /* Numbers stay legible without motion or gradient text. */
 .fio-heading-num{display:inline-block;white-space:nowrap;color:var(--fio-muted)}
 .fio-appendices{list-style:none}
-.fio-section .fio-appendices{padding-inline-start:0}
-.fio-appendices>li+li{margin-top:.9rem}
 .fio-appendix{scroll-margin-top:1.1rem}
 .fio-appendix:target{background:var(--fio-highlight);outline:2px solid var(--fio-focus);outline-offset:3px;border-radius:.2rem}
 .fio-appendix-index{white-space:nowrap}
-.fio-previous-codes{font-size:.9rem;color:var(--fio-muted)}
 .fio-document .fio-num{--fio-number-a:#76ff9c;--fio-number-b:#c1ffd2;--fio-number-c:#4af28c;--fio-number-glow:#66ffc675;color:var(--fio-number-a);font-weight:900;font-variant-numeric:tabular-nums;text-shadow:0 0 .5em var(--fio-number-glow);display:inline-block}
 :root[data-visitor-theme="light"] .fio-document .fio-num{--fio-number-a:#1b643a;--fio-number-b:#14562d;--fio-number-c:#0c6b45;--fio-number-glow:#36bd8466}
 @supports ((-webkit-background-clip:text) or (background-clip:text)){
