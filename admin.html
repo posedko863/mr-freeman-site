@@ -6,7 +6,15 @@ layout: null
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://verbdiztsyltevzshobd.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Админ-панель • Mr. Freeman</title><link rel="preconnect" href="https://verbdiztsyltevzshobd.supabase.co" crossorigin><link rel="stylesheet" href="assets/diary-admin.css?v={{ site.time | date: '%s' }}"><script defer src="assets/site-backup-archive.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-editor.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-team.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/diary-admin.js?v={{ site.time | date: '%s' }}"></script></head>
-<body><main><a href="./#diary">← На сайт</a><h1>Админ-панель</h1><p>Управление сайтом и комментариями</p>
+<body><main><a href="./#diary">← На сайт</a>
+<section id="admin-helper" hidden>
+<h1>Админ-панель помощника</h1>
+<p>Входи под своим аккаунтом. Здесь доступны только права, выданные Сергеем.</p>
+<p><a href="admin.html">Вход владельца</a></p>
+{% include team-cabinet.html %}
+</section>
+<div id="owner-workspace"><h1>Админ-панель</h1><p>Управление сайтом и комментариями</p>
+<p><a id="admin-helper-entry" href="admin.html?mode=helper">Вход для помощника</a></p>
 <noscript>Для входа нужен JavaScript.</noscript>
 <section id="login" class="panel"><h2 id="login-title">Вход</h2>
 <form id="login-form"><label>Логин<input id="login-name" autocomplete="username" autocapitalize="none" spellcheck="false" value="mrfreeman" maxlength="20" required></label>
@@ -50,4 +58,4 @@ layout: null
 <label>Запись дневника<select id="entries"></select></label>
 <p id="result" role="status" aria-live="polite"></p><ol id="rows"></ol>
 <button id="more" class="secondary" type="button" hidden>Показать ещё</button>
-</section></main></body></html>
+</section></div></main></body></html>

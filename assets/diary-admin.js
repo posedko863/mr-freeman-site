@@ -1,4 +1,5 @@
 (()=>{"use strict";
+if(new URLSearchParams(location.search).get("mode")==="helper")return;
 const by=id=>document.getElementById(id);
 const form=by("login-form"), loginName=by("login-name"), pass=by("password"), code=by("setup-code"), loginStatus=by("login-status"), select=by("entries"), list=by("rows"), result=by("result"), more=by("more");
 const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/diary-moderation";

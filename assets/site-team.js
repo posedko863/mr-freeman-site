@@ -79,8 +79,12 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
  return {open:()=>void load(),clear};
 };
 if(!$("team-form"))return;
+const adminHelper=$("admin-helper");
+const helperMode=Boolean(adminHelper)&&new URLSearchParams(location.search).get("mode")==="helper";
+if(adminHelper&&!helperMode)return;
+if(helperMode){$("owner-workspace").hidden=true;adminHelper.hidden=false;}
 const form=$("team-form"),work=$("team-work"),status=$("team-status"),area=$("team-roles");
-let mode="register",nonce="",token="",operation=0,proofRun=0;
+let mode=helperMode?"login":"register",nonce="",token="",operation=0,proofRun=0;
 const message=(e,fallback)=>e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?"Логин или пароль не подошли, либо доступ закрыт.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422?"Проверка не прошла. Введи новый ответ или попроси свежий код.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
 async function challenge(){
  const k=++proofRun;nonce="";$("team-answer").value="";$("team-enter").disabled=true;$("team-challenge").textContent="Загружаем проверку…";
@@ -88,14 +92,16 @@ async function challenge(){
  catch(e){if(k===proofRun)status.textContent=message(e,"Не удалось загрузить пример. Нажми «Другой пример».");}
 }
 $("team-refresh-challenge").onclick=()=>void challenge();
-$("team-switch").onclick=()=>{
- mode=mode==="login"?"register":"login";const register=mode==="register";
+function renderMode(){
+ const register=mode==="register";
  $("team-name-label").hidden=!register;$("team-name").disabled=!register;
  $("team-password").autocomplete=register?"new-password":"current-password";
  $("team-form-title").textContent=register?"Регистрация":"Вход";
  $("team-enter").textContent=register?"Создать аккаунт":"Войти";
  $("team-switch").textContent=register?"У меня уже есть аккаунт":"Создать аккаунт";
- status.textContent="";void challenge();
+}
+$("team-switch").onclick=()=>{
+ mode=mode==="login"?"register":"login";renderMode();status.textContent="";void challenge();
 };
 function leave(){const prev=token;token="";operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;$("team-password").value="";$("team-code").value="";status.textContent="Вы вышли из аккаунта.";if(prev)void request("logout",{team:prev,data:{}}).catch(()=>{});void challenge();}
 $("team-logout").onclick=leave;
@@ -159,5 +165,5 @@ form.onsubmit=async e=>{
  }catch(error){status.textContent=message(error,"Не удалось войти или создать аккаунт.");void challenge();}
  finally{$("team-switch").disabled=false;}
 };
-void challenge();
+renderMode();void challenge();
 })();
