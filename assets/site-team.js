@@ -245,6 +245,12 @@ async function challenge(){
  catch(e){if(k===proofRun)status.textContent=message(e,"Не удалось загрузить проверку. Нажми «Другая картинка».");}
 }
 $("team-refresh-challenge").onclick=()=>void challenge();
+const keepLogin=$("team-remember");
+if(keepLogin)keepLogin.onclick=()=>{
+ const keep=keepLogin.getAttribute("aria-pressed")!=="true";
+ keepLogin.setAttribute("aria-pressed",String(keep));
+ const state=$("team-remember-state");if(state)state.textContent=keep?"Включено":"Выключено";
+};
 function renderMode(){
  const register=mode==="register",reset=mode==="reset";
  $("team-name-label").hidden=!register;$("team-name").disabled=!register;
@@ -352,7 +358,7 @@ form.onsubmit=async e=>{
   if(reset){data.resetCode=$("team-reset-code").value;data.confirmPassword=$("team-new-confirm").value;}
   else if(mode==="register")data.name=$("team-name").value;
   const r=await request(reset?"reset-password":mode,{data});
-  saveSession(r.token,$("team-remember")?.checked===true);$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
+  saveSession(r.token,$("team-remember")?.getAttribute("aria-pressed")==="true");$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
   if(reset){mode="login";renderMode();}
   status.textContent=reset?"Пароль изменён. Другие сеансы завершены.":"";await dashboard();
  }catch(error){status.textContent=message(error,reset?"Не удалось сменить пароль.":"Не удалось войти или создать аккаунт.");void challenge();}
