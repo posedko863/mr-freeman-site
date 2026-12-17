@@ -151,3 +151,5 @@ button.nick{font:inherit;font-weight:850;display:inline-block;min-height:36px;ma
 .chat-voice-play>audio{flex:0 1 15rem;min-inline-size:7rem}
 .chat-voice-transcript{flex:1 0 100%;max-inline-size:100%;margin:.2rem 0;color:inherit;font-size:.85em;overflow-wrap:anywhere}
 @media(pointer:coarse){.chat-voice-play>.chat-voice-action{min-block-size:34px}}
+
+.chat-voice-clock{font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.83}
