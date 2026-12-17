@@ -1,9 +1,12 @@
+---
+layout: null
+---
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://verbdiztsyltevzshobd.supabase.co; base-uri 'none'; form-action 'none'">
-<title>Админ-панель • Mr. Freeman</title><link rel="stylesheet" href="assets/diary-admin.css"><script defer src="assets/diary-admin.js"></script></head>
-<body><main><a href="./#diary">← На сайт</a><h1>Админ-панель</h1><p>Управление комментариями дневника</p>
+<title>Админ-панель • Mr. Freeman</title><link rel="stylesheet" href="assets/diary-admin.css?v={{ site.time | date: '%s' }}"><script defer src="assets/site-editor.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/diary-admin.js?v={{ site.time | date: '%s' }}"></script></head>
+<body><main><a href="./#diary">← На сайт</a><h1>Админ-панель</h1><p>Управление сайтом и комментариями</p>
 <noscript>Для входа нужен JavaScript.</noscript>
 <section id="login" class="panel"><h2 id="login-title">Вход</h2>
 <form id="login-form"><label>Логин<input id="login-name" autocomplete="username" autocapitalize="none" spellcheck="false" value="mrfreeman" maxlength="20" required></label>
@@ -12,7 +15,11 @@
 <p id="setup-help" hidden>Придумай пароль не короче 12 символов. Ключ используется один раз.</p>
 <button id="login-button" type="submit">Войти</button> <button id="setup-mode" class="secondary" type="button">Первый вход</button>
 <p id="login-status" role="status" aria-live="polite"></p></form></section>
-<section id="moderation" class="panel" hidden><div class="bar"><h2>Комментарии</h2><button id="logout" type="button" class="secondary">Выйти</button></div>
+<div id="admin-tabs" class="panel bar" hidden aria-label="Разделы админ-панели"><div><button id="tab-content" type="button" class="secondary" aria-pressed="true">Сайт</button> <button id="tab-comments" type="button" class="secondary" aria-pressed="false">Комментарии</button></div><button id="logout" type="button" class="secondary">Выйти</button></div>
+<section id="site-editor" class="panel" hidden><h2>Содержимое сайта</h2><p>Черновик виден только тебе. На сайте изменения появятся после публикации.</p>
+<p id="editor-status" role="status" aria-live="polite"></p><button id="editor-fetch" type="button" class="secondary">Загрузить редактор</button><div id="editor-fields"></div>
+<div id="editor-actions" class="editor-actions" hidden><button id="editor-save" type="button" class="secondary">Сохранить черновик</button><button id="editor-publish" type="button">Опубликовать</button><button id="editor-rollback" type="button" class="secondary">Вернуть прошлую версию</button></div></section>
+<section id="moderation" class="panel" hidden><h2>Комментарии</h2>
 <label>Запись дневника<select id="entries"></select></label>
 <p id="result" role="status" aria-live="polite"></p><ol id="rows"></ol>
 <button id="more" class="secondary" type="button" hidden>Показать ещё</button>

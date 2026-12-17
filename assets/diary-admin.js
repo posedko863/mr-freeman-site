@@ -4,6 +4,9 @@ const form=by("login-form"), loginName=by("login-name"), pass=by("password"), co
 const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/diary-moderation";
 const key="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
 let setup=false, token="", generation=0, next=null;
+const editor=window.makeFreemanEditor({getToken:()=>token,authLost:()=>lock("Сеанс закончился. Войди снова.")});
+function showTab(tab){by("site-editor").hidden=tab!=="content";by("moderation").hidden=tab!=="comments";by("tab-content").setAttribute("aria-pressed",String(tab==="content"));by("tab-comments").setAttribute("aria-pressed",String(tab==="comments"));if(tab==="content")void editor.open();else if(select.value)void load();}
+by("tab-content").onclick=()=>showTab("content");by("tab-comments").onclick=()=>showTab("comments");
 const eld=(tag,value)=>{const el=document.createElement(tag);if(value)el.textContent=value;return el;};
 async function api(params={}, method="GET", data){
  const headers={apikey:key}; if(token)headers["x-moderator-key"]=token;
@@ -23,7 +26,7 @@ function loginMode(on){
 by("setup-mode").onclick=()=>loginMode(!setup);
 function lock(message){
  token="";generation++;list.replaceChildren();select.replaceChildren();next=null;more.hidden=true;
- by("moderation").hidden=true;by("login").hidden=false;loginMode(false);
+ editor.clear();by("site-editor").hidden=true;by("admin-tabs").hidden=true;by("moderation").hidden=true;by("login").hidden=false;loginMode(false);
  loginStatus.textContent=message||"";
 }
 function showError(e){
@@ -71,8 +74,7 @@ form.addEventListener("submit",async e=>{
   let titles=new Map();
   try{const r=await fetch("content.json",{cache:"no-store"});if(r.ok){const d=await r.json();titles=new Map((d.diary||[]).map(x=>[x.comment_id,x.title]));}}catch{}
   select.replaceChildren(...entries.map(entry=>{const opt=eld("option",titles.get(entry)||"Запись №"+entry.slice(6));opt.value=entry;return opt;}));
-  by("login").hidden=true;by("moderation").hidden=false;
-  if(entries.length)await load();else result.textContent="Записей пока нет.";
+  by("login").hidden=true;by("admin-tabs").hidden=false;showTab("content");
  }catch(err){
   token="";loginStatus.textContent=err.status===401?(setup?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
  }finally{pass.value="";code.value="";button.disabled=false;}
