@@ -4,3 +4,7 @@ body.chat-keyboard-overlay:has(#chat-room:not([hidden])){position:fixed;inset-in
 #chat-keyboard-dismiss[hidden]{display:none!important}
 #chat-keyboard-dismiss{min-inline-size:44px;justify-content:center;font-size:1.2rem;flex:none}
 body.chat-keyboard-visible #chat-text{resize:none}
+
+/* Activity stays out of the message and composer layout. */
+#chat-typing[hidden]{display:none!important}
+#chat-form #chat-typing{position:absolute;z-index:2;inset-inline-start:clamp(.65rem,2vw,1.5rem);inset-block-end:100%;max-inline-size:calc(100% - 2rem);margin:0 0 .25rem;padding:.22rem .55rem;border:1px solid var(--border);border-radius:.6rem;background:var(--panel);color:inherit;font-size:.8rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}

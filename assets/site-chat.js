@@ -106,20 +106,56 @@
  const labels={mute:"Ограничить отправку",ban:"Заблокировать доступ",remove:"Скрыть / удалить"};
  let auth=null,valid=false,canSend=false,poll=null,fetching=null,posting=false,blocked=false,blockedUntil=0,muteRefreshAt=0,lastDraw="",handles=[],mentionNames=new Map(),mentionState=null,followNext=false;
  let liveOnline=false,refreshPending=false;
- const live=window.makeFreemanLive?.({scope:"chat",getAuth:()=>auth,onChange:()=>requestRefresh(),onState:online=>{
+ const typingBox=el("p");typingBox.id="chat-typing";typingBox.className="chat-typing";typingBox.hidden=true;
+ typingBox.setAttribute("role","status");typingBox.setAttribute("aria-live","polite");form.append(typingBox);
+ let typingDisplay=[],typingExpiry=null,typingIdle=null,typingSender=null,typingSentAt=0,typingJob=null,typingSending=false;
+ const typingNames=typeof Intl.ListFormat==="function"?new Intl.ListFormat("ru",{style:"short",type:"conjunction"}):null;
+ function drawTyping(){
+  if(typingExpiry!==null){clearTimeout(typingExpiry);typingExpiry=null;}
+  const now=performance.now();typingDisplay=typingDisplay.filter(x=>x.until>now);
+  const names=auth&&!blocked&&!document.hidden?[...new Set(typingDisplay.map(x=>x.name))]:[];
+  const message=names.length===1?names[0]+" печатает…":names.length?(typingNames?typingNames.format(names):names.join(", "))+" печатают…":"";
+  if(typingBox.textContent!==message)typingBox.textContent=message;
+  typingBox.hidden=!message;
+  if(names.length)typingExpiry=setTimeout(drawTyping,Math.max(1,Math.min(...typingDisplay.map(x=>x.until))-now));
+ }
+ function showTyping(items){
+  const now=performance.now();
+  typingDisplay=(Array.isArray(items)?items.slice(0,40):[]).flatMap(x=>typeof x?.name==="string"&&x.name.trim()&&Array.from(x.name).length<=48&&Number.isInteger(x.ttl_ms)&&x.ttl_ms>0&&x.ttl_ms<=5000?[{name:x.name,until:now+x.ttl_ms}]:[]);drawTyping();
+ }
+ async function flushTyping(){
+  if(typingSending||!typingJob)return;
+  const {a,active}=typingJob;typingJob=null;typingSending=true;
+  try{const headers={apikey,"Content-Type":"application/json",[a.mode==="owner"?"x-moderator-key":"x-team-token"]:a.token};
+   await (window.freemanServerFetch||fetch)(endpoint,{method:"POST",headers,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",redirect:"error",body:JSON.stringify({operation:"typing",typing:active}),keepalive:!active,signal:AbortSignal.timeout(3000)});
+  }catch{}finally{typingSending=false;if(typingJob)void flushTyping();}
+ }
+ function stopTyping(){
+  if(typingIdle!==null){clearTimeout(typingIdle);typingIdle=null;}
+  const a=typingSender;typingSender=null;typingSentAt=0;if(a){typingJob={a,active:false};void flushTyping();}
+ }
+ function noteTyping(){
+  const value=text.value.trim();
+  if(!auth||!valid||!canSend||blocked||posting||document.hidden||!value||value.startsWith("/")){stopTyping();return;}
+  if(typingIdle!==null)clearTimeout(typingIdle);typingIdle=setTimeout(stopTyping,3000);
+  const now=performance.now();if(same(auth,typingSender)&&now-typingSentAt<2500)return;
+  typingSender=auth;typingSentAt=now;typingJob={a:auth,active:true};void flushTyping();
+ }
+
+ const live=window.makeFreemanLive?.({scope:"chat",getAuth:()=>auth,onChange:()=>requestRefresh(),onTyping:showTyping,onState:online=>{
   if(Boolean(online)===liveOnline)return;liveOnline=Boolean(online);
   if(auth&&!blocked&&!fetching&&!posting&&!refreshPending)schedule();
  }});
  const stop=()=>{if(poll!==null){clearTimeout(poll);poll=null;}};
  function startLive(){if(auth&&!blocked)live?.start();}
- function stopLive(){live?.stop();liveOnline=false;}
+ function stopLive(){stopTyping();showTyping([]);live?.stop();liveOnline=false;}
  function requestRefresh(){
   if(!auth||blocked||document.hidden)return;
   if(fetching||posting){refreshPending=true;return;}
   refreshPending=false;void load();
  }
  function clearMessages(){showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];mentionNames.clear();action.textContent="";clearMentions();valid=false;canSend=false;}
- function controls(){send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;}
+ function controls(){if(!valid||!canSend)stopTyping();send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;}
  function gate(reason="",revoke=false){
   const old=auth;
   auth=null;blocked=false;blockedUntil=0;refreshPending=false;stop();stopLive();fetching?.controller.abort();clearMessages();if(old){text.value="";count();}
@@ -528,7 +564,7 @@
  }
  async function post(operation,payload,commandDraft=null,report=action){
   const current=auth;if(!current||posting||!valid||!canContinue(current)||(operation==="send"&&!canSend))return;
-  stop();posting=true;fetching?.controller.abort();controls();report.textContent=operation==="send"?"Отправляем…":"Применяем действие…";
+  stop();stopTyping();posting=true;fetching?.controller.abort();controls();report.textContent=operation==="send"?"Отправляем…":"Применяем действие…";
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try{
    const r=await api(current,operation,payload,controller.signal);if(!canContinue(current))return;
@@ -594,7 +630,8 @@
   else if(event.key==="Enter"&&event.target===commandInput){event.preventDefault();commandApply.click();}
  });
  form.addEventListener("submit",event=>{event.preventDefault();const value=text.value.trim();if(value&&value.length<=600&&!submitSlash(value))void post("send",{text:value});});
- text.addEventListener("input",()=>{count();updateMentions();});text.addEventListener("click",updateMentions);
+ text.addEventListener("input",()=>{count();updateMentions();noteTyping();});text.addEventListener("click",updateMentions);
+ text.addEventListener("blur",stopTyping);window.addEventListener("pagehide",()=>{stopTyping();showTyping([]);});
  text.addEventListener("keyup",event=>{if(event.key==="Escape")clearMentions();else if(event.key==="ArrowLeft"||event.key==="ArrowRight")updateMentions();});
  document.addEventListener("click",event=>{
   if(event.target instanceof Element&&!commandMenu.hidden&&!event.target.closest("#chat-command-menu,#chat-command-button"))closeCommands();
@@ -608,7 +645,7 @@
  });
  refresh.onclick=requestRefresh;
  by("chat-retry").onclick=()=>{blocked=false;blockedUntil=0;requestRefresh();startLive();};
- document.addEventListener("visibilitychange",()=>{if(document.hidden){stop();fetching?.controller.abort();}else if(auth&&canContinue(auth)){if(blocked)schedule();else requestRefresh();}});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){stopTyping();showTyping([]);stop();fetching?.controller.abort();}else if(auth&&canContinue(auth)){if(blocked)schedule();else requestRefresh();}});
  window.addEventListener("freeman-server-restored",()=>{
   if(!auth||!canContinue(auth)||document.hidden)return;
   if(blocked){schedule();return;}
