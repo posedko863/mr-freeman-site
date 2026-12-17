@@ -163,13 +163,31 @@ animation:quickNeonSweep 6s ease-in-out infinite}
     try { history.replaceState(history.state, '', url.href); } catch {}
   }
   if (!Number.isSafeInteger(loaded) || loaded <= 0) return;
-  let available = loaded, checking = false, navigating = false, lastChecked = 0;
+  let available = loaded, checking = false, navigating = false, lastChecked = 0, switchedAway = document.hidden, updateButton;
+  function offerUpdate(){
+    if(updateButton||!document.body)return;
+    updateButton=document.createElement("button");
+    updateButton.type="button";
+    updateButton.className="vk-link";
+    updateButton.textContent="Обновить сайт";
+    updateButton.style.cssText="margin:1rem auto;display:block";
+    updateButton.addEventListener("click",()=>{
+      if(blocksReload()){updateButton.textContent="Сначала закончи текущее действие";return;}
+      navigate();
+    });
+    const main=document.querySelector("main");
+    if(main)main.before(updateButton);else document.body.prepend(updateButton);
+  }
   const blocksReload = () => document.hidden ||
     Boolean(document.querySelector('dialog[open],#site-qr[open],#shareLink:not([hidden]),[data-comment-draft]') ||
       document.activeElement?.matches('input,textarea,select,[contenteditable="true"],#shareSite') ||
       Array.from(document.querySelectorAll('audio,video')).some(media => !media.paused && !media.ended));
   function apply() {
     if (navigating || available <= loaded || blocksReload()) return;
+    if(switchedAway){offerUpdate();return;}
+    navigate();
+  }
+  function navigate(){
     const now = Date.now();
     if (restarted && now - stamp < 120000) return;
     if (previous?.build === available && previous.path === location.pathname && now - previous.stamp < 120000) return;
@@ -200,7 +218,8 @@ animation:quickNeonSweep 6s ease-in-out infinite}
       clearTimeout(timeout);
     }
   }
-  document.addEventListener('visibilitychange', check);
+  document.addEventListener('visibilitychange', () => {if(document.hidden)switchedAway=true;else void check();});
+  window.addEventListener('pagehide', () => {switchedAway=true;});
   window.addEventListener('online', check);
   for (const event of ['pause','ended','close','toggle','focusout']) document.addEventListener(event, () => setTimeout(apply, 0), true);
   if(typeof requestIdleCallback==="function")requestIdleCallback(check,{timeout:2000});else setTimeout(check,1000);

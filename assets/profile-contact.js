@@ -8,10 +8,16 @@
   function render(host,mode,token){
     if(!host)return;
     if(!/^[a-f0-9]{64}$/.test(token||"")||!["owner","team"].includes(mode)){
-      mounts.delete(host);host.replaceChildren();host.hidden=true;return;
+      mounts.get(host)?.stop?.();mounts.delete(host);host.replaceChildren();host.hidden=true;return;
     }
     if(mounts.get(host)?.token===token)return;
+    mounts.get(host)?.stop?.();
     const marker={token};mounts.set(host,marker);
+    const etaKey="freeman-mail-wait-v1:"+mode;
+    const readEstimate=()=>{
+      try{const t=Number(sessionStorage.getItem(etaKey));return t>0&&Math.abs(t-Date.now())<300000?t:0;}catch{return 0;}
+    };
+    const saveEstimate=t=>{try{if(t)sessionStorage.setItem(etaKey,String(t));else sessionStorage.removeItem(etaKey);}catch{}};
     const active=()=>host.isConnected&&mounts.get(host)===marker;
     const details=node("details"),summary=node("summary","Почта профиля"),form=node("form"),verifyForm=node("form");
     form.autocomplete=verifyForm.autocomplete="off";
@@ -30,8 +36,10 @@
     code.type="text";code.inputMode="numeric";code.autocomplete="one-time-code";code.required=true;code.maxLength=6;code.pattern="[0-9]{6}";
     confirm.type="submit";confirm.className="secondary";codeLabel.append(code);verifyForm.append(codeLabel,confirm);
     const mailState=node("p","Отправка кодов пока не подключена.");
-    details.append(summary,note,status,form,mailState,send,verifyForm,retry);host.replaceChildren(details);host.classList.add("panel");host.hidden=false;
-    let saved=null,verified=false,canSend=false,pending=false,busy=false,ready=false,editing=false,queue=null,pollTimer=null,pollUntil=0;
+    const eta=node("p");eta.hidden=true;eta.setAttribute("role","timer");eta.setAttribute("aria-live","off");
+    eta.style.fontVariantNumeric="tabular-nums";
+    details.append(summary,note,status,form,mailState,send,eta,verifyForm,retry);host.replaceChildren(details);host.classList.add("panel");host.hidden=false;
+    let saved=null,verified=false,canSend=false,pending=false,busy=false,ready=false,editing=false,queue=null,pollTimer=null,pollUntil=0,etaUntil=0,etaTick=null;
     const getters=[email,code,save,change,cancel,remove,retry,send,confirm];
     function controls(){
       for(const el of getters)el.disabled=busy;
@@ -56,6 +64,16 @@
         return value;
       }finally{clearTimeout(timer);}
     }
+    function showEstimate(){
+      clearTimeout(etaTick);
+      eta.hidden=!active()||!details.open||queue!=="queued"||email.value.trim()!==saved;
+      if(eta.hidden)return;
+      if(!etaUntil){eta.textContent="Ждём подтверждения отправки.";return;}
+      const seconds=Math.max(0,Math.ceil((etaUntil-Date.now())/1000));
+      const display=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+      eta.textContent=seconds>0?"До отправки примерно "+display+". Доставка письма может занять дольше.":"Отсчёт закончился. Ждём подтверждения отправки.";
+      if(seconds>0)etaTick=setTimeout(showEstimate,Math.min(1000,Math.max(20,etaUntil-Date.now()-(seconds-1)*1000)));
+    }
     function schedulePoll(){
       clearTimeout(pollTimer);
       if(!active()||!details.open||queue!=="queued"||Date.now()>pollUntil)return;
@@ -74,9 +92,13 @@
         const oldQueue=queue;
         if(polling&&(editing||email.value.trim()!==saved))return;
         queue=next.mail_queue==="queued"||next.mail_queue==="failed"?next.mail_queue:null;
-        if(queue==="queued"&&oldQueue!=="queued")pollUntil=Date.now()+250000;
+        if(queue==="queued"){
+          if(oldQueue!=="queued")pollUntil=Date.now()+250000;
+          if(operation==="send-code"){etaUntil=Date.now()+60000;saveEstimate(etaUntil);}
+          else if(oldQueue!=="queued")etaUntil=readEstimate();
+        }else{etaUntil=0;saveEstimate(0);}
         saved=next.email;verified=next.verified;canSend=next.can_send===true;pending=next.code_pending===true;ready=true;editing=false;email.value=saved||"";code.value="";
-        status.textContent=operation==="remove"?"Почта удалена.":verified?"":queue==="queued"?"Код в очереди. Письмо может занять минуту или чуть дольше.":queue==="failed"?"Письмо не удалось отправить. Запроси новый код.":pending?"Код отправлен. Проверь входящие и папку «Спам».":saved?"Адрес сохранён, но пока не подтверждён.":"Почта ещё не добавлена.";
+        status.textContent=operation==="remove"?"Почта удалена.":verified?"":queue==="queued"?"Код в очереди.":queue==="failed"?"Письмо не удалось отправить. Запроси новый код.":pending?"Код отправлен. Проверь входящие и папку «Спам».":saved?"Адрес сохранён, но пока не подтверждён.":"Почта ещё не добавлена.";
       }catch(e){
         if(!active())return;
         if(e.status===401){ready=false;saved=null;email.value=code.value="";status.textContent="Чтобы управлять почтой, войди в аккаунт заново.";}
@@ -87,10 +109,14 @@
           status.textContent=messages[e.message]||(operation?"Не удалось сохранить изменение. Попробуй ещё раз.":"Не удалось загрузить почту.");
           retry.hidden=Boolean(data);
         }
-      }finally{busy=false;if(active()){controls();schedulePoll();}}
+      }finally{busy=false;if(active()){controls();schedulePoll();}showEstimate();}
     }
-    details.addEventListener("toggle",()=>{if(details.open&&(!ready||queue==="queued"||!canSend))void run();else schedulePoll();});
-    email.addEventListener("input",controls);
+    const checkOnReturn=()=>{if(active()&&!document.hidden&&details.open){showEstimate();if(queue==="queued")void run("poll");}};
+    document.addEventListener("visibilitychange",checkOnReturn);
+    window.addEventListener("pageshow",checkOnReturn);
+    marker.stop=()=>{clearTimeout(etaTick);clearTimeout(pollTimer);document.removeEventListener("visibilitychange",checkOnReturn);window.removeEventListener("pageshow",checkOnReturn);};
+    details.addEventListener("toggle",()=>{if(details.open&&(!ready||queue==="queued"||!canSend))void run();else schedulePoll();showEstimate();});
+    email.addEventListener("input",()=>{controls();showEstimate();});
     form.onsubmit=event=>{event.preventDefault();if(ready)void run("save");};
     verifyForm.onsubmit=event=>{event.preventDefault();if(ready&&pending)void run("verify-code");};
     change.onclick=()=>{editing=true;controls();email.focus();};cancel.onclick=()=>{editing=false;email.value=saved||"";controls();};
