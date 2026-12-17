@@ -11,7 +11,13 @@
  const reviewButton=node("button","Служебные подключения");reviewButton.type="button";reviewButton.hidden=true;threads.before(reviewButton);
  const notice=node("section");notice.hidden=true;notice.setAttribute("aria-label","Сведения о подключении владельца");messages.before(notice);
  const leaveButton=node("button","Завершить подключение");leaveButton.type="button";leaveButton.hidden=true;notice.after(leaveButton);
- let reviewsOpen=false,viewMode="";
+ let reviewsOpen=false,viewMode="",threadListStamp="";
+ function refreshThreadList(mode,data,build){
+  const next=mode+":"+JSON.stringify(data);
+  if(next===threadListStamp)return;
+  threads.replaceChildren(...build());
+  threadListStamp=next;
+ }
  let requestedThread=new URLSearchParams(location.search).get("thread");
  let requestedTarget=new URLSearchParams(location.search).get("to");
  if(!/^(?:owner|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.test(requestedTarget||""))requestedTarget=null;
@@ -44,32 +50,34 @@
   reviewButton.hidden=true;modeButton.hidden=data.can_receive!==true;modeButton.textContent="Входящие";
   isStaff=false;by("support-inbox-title").textContent="Кому написать?";
   by("support-title").textContent="Обратная связь";
-  const nodes=data.recipients.map(r=>{
+  refreshThreadList("recipients",[data.recipients,data.legacy],()=>{
+   const nodes=data.recipients.map(r=>{
    const li=node("li"),b=node("button",r.name);b.type="button";b.onclick=()=>openDialog(null,r.key);li.append(b);return li;
   });
   if(data.legacy){
    const li=node("li"),b=node("button","Архив общего диалога");b.type="button";b.onclick=()=>openDialog(data.legacy,null);li.append(b);nodes.push(li);
   }
-  threads.replaceChildren(...nodes);dialog.hidden=true;inbox.hidden=false;
-  status.textContent=nodes.length?"Выбери участника команды. Диалог личный. При служебном подключении владельца оба участника увидят уведомление и причину.":"Нет доступных администраторов.";
+   return nodes;
+  });dialog.hidden=true;inbox.hidden=false;
+  status.textContent=(data.recipients.length||data.legacy)?"Выбери участника команды. Диалог личный. При служебном подключении владельца оба участника увидят уведомление и причину.":"Нет доступных администраторов.";
  }
  function showInbox(data){
   reviewButton.hidden=current?.header!=="x-moderator-key";reviewButton.textContent="Служебные подключения";
   modeButton.hidden=current?.header==="x-moderator-key";modeButton.textContent="Выбрать получателя";
   isStaff=true;by("support-inbox-title").textContent="Входящие обращения";by("support-title").textContent="Переписка с участниками";
   dialog.hidden=true;inbox.hidden=false;
-  const nodes=data.threads.map(t=>{
+  refreshThreadList("inbox",data.threads,()=>data.threads.map(t=>{
    const li=node("li"),b=node("button",(t.display_name||"Участник")+(t.legacy?" · общий архив":t.awaiting?" · ждёт ответа":"")+" · "+when(t.updated_at));b.type="button";
    b.onclick=()=>openDialog(t.id,null);
    li.append(b);return li;
-  });
-  threads.replaceChildren(...nodes);status.textContent=nodes.length?"":"Обращений пока нет.";
+  }));
+  status.textContent=data.threads.length?"":"Обращений пока нет.";
  }
  function showReviews(list){
   isStaff=true;inbox.hidden=false;dialog.hidden=true;modeButton.hidden=true;reviewButton.hidden=false;reviewButton.textContent="К входящим";
   by("support-inbox-title").textContent="Журнал служебных подключений";
   status.textContent=list.length?"Открыты только новые диалоги. Сообщения становятся видны после уведомления обоих участников.":"Нет новых диалогов, к которым можно подключиться.";
-  threads.replaceChildren(...list.map(x=>{
+  refreshThreadList("reviews",list,()=>list.map(x=>{
    const li=node("li"), title=node("p",x.member_name+" → "+x.admin_name);li.append(title);
    if(x.joined_at)li.append(node("p","Последнее подключение: "+when(x.joined_at)+" · "+x.reason+(x.active?" · активно до "+when(x.expires_at):" · завершено")));
    if(x.active){
@@ -141,7 +149,7 @@
  }
  function start(){
   version++;clearTimeout(timer);const next=auth();if(!same(next,current)){drafts.clear();body.value="";thread=null;target=null;reviewsOpen=false;viewMode="";isStaff=false;}
-  current=next;loading=false;posting=false;previous=null;rows.clear();messages.replaceChildren();threads.replaceChildren();
+  current=next;loading=false;posting=false;previous=null;rows.clear();messages.replaceChildren();threads.replaceChildren();threadListStamp="";
   dialog.hidden=inbox.hidden=true;by("support-login").hidden=Boolean(current);
   status.textContent=current?"Загружаем переписку…":"Войди в аккаунт, чтобы написать администрации.";
   if(current){if(requestedThread){thread=requestedThread;requestedThread=null;}
