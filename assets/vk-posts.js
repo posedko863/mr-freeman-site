@@ -3,7 +3,7 @@
   const list = document.querySelector('#vk-feed-list');
   const key = document.querySelector('#online-count')?.dataset.publishableKey;
   const endpoint = 'https://verbdiztsyltevzshobd.supabase.co/functions/v1/vk-public-feed';
-  const date = new Intl.DateTimeFormat('ru-RU', {dateStyle:'long', timeZone:'Asia/Irkutsk'});
+  const date = new Intl.DateTimeFormat('ru-RU', {dateStyle:'long', timeStyle:'short'});
   if (!status || !list || !key) return;
   const section=document.getElementById('vk-posts');
   let inFlight=false,lastCheck=0,lastSeen='',near=typeof IntersectionObserver!=='function';

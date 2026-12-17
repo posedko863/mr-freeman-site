@@ -131,6 +131,8 @@ animation:quickNeonSweep 6s ease-in-out infinite}
 .quick-links a[href="#vk-posts"] .posts-word{color:inherit;text-shadow:inherit;animation-name:postsGreenNeon}
 @keyframes postsGreenNeon{0%,100%{text-shadow:0 0 3px #8aff6599,0 0 6px #39ff1466}50%{text-shadow:0 0 5px #aaff7a,0 0 11px #65ff4fa6,0 0 15px #39ff145f}}
 
+.gallery-upload-date{display:block;margin:.18rem 3px .6rem;color:#b8d2c3;font-size:.82rem}
+[hidden] .gallery-upload-date{display:none}
 </style><meta name="site-build" content="{{ site.time | date: '%s' }}"><script>(() => {
   const loaded = Number(document.querySelector('meta[name="site-build"]')?.content);
   const marker = '__site_fresh', stateKey = 'freeman-page-autorefresh-v2';
@@ -201,7 +203,7 @@ animation:quickNeonSweep 6s ease-in-out infinite}
 <section id="gallery"><h2>Моменты <span class="accent">моей жизни</span></h2><p class="lead" id="gallery-note">Личный фотоальбом · 12 фотографий</p><div class="photos"><figure class="gallery-card"><button class="photo" type="button" data-photo="1" aria-label="Открыть фото 1: Фото в зеркале: красная толстовка"><img src="assets/thumbs/01.webp" alt="Фото в зеркале: красная толстовка" loading="lazy" decoding="async"></button><figcaption>Красная толстовка и кадр в зеркале.</figcaption></figure><figure class="gallery-card"><button class="photo" type="button" data-photo="2" aria-label="Открыть фото 2: Селфи в прямоугольном зеркале"><img src="assets/thumbs/02.webp" alt="Селфи в прямоугольном зеркале" loading="lazy" decoding="async"></button><figcaption>Селфи в прямоугольном зеркале.</figcaption></figure><figure class="gallery-card"><button class="photo" type="button" data-photo="3" aria-label="Открыть фото 3: Портрет в красной толстовке с жестом рукой"><img src="assets/thumbs/03.webp" alt="Портрет в красной толстовке с жестом рукой" loading="lazy" decoding="async"></button><figcaption>Крупный план в красной толстовке.</figcaption></figure><figure class="gallery-card"><button class="photo" type="button" data-photo="4" aria-label="Открыть фото 4: Портрет в очках рядом с синими колоннами"><img src="assets/thumbs/04.webp" alt="Портрет в очках рядом с синими колоннами" loading="lazy" decoding="async"></button><figcaption>Тут я впервые попробовал по-настоящему вкусную шаурму на районе.</figcaption></figure><figure class="gallery-card"><button class="photo" type="button" data-photo="5" aria-label="Открыть фото 5: Фото в зеркале со вспышкой"><img src="assets/thumbs/05.webp" alt="Фото в зеркале со вспышкой" loading="lazy" decoding="async"></button><figcaption>Вспышка телефона в зеркале.</figcaption></figure><figure class="gallery-card"><button class="photo" type="button" data-photo="6" aria-label="Открыть фото 6: Портрет в синей футболке"><img src="assets/thumbs/06.webp" alt="Портрет в синей футболке" loading="lazy" decoding="async"></button><figcaption>Портрет в синей футболке.</figcaption></figure><figure class="gallery-card"><button class="photo" type="button" data-photo="7" aria-label="Открыть фото 7: Портрет в тёмных очках на скамейке"><img src="assets/thumbs/07.webp" alt="Портрет в тёмных очках на скамейке" loading="lazy" decoding="async"></button><figcaption>В тёмных очках на скамейке.</figcaption></figure><figure class="gallery-card"><button class="photo" type="button" data-photo="8" aria-label="Открыть фото 8: Портрет в очках на улице под синим небом"><img src="assets/thumbs/08.webp" alt="Портрет в очках на улице под синим небом" loading="lazy" decoding="async"></button><figcaption>Синяя футболка, очки и ясное небо.</figcaption></figure><figure class="gallery-card"><button class="photo" type="button" data-photo="9" aria-label="Открыть фото 9: Портрет на берегу реки среди деревьев"><img src="assets/thumbs/09.webp" alt="Портрет на берегу реки среди деревьев" loading="lazy" decoding="async"></button><figcaption>Спонтанно съездили с другом на речку. Ничего заранее не планировали.</figcaption></figure><figure class="gallery-card"><button class="photo" type="button" data-photo="10" aria-label="Открыть фото 10: Селфи в зеркале в тёмном помещении"><img src="assets/thumbs/10.webp" alt="Селфи в зеркале в тёмном помещении" loading="lazy" decoding="async"></button><figcaption>Тут я в своей любимой мотоэкипе. Мотожизнь.</figcaption></figure><figure class="gallery-card"><button class="photo" type="button" data-photo="11" aria-label="Открыть фото 11: Фото в зеркале в длинном коридоре"><img src="assets/thumbs/11.webp" alt="Фото в зеркале в длинном коридоре" loading="lazy" decoding="async"></button><figcaption>Кадр в длинном коридоре через зеркало.</figcaption></figure><figure class="gallery-card"><button class="photo" type="button" data-photo="12" aria-label="Открыть фото 12: Портрет за столом под красным навесом"><img src="assets/thumbs/12.webp" alt="Портрет за столом под красным навесом" loading="lazy" decoding="async"></button><figcaption>За столом под красным навесом.</figcaption></figure></div><dialog id="viewer" aria-label="Просмотр фотографий"><div class="viewer-controls"><button id="prev" aria-label="Предыдущее фото">←</button><span id="counter"></span><button id="next" aria-label="Следующее фото">→</button><button id="closeViewer" aria-label="Закрыть">✕</button></div><img id="fullPhoto" alt="Фотография из альбома"><p class="viewer-caption" id="viewerCaption" hidden></p></dialog></section><section id="diary"><h2>Личный <span class="accent">дневник</span></h2><div id="diaryEntries" class="card">
 {% for entry in site.data.content.diary %}
 <article class="diary-entry"{% if entry.comment_id %} data-diary-id="{{ entry.comment_id | escape }}"{% endif %}>
-<time>{{ entry.date | escape }}</time>
+<time datetime="{{ entry.date | split: '.' | reverse | join: '-' | escape }}">{{ entry.date | escape }}</time>
 <h3>{{ entry.title | escape }}</h3>
 {% assign safe_text = entry.text | escape %}
 {% if entry.highlight and entry.highlight != empty %}
@@ -229,13 +231,21 @@ function setContact(id,value,domains){const el=$(id);if(!el||typeof value!=="str
  if(!value){el.hidden=true;return;}
  try{const u=new URL(value);if(u.protocol!=="https:"||!domains.includes(u.hostname)||u.username||u.password||u.port)return;el.href=u.href;el.hidden=false;}catch{}
 }
+const photoDateLabel=new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'});
+function contentDate(value){
+ const t=document.createElement('time');
+ if(typeof value!=='string')return t;
+ const match=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value);
+ if(match){t.dateTime=match[3]+'-'+match[2]+'-'+match[1];t.textContent=value;}
+ return t;
+}
 function renderManualPosts(posts){
  const list=$('site-manual-posts');if(!list||!Array.isArray(posts))return;
  list.replaceChildren(...posts.filter(p=>p&&typeof p.title==='string'&&typeof p.text==='string').map(p=>{
   const article=document.createElement('article');article.className='card site-post';
   if(typeof p.id==='string'&&/^post-[0-9a-f-]{36}$/.test(p.id))article.id=p.id;
   const title=document.createElement('h3');title.textContent=p.title;
-  const date=document.createElement('time');date.textContent=p.date||'';
+  const date=contentDate(p.date);
   const body=document.createElement('p');body.textContent=p.text;
   article.append(date,title,body);
   if(p.link)try{const url=new URL(p.link);if(url.protocol==='https:'&&!url.username&&!url.password&&!url.port){const a=document.createElement('a');a.className='vk-link';a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Открыть ссылку ↗';article.append(a);}}catch{}
@@ -254,7 +264,7 @@ function useCMS(data){
  setContact('cms-vk',data.vk,vk);setContact('cms-vk-feed-link',data.vk,vk);setContact('cms-playlist',data.vkPlaylistUrl,vk);
  setContact('cms-tiktok',data.tiktok,["tiktok.com","www.tiktok.com"]);
  if(data.sections&&typeof data.sections==="object"){
-  for(const id of ["about","life","gallery","diary","vk-posts","music","irkutsk","goals","contact","site-stats""]){
+  for(const id of ["about","life","gallery","diary","vk-posts","music","irkutsk","goals","contact","site-stats"]){
    if(typeof data.sections[id]!=="boolean")continue;
    const hide=!data.sections[id];const section=$(id);if(section)section.hidden=hide;
    for(const a of document.querySelectorAll('a[href="#'+id+'"]'))a.hidden=hide;
@@ -283,6 +293,13 @@ function useCMS(data){
     figure.querySelector('figcaption').textContent=p.caption;
     if(added){const label=p.caption.trim()||'Фото из альбома';figure.querySelector('img').alt=label;figure.querySelector('button').setAttribute('aria-label','Открыть фото: '+label);}
    }
+   let uploaded=figure.querySelector('.gallery-upload-date');
+   const raw=added&&Object.hasOwn(data.gallery_dates||{},id)?data.gallery_dates[id]:null;
+   const date=typeof raw==='string'?new Date(raw):null;
+   if(date&&Number.isFinite(date.getTime())&&!figure.hidden){
+    if(!uploaded){uploaded=document.createElement('time');uploaded.className='gallery-upload-date';figure.querySelector('figcaption').before(uploaded);}
+    uploaded.dateTime=date.toISOString();uploaded.textContent='Загружено '+photoDateLabel.format(date);
+   }else uploaded?.remove();
    order.push(figure);
   }
   if(order.some((figure,i)=>grid.children[i]!==figure))grid.append(...order);
@@ -314,7 +331,7 @@ async function refreshContent(){
  }catch(e){$('updateStatus').textContent='Показана последняя доступная версия';}
  finally{if(timeout)clearTimeout(timeout);contentBusy=false;}
 }
-let diaryVersion;function renderExtras(data){if(Array.isArray(data.diary)){const v=JSON.stringify(data.diary);if(v===diaryVersion||document.querySelector('.diary-comments-form[open], [data-comment-draft]'))return;diaryVersion=v;if(!data.diary.length){const p=document.createElement('p');p.textContent='Здесь пока нет опубликованных записей.';$('diaryEntries').replaceChildren(p);return;}$('diaryEntries').replaceChildren(...data.diary.map(e=>{const a=document.createElement('article');a.className='diary-entry';if(/^diary-[1-9][0-9]{0,7}$/.test(e.comment_id||''))a.dataset.diaryId=e.comment_id;const t=document.createElement('time');t.textContent=e.date||'';const h=document.createElement('h3');h.textContent=e.title||'';a.append(t,h);let emphasis=typeof e.highlight==='string'?e.highlight:'';for(const part of String(e.text||'').split(/\n\s*\n/)){const p=document.createElement('p');const pos=emphasis?part.indexOf(emphasis):-1;if(pos>=0){const strong=document.createElement('strong');strong.textContent=emphasis;p.append(part.slice(0,pos),strong,part.slice(pos+emphasis.length));emphasis='';}else{p.textContent=part;}a.append(p);}return a}))}}
+let diaryVersion;function renderExtras(data){if(Array.isArray(data.diary)){const v=JSON.stringify(data.diary);if(v===diaryVersion||document.querySelector('.diary-comments-form[open], [data-comment-draft]'))return;diaryVersion=v;if(!data.diary.length){const p=document.createElement('p');p.textContent='Здесь пока нет опубликованных записей.';$('diaryEntries').replaceChildren(p);return;}$('diaryEntries').replaceChildren(...data.diary.map(e=>{const a=document.createElement('article');a.className='diary-entry';if(/^diary-[1-9][0-9]{0,7}$/.test(e.comment_id||''))a.dataset.diaryId=e.comment_id;const t=contentDate(e.date);const h=document.createElement('h3');h.textContent=e.title||'';a.append(t,h);let emphasis=typeof e.highlight==='string'?e.highlight:'';for(const part of String(e.text||'').split(/\n\s*\n/)){const p=document.createElement('p');const pos=emphasis?part.indexOf(emphasis):-1;if(pos>=0){const strong=document.createElement('strong');strong.textContent=emphasis;p.append(part.slice(0,pos),strong,part.slice(pos+emphasis.length));emphasis='';}else{p.textContent=part;}a.append(p);}return a}))}}
 if(typeof requestIdleCallback==='function')requestIdleCallback(refreshContent,{timeout:1200});else setTimeout(refreshContent,500);setInterval(refreshContent,60000);document.addEventListener('visibilitychange',refreshContent);window.addEventListener('online',refreshContent);
 
 const viewer=$('viewer');let current="1";

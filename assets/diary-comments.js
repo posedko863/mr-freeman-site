@@ -5,6 +5,17 @@
   if(!root||!config?.dataset.publishableKey)return;
   const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/diary-comments";
   function element(tag,text){ const el=document.createElement(tag);if(text)el.textContent=text;return el; }
+  const commentDate=new Intl.DateTimeFormat("ru-RU",{
+    day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"
+  });
+  function postedAt(value){
+    if(typeof value!=="string"||!/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/i.test(value))return null;
+    const timestamp=new Date(value);
+    if(!Number.isFinite(timestamp.getTime()))return null;
+    const time=element("time",commentDate.format(timestamp));
+    time.dateTime=timestamp.toISOString();
+    return time;
+  }
   async function request(url, options){
     if(typeof AbortController!=="function")return fetch(url,options);
     const control=new AbortController();
@@ -58,7 +69,11 @@
         if(!Array.isArray(data.comments))throw new Error("Invalid data");
         list.replaceChildren(...data.comments.map(row=>{
           const li=element("li");
-          li.append(element("strong",row.nickname),element("p",row.body));
+          const meta=element("div");meta.className="diary-comment-meta";
+          meta.append(element("strong",row.nickname));
+          const time=postedAt(row.created_at);
+          if(time)meta.append(time);
+          li.append(meta,element("p",row.body));
           return li;
         }));
         failed=false;
