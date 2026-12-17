@@ -133,6 +133,7 @@ animation:quickNeonSweep 6s ease-in-out infinite}
 
 .gallery-upload-date{display:block;margin:.18rem 3px .6rem;color:#b8d2c3;font-size:.82rem}
 [hidden] .gallery-upload-date{display:none}
+.site-post-video{display:block;width:100%;max-width:640px;aspect-ratio:16/9;max-height:65vh;background:#05100c;border:1px solid #5fa69b66;border-radius:12px;margin:.75rem 0;object-fit:contain}
 </style><meta name="site-build" content="{{ site.time | date: '%s' }}"><script>(() => {
   const loaded = Number(document.querySelector('meta[name="site-build"]')?.content);
   const marker = '__site_fresh', stateKey = 'freeman-page-autorefresh-v2';
@@ -239,15 +240,28 @@ function contentDate(value){
  if(match){t.dateTime=match[3]+'-'+match[2]+'-'+match[1];t.textContent=value;}
  return t;
 }
+const postVideoApi="https://verbdiztsyltevzshobd.supabase.co/functions/v1/post-video";
+const postVideoId=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+let lastManualPosts=null;
 function renderManualPosts(posts){
  const list=$('site-manual-posts');if(!list||!Array.isArray(posts))return;
+ const same=JSON.stringify(posts);if(same===lastManualPosts)return;lastManualPosts=same;
  list.replaceChildren(...posts.filter(p=>p&&typeof p.title==='string'&&typeof p.text==='string').map(p=>{
   const article=document.createElement('article');article.className='card site-post';
   if(typeof p.id==='string'&&/^post-[0-9a-f-]{36}$/.test(p.id))article.id=p.id;
   const title=document.createElement('h3');title.textContent=p.title;
   const date=contentDate(p.date);
   const body=document.createElement('p');body.textContent=p.text;
-  article.append(date,title,body);
+  article.append(date,title);
+  if(p.text.trim())article.append(body);
+  if(typeof p.video==='string'&&postVideoId.test(p.video)){
+   const clip=document.createElement('video');clip.className='site-post-video';clip.controls=true;clip.playsInline=true;clip.preload='none';
+   clip.setAttribute('aria-label','Видео: '+p.title);
+   clip.src=postVideoApi+'?id='+encodeURIComponent(p.video);
+   const status=document.createElement('p');status.hidden=true;status.setAttribute('role','status');
+   clip.addEventListener('error',()=>{status.textContent='Видео не удалось воспроизвести. Попробуй обновить страницу.';status.hidden=false;});
+   article.append(clip,status);
+  }
   if(p.link)try{const url=new URL(p.link);if(url.protocol==='https:'&&!url.username&&!url.password&&!url.port){const a=document.createElement('a');a.className='vk-link';a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Открыть ссылку ↗';article.append(a);}}catch{}
   return article;
  }));

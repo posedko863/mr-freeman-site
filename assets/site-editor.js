@@ -1,5 +1,7 @@
 (()=>{"use strict";
 const by=id=>document.getElementById(id), endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-content", key="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
+const videoApi="https://verbdiztsyltevzshobd.supabase.co/functions/v1/post-video";
+const videoId=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const photoApi="https://verbdiztsyltevzshobd.supabase.co/functions/v1/gallery-media";
 const mediaId=id=>typeof id==="string"&&/^photo-[0-9a-f-]{36}$/.test(id);
 async function photoData(file){
@@ -163,6 +165,7 @@ window.makeFreemanEditor=({getToken,authLost})=>{
   publish.disabled=working||!state||(!dirty&&!state.unpublished);
   rollback.disabled=working||!state?.can_rollback;
   for(const field of fields.querySelectorAll("input,textarea,button"))field.disabled=working;
+  if(!working)for(const upload of fields.querySelectorAll('[data-post-video-upload]'))upload.disabled=!upload.closest('details')?.querySelector('[data-post-video-picker]')?.files?.length;
  }
  function mark(){dirty=true;status.textContent="Есть несохранённые изменения.";buttons();}
  function input(label,obj,key,{area=false,max=200,type="text"}={}){
@@ -234,7 +237,7 @@ window.makeFreemanEditor=({getToken,authLost})=>{
    }));
   }renderDiary();
   const postEditor=group("Посты на сайте"),postList=el("div");postEditor.id="editor-posts";
-  postEditor.append(el("p","Эти посты публикуются только на сайте, отдельно от ленты ВКонтакте и дневника."),postList);
+  postEditor.append(el("p","Эти посты публикуются только на сайте. Видеофайлы хранятся отдельно и не входят в скачиваемую резервную копию."),postList);
   if(!Array.isArray(d.posts))d.posts=[];
   function renderPosts(openId){
    postList.replaceChildren();
@@ -243,6 +246,32 @@ window.makeFreemanEditor=({getToken,authLost})=>{
     row.append(check("Показывать на сайте после публикации",post,"visible"),
       input("Заголовок поста",post,"title",{max:160}),input("Дата (ДД.ММ.ГГГГ)",post,"date",{max:10}),
       input("Текст поста",post,"text",{area:true,max:4000}),input("Ссылка HTTPS (необязательно)",post,"link",{type:"url",max:600}));
+    const videoNote=el("p",post.video?"Видео прикреплено. Изменения вступят в силу после публикации.":"Видео необязательно. MP4 до 20 МБ, лучше H.264.");
+    videoNote.setAttribute("role","status");
+    const videoPicker=el("input");videoPicker.type="file";videoPicker.accept="video/mp4,.mp4";videoPicker.dataset.postVideoPicker="";
+    const videoLabel=el("label","Выбрать видео с телефона");videoLabel.append(videoPicker);
+    const sendVideo=btn(post.video?"Заменить видео":"Прикрепить видео",()=>void uploadVideo());sendVideo.dataset.postVideoUpload="";sendVideo.disabled=true;
+    videoPicker.onchange=()=>{sendVideo.disabled=!videoPicker.files?.length||working;};
+    async function uploadVideo(){
+     const file=videoPicker.files?.[0],token=getToken();
+     if(!file||!token||working)return;
+     if(!/\.mp4$/i.test(file.name)){videoNote.textContent="Выбери файл с расширением .mp4.";return;}
+     if(file.size>20*1024*1024||!file.size){videoNote.textContent="Нужен непустой MP4 до 20 МБ.";return;}
+     const run=generation;working=true;buttons();sendVideo.disabled=true;videoPicker.disabled=true;
+     videoNote.textContent="Загружаю видео… Не закрывай админку.";
+     try{
+      const res=await fetch(videoApi,{method:"POST",headers:{apikey:key,"x-moderator-key":token,"Content-Type":"video/mp4"},credentials:"omit",body:file,signal:AbortSignal.timeout(110000)});
+      const body=await res.json().catch(()=>({}));
+      if(!res.ok)throw Object.assign(Error(),{status:res.status});
+      if(!videoId.test(body.id||""))throw Error();
+      if(run!==generation||!getToken()||!d.posts.includes(post))return;
+      post.video=body.id;renderPosts(post.id);mark();
+     }catch(e){
+      if(run===generation)videoNote.textContent=e.status===413?"Видео больше 20 МБ.":e.status===415?"Файл не похож на MP4 с видео. Попробуй экспортировать его как MP4 (H.264).":e.status===409?"Хранилище видео достигло лимита.":e.status===401?"Сессия закончилась. Войди в админку снова.":"Не удалось загрузить видео. Можно попробовать ещё раз.";
+     }finally{if(run===generation){working=false;buttons();videoPicker.disabled=false;sendVideo.disabled=!videoPicker.files?.length;}}
+    }
+    row.append(videoLabel,sendVideo,videoNote);
+    if(post.video)row.append(btn("Убрать видео из поста",()=>{if(working)return;delete post.video;renderPosts(post.id);mark();}));
     if(n>0)row.append(btn("Поднять выше",()=>{[d.posts[n-1],d.posts[n]]=[d.posts[n],d.posts[n-1]];renderPosts(post.id);mark();}));
     if(n+1<d.posts.length)row.append(btn("Опустить ниже",()=>{[d.posts[n+1],d.posts[n]]=[d.posts[n],d.posts[n+1]];renderPosts(post.id);mark();}));
     const remove=btn("Убрать пост",()=>{if(confirm("Убрать пост из черновика? На сайте он исчезнет только после публикации изменений.")){d.posts.splice(n,1);renderPosts();mark();}});
@@ -350,7 +379,7 @@ window.makeFreemanEditor=({getToken,authLost})=>{
    if(id!==generation)return;
    if(e.status===401)authLost();
    else if(e.status===409)status.textContent="Версия изменилась в другой вкладке. Скопируй свои правки и загрузи редактор заново.";
-   else if(e.status===400)status.textContent=e.field==="post_link"?"Укажи ссылку на пост, которая начинается с https://, или оставь поле пустым.":e.field==="link"?"Проверь ссылки: нужен HTTPS и адрес ВК или TikTok в соответствующем поле.":e.field==="gallery"?"Не удалось найти добавленное фото. Загрузи его заново.":e.field==="date"?"Проверь дату записи: ДД.ММ.ГГГГ.":e.field==="schedule"?"Выбери дату и время в будущем, не дальше чем на год.":"Заполни заголовки и тексты новых карточек и записей.";
+   else if(e.status===400)status.textContent=e.field==="post_video"?"Файл видео не найден. Прикрепи видео заново или убери его из поста.":e.field==="post_link"?"Укажи ссылку на пост, которая начинается с https://, или оставь поле пустым.":e.field==="link"?"Проверь ссылки: нужен HTTPS и адрес ВК или TikTok в соответствующем поле.":e.field==="gallery"?"Не удалось найти добавленное фото. Загрузи его заново.":e.field==="date"?"Проверь дату записи: ДД.ММ.ГГГГ.":e.field==="schedule"?"Выбери дату и время в будущем, не дальше чем на год.":"Заполни заголовки и тексты новых карточек и записей.";
    else status.textContent="Сохранить не удалось. Правки остались в редакторе.";
   }finally{if(id===generation){working=false;buttons();}}
  }
