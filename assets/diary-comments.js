@@ -23,16 +23,16 @@
     textLabel.append(body);
     const botLabel=element("label","Оставьте пустым");botLabel.hidden=true;
     const bot=element("input");bot.autocomplete="off";bot.tabIndex=-1;botLabel.append(bot);
-    const help=element("p","До 500 символов. Комментарии видны всем после проверки. Не указывайте телефон, почту или другие личные данные.");
+    const help=element("p","До 500 символов. Комментарии сразу видны всем. Не указывайте телефон, почту или другие личные данные.");
     help.className="diary-comment-help";
-    const button=element("button","Отправить на проверку");button.type="submit";
+    const button=element("button","Опубликовать");button.type="submit";
     const status=element("p");status.setAttribute("role","status");
     form.append(nameLabel,textLabel,botLabel,help,button,status);
     panel.append(title,readStatus,list,form);article.append(panel);
     function dirty(){form.toggleAttribute("data-comment-draft",Boolean(name.value.trim()||body.value.trim()||button.disabled));}
     form.addEventListener("input",dirty);
     let viewing=false;
-    panel.addEventListener("toggle",async()=>{
+    async function loadComments(){
       if(!panel.open||viewing)return;
       viewing=true;readStatus.textContent="Загружаем комментарии…";
       try{
@@ -48,7 +48,8 @@
         readStatus.textContent=data.comments.length?"":"Пока нет комментариев. Можешь оставить первый.";
       }catch{readStatus.textContent="Не удалось загрузить. Закрой и открой комментарии ещё раз.";}
       finally{viewing=false;}
-    });
+    }
+    panel.addEventListener("toggle",loadComments);
     form.addEventListener("submit",async event=>{
       event.preventDefault();
       if(button.disabled)return;
@@ -57,8 +58,10 @@
       try{
         const response=await fetch(url,{method:"POST",headers:{...getHeaders,"Content-Type":"application/json"},credentials:"omit",signal:AbortSignal.timeout(9000),body:JSON.stringify({nickname:name.value,body:body.value,website:bot.value})});
         if(response.status===429){status.textContent="Слишком много сообщений. Попробуй через несколько минут.";return;}
-        if(response.status!==202)throw new Error("Unavailable");
-        form.reset();status.textContent="Комментарий отправлен на проверку. После одобрения он появится здесь.";
+        if(response.status!==201&&response.status!==202)throw new Error("Unavailable");
+        form.reset();
+        if(response.status===201){status.textContent="Комментарий опубликован.";await loadComments();}
+        else{status.textContent="Комментарий сохранён, но пока не опубликован.";}
       }catch{status.textContent="Отправить не удалось. Текст остался в форме, попробуй ещё раз.";}
       finally{button.disabled=false;dirty();}
     });
