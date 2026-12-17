@@ -51,3 +51,28 @@
 .diary-discussion-controls [role=status]{flex-basis:100%;margin:0;font-size:.82rem}
 .diary-discussion-controls [role=status]:empty{display:none}
 @media(pointer:coarse){.diary-comments .diary-discussion-commands>summary,.diary-discussion-controls select,.diary-comments .diary-discussion-controls button{min-height:40px}}
+
+/* Account names inherit their existing role color; guest names are excluded. */
+:is(.diary-comment-meta,.site-post-author) :is(.diary-signed-author,.diary-owner-author,.diary-admin-author){
+  text-shadow:0 0 .28em currentColor;
+}
+@supports (background-clip:text) and (color:color-mix(in srgb,white,black)){
+  @media (prefers-reduced-motion:no-preference) and (forced-colors:none){
+    :is(.diary-comment-meta,.site-post-author) :is(.diary-signed-author,.diary-owner-author,.diary-admin-author){
+      background-image:linear-gradient(110deg,currentColor 37%,color-mix(in srgb,currentColor 54%,white) 50%,currentColor 63%);
+      background-size:300% 100%;
+      background-clip:text;
+      -webkit-text-fill-color:transparent;
+      text-shadow:none;
+      filter:drop-shadow(0 0 .18em color-mix(in srgb,currentColor 36%,transparent));
+      animation:freeman-name-shimmer 7s ease-in-out infinite;
+    }
+  }
+}
+@keyframes freeman-name-shimmer{
+  0%,12%{background-position:100% 50%}
+  65%,100%{background-position:0 50%}
+}
+@media (forced-colors:active){
+  :is(.diary-comment-meta,.site-post-author) :is(.diary-signed-author,.diary-owner-author,.diary-admin-author){text-shadow:none}
+}

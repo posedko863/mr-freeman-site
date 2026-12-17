@@ -16,6 +16,7 @@ const palette={red:"Красный",pink:"Розовый",orange:"Оранжев
 const colorKey=color=>Object.hasOwn(palette,color)?color:"red";
 function applyNameStyle(el,active,color){
  el.classList.toggle("team-admin-name",active);
+ el.classList.toggle("team-member-name",!active);
  el.dataset.adminColor=active?colorKey(color):"";
 }
 const seniorPermissions=Object.freeze(Object.keys(choices));
