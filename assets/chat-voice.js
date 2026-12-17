@@ -1,8 +1,21 @@
 (()=>{
 "use strict";
 const maxSeconds=120,limit=maxSeconds*1000,max=786432,formats=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"],allowed=/^audio\/(?:webm|ogg|mp4)$/;
+const precise=ms=>Number.isInteger(ms)&&ms>=350&&ms<=121000?ms:null;
+const measured=duration=>precise(Math.round(duration*1000));
+const fraction=ms=>(ms/1000).toFixed(2).replace(".",",")+" с";
+async function durationOf(blob){
+ const Decode=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+ if(!Decode)return null;
+ let timer;
+ try{
+  return await Promise.race([new Promise(resolve=>{timer=setTimeout(()=>resolve(null),2200);}),
+   (async()=>{const bytes=await blob.arrayBuffer(),ctx=new Decode(1,1,16000);
+   const b=await ctx.decodeAudioData(bytes);return measured(b.duration);})()]);
+ }catch{return null;}finally{clearTimeout(timer);}
+}
 const mime=x=>String(x||"").toLowerCase().split(";")[0];
-function describe(v){const d=Number(v?.duration),m=mime(v?.mime);return Number.isFinite(d)&&d>0&&d<=maxSeconds&&allowed.test(m)?{duration:d,mime:m}:null;}
+function describe(v){const d=Number(v?.duration),m=mime(v?.mime);return Number.isFinite(d)&&d>0&&d<=maxSeconds&&allowed.test(m)?{duration:d,mime:m,ms:precise(v?.duration_ms)}:null;}
 const rates=[1,1.5,2];
 const rateText=r=>String(r).replace(".",",")+"×";
 const micLevel=values=>{
@@ -14,6 +27,7 @@ const micLevel=values=>{
 const el=(tag,value)=>Object.assign(document.createElement(tag),value===undefined?{}:{textContent:value});
 function create(o){
  let serial=0,s=null,active=null,readable=false,transcribing=null;
+ const pendingLength=new Map(),knownLength=new Map();let lengthTimer=0,lengthFetch=null;
  const players=new Map(),bar=el("div");bar.className="chat-voice";bar.hidden=true;
  const button=(t,fn)=>{const x=el("button",t);x.type="button";x.className="chat-mini";x.addEventListener("click",fn);return x;};
  const note=el("span");note.setAttribute("role","status");note.className="chat-voice-note";
@@ -75,7 +89,7 @@ function create(o){
    tracks(run.stream);if(run.url)clearAudio(preview,run.url);}
   note.textContent=message;
  }
- function cleanup(){reset("");for(const node of [...players.keys()])unmount(node);record.hidden=false;stop.hidden=true;preview.hidden=true;send.hidden=true;cancel.hidden=true;}
+ function cleanup(){clearTimeout(lengthTimer);lengthTimer=0;lengthFetch?.abort();lengthFetch=null;pendingLength.clear();knownLength.clear();reset("");for(const node of [...players.keys()])unmount(node);record.hidden=false;stop.hidden=true;preview.hidden=true;send.hidden=true;cancel.hidden=true;}
  async function start(){
   if(s||document.hidden||!o.canWrite())return;
   const codec=formats.find(v=>MediaRecorder.isTypeSupported?.(v));if(!codec){note.textContent="Этот браузер не поддерживает запись голосовых.";return;}
@@ -92,8 +106,9 @@ function create(o){
     const type=mime(run.rec.mimeType||codec),duration=run.duration||Math.min(maxSeconds,(performance.now()-run.started)/1000);
     const blob=new Blob(chunks,{type});chunks=[];
     if(!blob.size||duration<.35||!allowed.test(type)||blob.size>max){reset("Запись слишком короткая или недоступна.");sync();return;}
-    run.blob=blob;run.duration=duration;run.url=URL.createObjectURL(blob);run.phase="ready";preview.src=run.url;
+    run.blob=blob;run.duration=duration;run.length=durationOf(blob);run.url=URL.createObjectURL(blob);run.phase="ready";preview.src=run.url;
     note.textContent="Запись готова. Можно прослушать перед отправкой.";sync();
+    void run.length.then(ms=>{if(s===run&&run.phase==="ready"&&ms)note.textContent="Запись готова · "+fraction(ms)+". Можно прослушать.";});
    };
    run.rec.onerror=()=>{if(s===run){reset("Не удалось записать звук.");sync();}};
    run.rec.start(250);run.stop=setTimeout(finish,limit);startMeter(run);
@@ -111,7 +126,8 @@ function create(o){
   run.phase="upload";preview.pause();run.controller=new AbortController();note.textContent="Отправляем голосовое…";sync();
   const timer=setTimeout(()=>run.controller.abort(),30000);
   try{
-   const r=await o.upload(run.blob,run.duration,run.controller.signal);if(s!==run)return;
+   const ms=await run.length;if(s!==run)return;if(run.controller.signal.aborted)throw new Error("upload timeout");
+   const r=await o.upload(run.blob,run.duration,run.controller.signal,ms);if(s!==run)return;
    if(r.status===201){reset("Голосовое отправлено.");o.onSent?.();return;}
    const detail=await r.json().catch(()=>null);if(s!==run)return;
    if(o.onAccess?.(r.status,detail)){reset("Отправка недоступна.");return;}
@@ -120,13 +136,38 @@ function create(o){
   finally{clearTimeout(timer);sync();}
  }
  function unmount(node){const p=players.get(node);if(!p)return;p.controller?.abort();p.transcription?.abort();clearAudio(p.audio,p.url);if(active===p)active=null;players.delete(node);}
+ function queueLength(id,player){
+  if(!o.lengths)return;
+  if(knownLength.has(id)){player.setLength(knownLength.get(id));return;}
+  pendingLength.set(id,player);if(!lengthTimer&&!lengthFetch)lengthTimer=setTimeout(flushLengths,80);
+ }
+ async function flushLengths(){
+  lengthTimer=0;if(!o.canRead()||document.hidden||!pendingLength.size)return;
+  const batch=[...pendingLength].slice(0,50);for(const [id] of batch)pendingLength.delete(id);
+  const c=new AbortController();lengthFetch=c;const timer=setTimeout(()=>c.abort(),7000);
+  try{
+   const response=await o.lengths(batch.map(([id])=>id),c.signal);
+   if(!response.ok||c.signal.aborted)return;
+   const body=await response.json();if(c.signal.aborted||!o.canRead())return;
+   const mapping=new Map(Array.isArray(body.durations)?body.durations.map(x=>[String(x.id),precise(x.ms)]):[]);
+   for(const [id,player] of batch){const ms=mapping.get(id)||null;knownLength.set(id,ms);player.setLength(ms);}
+   while(knownLength.size>150)knownLength.delete(knownLength.keys().next().value);
+  }catch{}finally{
+   clearTimeout(timer);if(lengthFetch===c)lengthFetch=null;
+   if(!lengthTimer&&!lengthFetch&&pendingLength.size&&o.canRead()&&!document.hidden)lengthTimer=setTimeout(flushLengths,80);
+  }
+ }
  function mount(node,row){
   const v=describe(row.voice);if(!v||!/^[1-9][0-9]{0,17}$/.test(row.id))return;
   const wrap=el("div");wrap.className="chat-voice-play";
   const audio=el("audio");audio.controls=true;audio.preload="none";audio.hidden=true;audio.setAttribute("aria-label","Голосовое сообщение");
   const speed=speeds(audio);
+  const length=el("small");length.className="chat-voice-duration";length.hidden=true;
   const msg=el("span");msg.setAttribute("role","status");
-  const play=button("Голосовое · "+Math.ceil(v.duration)+" с",async()=>{
+  let exact=v.ms;
+  const label=()=>exact?fraction(exact):"≈ "+Math.ceil(v.duration)+" с";
+  const syncLength=()=>{length.textContent=label();play.textContent="Голосовое · "+label();};
+  const play=button("Голосовое · "+label(),async()=>{
    if(!o.canRead()||document.hidden||p.controller)return;
    if(active&&active!==p)active.audio.pause();
    const c=new AbortController();p.controller=c;play.disabled=true;msg.textContent="Загрузка…";const timeout=setTimeout(()=>c.abort(),25000);
@@ -134,11 +175,12 @@ function create(o){
     const r=await o.download(row.id,c.signal);if(!r.ok||mime(r.headers.get("Content-Type"))!==v.mime)throw Error("audio");
     const blob=await r.blob();if(players.get(node)!==p||document.hidden||!o.canRead())return;
     if(!blob.size||blob.size>max)throw Error("size");
-    p.blob=blob;p.url=URL.createObjectURL(blob);audio.src=p.url;audio.hidden=false;if(speed)speed.hidden=false;play.hidden=true;msg.textContent="";active=p;audio.play().catch(()=>{});
+    p.blob=blob;p.url=URL.createObjectURL(blob);audio.src=p.url;audio.hidden=false;if(speed)speed.hidden=false;play.hidden=true;length.hidden=false;syncLength();
+    if(!exact)void durationOf(blob).then(ms=>{if(ms&&players.get(node)===p){exact=ms;syncLength();}});msg.textContent="";active=p;audio.play().catch(()=>{});
    }catch{if(players.get(node)===p)msg.textContent="Голосовое недоступно.";}
    finally{clearTimeout(timeout);p.controller=null;play.disabled=false;}
   });
-  const p={audio,controller:null,url:null,blob:null,transcription:null};players.set(node,p);
+  const p={audio,controller:null,url:null,blob:null,transcription:null,setLength(ms){if(ms&&players.get(node)===p){exact=ms;syncLength();}}};players.set(node,p);if(!exact)queueLength(row.id,p);
   play.classList.add("chat-voice-action");
   const output=el("p");output.className="chat-voice-transcript";output.setAttribute("role","status");output.hidden=true;
   let transcript=null;
@@ -176,7 +218,7 @@ function create(o){
   show.classList.add("chat-voice-action","chat-voice-text-button");show.title="Показать текст голосового (первая загрузка около 45 МБ)";
   show.setAttribute("aria-label","Показать текст голосового");show.setAttribute("aria-expanded","false");
   audio.addEventListener("play",()=>{if(active&&active!==p)active.audio.pause();active=p;});
-  wrap.append(play,audio,show);if(speed)wrap.append(speed);wrap.append(msg,output);node.append(wrap);
+  wrap.append(play,audio,length,show);if(speed)wrap.append(speed);wrap.append(msg,output);node.append(wrap);
  }
  function suspend(){const uncertain=s?.phase==="upload";reset(uncertain?"Не удалось подтвердить отправку. Проверь чат перед повтором.":"");sync();for(const p of players.values()){p.controller?.abort();p.transcription?.abort();p.audio.pause();}}
  document.addEventListener("visibilitychange",()=>{if(document.hidden)suspend();});window.addEventListener("pagehide",suspend);

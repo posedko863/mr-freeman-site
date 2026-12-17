@@ -616,11 +616,13 @@
  voiceUI=window.FreemanChatVoice?.create({form,
    canRead:()=>!!auth&&valid&&!blocked,
    canWrite:()=>!!auth&&valid&&!blocked&&canSend,
-   upload:(body,duration,signal)=>{
+   upload:(body,duration,signal,ms)=>{
     let nonce=voiceNonces.get(body);if(!nonce){nonce=crypto.randomUUID();voiceNonces.set(body,nonce);}
-    return voiceRequest({duration:String(Math.max(1,Math.min(120,Math.ceil(duration))))},{method:"POST",headers:{"Content-Type":body.type,"X-Voice-Request-Id":nonce},body,signal});
+    const params={duration:String(Math.max(1,Math.min(120,Math.ceil(ms?ms/1000:duration))))};if(Number.isInteger(ms))params.duration_ms=String(ms);
+    return voiceRequest(params,{method:"POST",headers:{"Content-Type":body.type,"X-Voice-Request-Id":nonce},body,signal});
    },
    download:(id,signal)=>voiceRequest({id},{signal}),
+   lengths:(ids,signal)=>voiceRequest({lengths:ids.join(",")},{signal}),
    onAccess:(code,payload)=>{
     if(code===403&&payload?.error==="muted"){canSend=false;requestRefresh();return true;}
     return showAccessProblem(code,payload);
