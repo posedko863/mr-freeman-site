@@ -2,7 +2,7 @@
  "use strict";
  if(location.origin!=="https://posedko863.github.io")return;
  const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-moderation-log", apikey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
- const by=id=>document.getElementById(id), section=by("log-section"), items=by("log-items"), status=by("log-status"), more=by("log-more"), refresh=by("log-refresh");
+ const by=id=>document.getElementById(id), section=by("log-section"), items=by("log-items"), status=by("log-status"), more=by("log-more"), refresh=by("log-refresh"),clear=by("log-clear");
  const rooms={chat:"Чат",comments:"Комментарии",chat_error:"Чат",comments_error:"Комментарии"};
  const commandErrors={input:"Неверные параметры",denied:"Недостаточно прав",reason_required:"Не указана причина",not_found:"Профиль или сообщение не найдены",already_hidden:"Комментарий уже скрыт",banned:"Аккаунт заблокирован в чате",unavailable:"Не удалось выполнить команду",syntax:"Неверный формат команды",duration:"Срок вне допустимого диапазона"};
  const commands={ban:"Бан",mute:"Мут",unban:"Бан снят",unmute:"Мут снят",remove:"Удаление",restore:"Сообщение возвращено"};
@@ -18,7 +18,7 @@
   return null;
  }
  function same(a,b){return Boolean(a&&b&&a.header===b.header&&a.token===b.token);}
- let current=null,next=null,busy=false,generation=0;
+ let current=null,next=null,busy=false,clearing=false,generation=0;
  const person=(owner,login)=>owner?"Владелец":typeof login==="string"&&login?"@"+login:"Аккаунт недоступен";
  function when(v){const d=new Date(v);return Number.isFinite(d.getTime())?timeframe.format(d):"Дата не указана";}
  function duration(seconds){
@@ -117,8 +117,8 @@
   return card;
  }
  async function load(offset=0){
-  const auth=current,turn=generation;if(!auth||busy||!same(auth,choose()))return;
-  busy=true;refresh.disabled=more.disabled=true;
+  const auth=current,turn=generation;if(!auth||busy||clearing||!same(auth,choose()))return;
+  busy=true;refresh.disabled=more.disabled=clear.disabled=true;
   try{
    const data=await request(auth,offset);
    if(turn!==generation)return;
@@ -131,20 +131,36 @@
     items.replaceChildren(...rendered);
    }else items.append(...rendered);
    next=Number.isSafeInteger(data.next)?data.next:null;more.hidden=next===null;
-   section.hidden=false;status.textContent=items.childElementCount?"":"В журнале пока нет действий.";
+   clear.hidden=data.owner!==true;section.hidden=false;status.textContent=items.childElementCount?"":"В журнале пока нет действий.";return true;
   }catch(err){
    if(turn!==generation)return;
    if([401,403].includes(err.status)){items.replaceChildren();section.hidden=true;}
    status.textContent=errors[err.message]||"Не удалось открыть журнал. Попробуй обновить страницу.";
-  }finally{if(turn===generation){busy=false;refresh.disabled=more.disabled=false;}}
+  }finally{if(turn===generation){busy=false;refresh.disabled=more.disabled=clear.disabled=false;}}
  }
  function start(){
-  generation++;current=choose();busy=false;next=null;
+  generation++;current=choose();busy=false;clearing=false;next=null;clear.hidden=true;
   items.replaceChildren();section.hidden=true;more.hidden=true;
   by("log-account").href=current?.header==="x-moderator-key"?"admin.html?mode=owner":"team.html";
   if(current){status.textContent="Проверяем доступ…";void load();}
   else status.textContent=errors.unauthorized;
  }
+ clear.onclick=async()=>{
+  const auth=current,turn=generation;
+  if(clear.hidden||clear.disabled||busy||clearing||auth?.header!=="x-moderator-key"||!same(auth,choose()))return;
+  if(!window.confirm("Очистить весь журнал для всех, кто его видит? Это скроет прежние записи. Действующие наказания и техническая история сохранятся."))return;
+  clearing=true;clear.disabled=refresh.disabled=more.disabled=true;
+  status.textContent="Очищаем журнал…";
+  try{
+   const data=await request(auth,0,{operation:"clear-journal",confirm:true});
+   if(turn!==generation||!same(auth,choose()))return;
+   if(data.ok!==true)throw Error("invalid");
+   items.replaceChildren();next=null;more.hidden=true;clearing=false;
+   const loaded=await load();
+   if(loaded&&turn===generation)status.textContent="Журнал очищен. Действующие наказания не изменились.";
+  }catch(err){if(turn===generation)status.textContent=err.status===403?"Очистить журнал может только владелец.":"Не удалось подтвердить очистку. Обнови журнал.";}
+  finally{if(turn===generation){clearing=false;clear.disabled=refresh.disabled=more.disabled=false;}}
+ };
  refresh.onclick=()=>void load();
  more.onclick=()=>{if(next!==null)void load(next);};
  window.addEventListener("freeman-session-invalidated",()=>start());

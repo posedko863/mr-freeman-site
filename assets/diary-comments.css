@@ -79,3 +79,9 @@
 .diary-comments .diary-discussion-controls input{display:block;width:8rem;max-width:100%;min-height:36px;margin:0;font-size:16px}
 .diary-comments .diary-discussion-controls input[hidden]{display:none}
 .diary-comments .diary-discussion-controls .moderation-reason{width:min(100%,12rem)}
+.diary-comments .diary-comment-meta button.diary-mention-author{
+ display:inline-flex;align-items:center;min-height:36px;padding:.1rem 0;border:0;border-radius:.2rem;
+ background-color:transparent;font-weight:700;text-align:start;overflow-wrap:anywhere;max-width:100%;
+ text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.15em
+}
+@media(pointer:coarse){.diary-comments .diary-comment-meta button.diary-mention-author{min-height:42px}}

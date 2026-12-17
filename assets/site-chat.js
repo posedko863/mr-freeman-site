@@ -102,7 +102,7 @@
   for(const [unit,label] of [[86400,"дн."],[3600,"ч."],[60,"мин."],[1,"сек."]])if(seconds%unit===0)return seconds/unit+" "+label;
  }
  const labels={mute:"Ограничить отправку",ban:"Заблокировать доступ",remove:"Скрыть / удалить"};
- let auth=null,valid=false,canSend=false,poll=null,fetching=null,posting=false,blocked=false,blockedUntil=0,muteRefreshAt=0,lastDraw="",handles=[],mentionState=null,followNext=false;
+ let auth=null,valid=false,canSend=false,poll=null,fetching=null,posting=false,blocked=false,blockedUntil=0,muteRefreshAt=0,lastDraw="",handles=[],mentionNames=new Map(),mentionState=null,followNext=false;
  let liveOnline=false,refreshPending=false;
  const live=window.makeFreemanLive?.({scope:"chat",getAuth:()=>auth,onChange:()=>requestRefresh(),onState:online=>{
   if(Boolean(online)===liveOnline)return;liveOnline=Boolean(online);
@@ -116,7 +116,7 @@
   if(fetching||posting){refreshPending=true;return;}
   refreshPending=false;void load();
  }
- function clearMessages(){showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];action.textContent="";clearMentions();valid=false;canSend=false;}
+ function clearMessages(){showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];mentionNames.clear();action.textContent="";clearMentions();valid=false;canSend=false;}
  function controls(){send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;}
  function gate(reason="",revoke=false){
   const old=auth;
@@ -164,12 +164,13 @@
  function updateMentions(){
   clearMentions();if(!valid||!canSend||text.selectionStart!==text.selectionEnd)return;
   const end=text.selectionStart, before=text.value.slice(0,end);
-  const m=/(?:^|\s)@([a-z0-9_]{0,32})$/i.exec(before);if(!m)return;
-  const start=end-m[1].length-1, term=m[1].toLowerCase();
-  const match=handles.filter(x=>x.handle.toLowerCase().startsWith(term)).slice(0,5);
+  const m=/(?:^|\s)@([\p{L}\p{N}_-]{0,32})$/u.exec(before);if(!m)return;
+  const start=end-m[1].length-1, term=m[1].normalize("NFKC").toLowerCase();
+  const match=handles.filter(x=>x.handle.toLowerCase().startsWith(term)||x.name.normalize("NFKC").toLowerCase().includes(term)).slice(0,5);
   if(!match.length)return;mentionState={start,end};
   for(const person of match){
-   const label=el("button","@"+person.handle+" · "+person.name);label.type="button";
+   const duplicate=handles.filter(x=>x.name===person.name).length>1;
+   const label=el("button","@"+person.name+(duplicate?" · "+person.handle:""));label.type="button";
    label.addEventListener("pointerdown",e=>e.preventDefault());
    label.onclick=()=>{const cursor=mentionState;if(!cursor)return;
     const value="@"+person.handle+" ", rest=text.value.slice(cursor.end);
@@ -181,12 +182,14 @@
   suggestions.hidden=false;
  }
  function count(){by("chat-counter").textContent=text.value.length+" / 600";controls();}
+ function mentionRefs(value){return value.matchAll(/(^|[^\p{L}\p{N}_.@-])(@[a-z0-9_]{1,32})(?![\p{L}\p{N}_-])/giu);}
+ function mentionDisplay(raw){return "@"+(mentionNames.get(raw.slice(1).toLowerCase())||raw.slice(1));}
  function appendMessageText(parent,value){
   let last=0;
-  for(const m of value.matchAll(/(^|[^a-z0-9_@])(@[a-z0-9_]{1,32})(?![a-z0-9_])/gi)){
+  for(const m of mentionRefs(value)){
    const index=m.index+m[1].length;
    parent.append(document.createTextNode(value.slice(last,index)));
-   const mention=el("mark",m[2]);mention.className="mention";parent.append(mention);last=index+m[2].length;
+   const mention=el("mark",mentionDisplay(m[2]));mention.className="mention";parent.append(mention);last=index+m[2].length;
   }
   parent.append(document.createTextNode(value.slice(last)));
  }
@@ -303,9 +306,10 @@
   const canRights=auth?.mode==="owner"&&row.kind!=="owner"&&/^[a-z0-9][a-z0-9_]{2,23}$/.test(row.handle)&&row.handle!=="mrfreeman";
   const canMention=Boolean(row.handle&&row.handle.toLowerCase()!==me.handle.toLowerCase());
   const canModerate=row.can_mute||row.can_ban||row.can_remove||canRights;
-  if(!canMention&&!canModerate)return null;
+  if(!row.handle&&!canModerate)return null;
   const details=el("div");details.className="moderation nick-actions compact-menu";details.id="nick-actions-"+row.id;details.hidden=!remembered;
   const content=el("div");content.className="compact-menu-content";
+  if(row.handle){const login=el("span","@"+row.handle);login.className="handle nick-menu-handle";content.append(login);}
   if(canMention){
    const mention=mini("Упомянуть",()=>mentionPerson(row.handle,details));mention.dataset.chatMention="";content.append(mention);
    const personal=el("details");personal.className="chat-personal-hide";
@@ -399,7 +403,6 @@
    };
   }
   if(row.kind==="admin"&&row.level){const level=el("span",row.level);level.className="level";level.title=row.level==="М"?"Модератор":row.level==="И"?"Индивидуальные права":"Уровень "+row.level;level.setAttribute("aria-label",level.title);meta.append(level);}
-  if(row.handle){const handle=el("span","@"+row.handle);handle.className="handle";meta.append(handle);}
   if(row.handle.toLowerCase()===me.handle.toLowerCase()&&row.handle){const own=el("span","Вы");own.className="own";meta.append(own);}
   const date=timeLabel(row.created_at);if(date){const stamp=el("time",date);stamp.dateTime=String(row.created_at);meta.append(stamp);}
   const paragraph=el("p");appendMessageText(paragraph,row.text);li.append(meta,paragraph);if(menu)li.append(menu);
@@ -430,7 +433,7 @@
   }
   let cursor=list.firstElementChild;
   for(const row of rows){
-   const stamp=JSON.stringify([row,me.handle]), old=renderedRows.get(row.id);
+   const stamp=JSON.stringify([row,me.handle,Array.from(mentionRefs(row.text),m=>mentionDisplay(m[2]))]), old=renderedRows.get(row.id);
    let element=old?.el;
    if(!old||old.stamp!==stamp){
     const details=element?.querySelector(".nick-actions:not([hidden])");
@@ -460,6 +463,7 @@
  }
  function drawMessages(rows,me){
   const fromRecent=new Map();for(const row of rows.slice().reverse())if(row.handle&&!fromRecent.has(row.handle.toLowerCase()))fromRecent.set(row.handle.toLowerCase(),{handle:row.handle,name:row.name});handles=[...fromRecent.values()];
+  mentionNames=new Map(handles.map(x=>[x.handle.toLowerCase(),x.name]));mentionNames.set(me.handle.toLowerCase(),me.name);
   const signature=JSON.stringify([rows,me]);
   if(signature!==lastDraw||followNext){reconcile(rows,me);lastDraw=signature;}
   by("chat-empty").hidden=rows.length!==0;
@@ -475,7 +479,7 @@
   lastChat={rows,me};
   by("chat-signin").hidden=true;by("chat-unavailable").hidden=true;by("chat-room").hidden=false;
   drawPersonal();
-  by("chat-account-label").textContent="Вы в чате как "+me.name+(patterns.handle.test(me.handle)?" (@"+me.handle+")":"");
+  by("chat-account-label").textContent="Вы в чате как "+me.name;
   const wasMuted=valid&&!canSend;
   valid=true;canSend=payload.can_send===true;showCommands(payload.me);
   const deadline=Date.parse(payload.muted_until||""),serverNow=Date.parse(payload.server_now||"")||Date.now();

@@ -37,3 +37,5 @@ summary{color:#b9ffd0;font-size:.9rem;font-weight:650;cursor:pointer;min-height:
 .log-danger{border-color:#e29d9e;color:#ffe4e4;background:#542a2e}
 .hide-entry{margin:.4rem 0 0}
 .form-status:empty{display:none}
+.log-tools{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem}
+.log-tools button{font-size:.9rem}

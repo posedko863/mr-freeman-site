@@ -172,7 +172,7 @@
     const suggestions=element("div");suggestions.className="diary-mention-suggestions";suggestions.hidden=true;
     suggestions.id="mention-suggestions-"+entry;suggestions.setAttribute("role","group");suggestions.setAttribute("aria-label","Кого упомянуть");
     body.setAttribute("aria-controls",suggestions.id);
-    const mentionHint=element("p","Введи @, чтобы упомянуть участника. Если ты вошёл в аккаунт, ему придёт уведомление.");
+    const mentionHint=element("p","Нажми на имя автора или введи @ и начни писать ник. Если ты вошёл в аккаунт, участнику придёт уведомление.");
     mentionHint.className="diary-comment-help";mentionHint.id="mention-hint-"+entry;body.setAttribute("aria-describedby",mentionHint.id);
     let mentions=new Map(), highlightedTarget=null, highlightTimer=null;
     const botLabel=element("label","Оставьте пустым");botLabel.hidden=true;
@@ -206,6 +206,14 @@
       }
       return index;
     }
+    function insertMention(alias,range=null){
+      const start=range?.start??body.selectionStart??body.value.length,end=range?.end??body.selectionEnd??body.value.length;
+      const before=body.value.slice(0,start),after=body.value.slice(end);
+      const value=(before&&!/\s$/.test(before)?" ":"")+"@"+alias+(!after||!/^\s/.test(after)?" ":"");
+      if(before.length+value.length+after.length>500)return;
+      composer.open=true;
+      body.setRangeText(value,start,end,"end");hideSuggestions();body.focus();body.dispatchEvent(new Event("input",{bubbles:true}));
+    }
     function hideSuggestions(){
       suggestions.hidden=true;suggestions.replaceChildren();
     }
@@ -227,11 +235,11 @@
         const added="@"+alias+" ";
         if(body.value.length-(context.end-context.start)+added.length>500)continue;
         seen.add(person.key);
-        const option=element("button",person.name+" · @"+alias);option.type="button";
+        const duplicate=[...mentions.values()].some(x=>x.key!==person.key&&x.name===person.name);
+        const option=element("button","@"+person.name+(duplicate?" · "+person.key.slice(-4):""));option.type="button";
         option.addEventListener("pointerdown",event=>event.preventDefault());
         option.onclick=()=>{
-          body.setRangeText(added,context.start,context.end,"end");
-          hideSuggestions();body.focus();body.dispatchEvent(new Event("input",{bubbles:true}));
+          insertMention(alias,context);
         };
         buttons.push(option);if(buttons.length===6)break;
       }
@@ -263,7 +271,7 @@
         const person=mentions.get(m[2].toLowerCase());if(!person)continue;
         const offset=m.index+m[1].length;
         p.append(text.slice(previous,offset));
-        const link=element("button","@"+m[2]);link.type="button";link.className="diary-mention-link";
+        const link=element("button","@"+person.name);link.type="button";link.className="diary-mention-link";
         link.setAttribute("aria-label","Перейти к комментарию: "+person.name);
         link.onclick=()=>{
           const target=[...list.children].find(el=>el.dataset.mentionKey===person.key);
@@ -281,12 +289,16 @@
     function renderComment(row){
       const li=element("li"),meta=element("div");meta.className="diary-comment-meta";
       if(idPattern.test(row.comment_id||""))li.dataset.publicComment=row.comment_id;
-      const author=element("strong",row.verified===true?row.nickname:"Гость");
+      const candidates=row.verified===true?Array.from(mentions).filter(([,person])=>person.key===row.mention_key):[];
+      const alias=candidates[0]?.[0];
+      const author=element(alias?"button":"strong",row.verified===true?row.nickname:"Гость");
       const owner=row.verified===true&&row.author_is_owner===true;
       const admin=row.verified===true&&row.author_is_admin===true;
       if(owner){author.className="diary-owner-author";author.title="Владелец";}
       else if(admin){author.className="diary-admin-author";author.title="Администратор";if(["red","pink","orange","gold","green","purple"].includes(row.author_color))author.dataset.adminColor=row.author_color;}
       else author.className=row.verified===true?"diary-signed-author":"diary-guest-author";
+      if(alias){author.type="button";author.classList.add("diary-mention-author");author.setAttribute("aria-label","Упомянуть: "+row.nickname);
+        author.onclick=()=>insertMention(alias);}
       meta.append(author);
       const level=row.author_level;
       if(!owner&&row.verified===true&&["1","2","3","4","М","И"].includes(level)){
@@ -415,6 +427,7 @@
           if(previousId){
             const nextRow=list.querySelector('[data-comment-row="'+previousId+'"]');
             let nextFocus=active.classList.contains("diary-delete-own")?nextRow?.querySelector(".diary-delete-own"):nextRow;
+            if(active.classList.contains("diary-mention-author"))nextFocus=nextRow?.querySelector(".diary-mention-author");
             if(previousMention)nextFocus=[...(nextRow?.querySelectorAll(".diary-mention-link")||[])].find(x=>x.textContent===previousMention);
             if(nextFocus){if(nextFocus===nextRow)nextFocus.tabIndex=-1;nextFocus.focus({preventScroll:true});}
           }
