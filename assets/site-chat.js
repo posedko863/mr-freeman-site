@@ -16,17 +16,29 @@
  const same=(a,b)=>Boolean(a&&b&&a.mode===b.mode&&a.token===b.token);
  const patterns={handle:/^[a-z0-9_]{1,32}$/i,id:/^[A-Za-z0-9-]{1,80}$/};
  const palette=new Set(["red","pink","orange","gold","green","purple"]);
- const refreshInterval=5000;
+ const disconnectedRefresh=5000,watchdogRefresh=20000;
  const renderedRows=new Map();
  const durations=[[5,"5 минут"],[15,"15 минут"],[60,"1 час"],[1440,"1 сутки"],[10080,"7 суток"],[null,"Навсегда"]];
  const labels={mute:"Ограничить отправку",ban:"Заблокировать доступ",remove:"Скрыть / удалить"};
  let auth=null,valid=false,canSend=false,poll=null,fetching=null,posting=false,blocked=false,blockedUntil=0,lastDraw="",handles=[],mentionState=null,followNext=false;
+ let liveOnline=false,refreshPending=false;
+ const live=window.makeFreemanLive?.({scope:"chat",getAuth:()=>auth,onChange:()=>requestRefresh(),onState:online=>{
+  if(Boolean(online)===liveOnline)return;liveOnline=Boolean(online);
+  if(auth&&!blocked&&!fetching&&!posting&&!refreshPending)schedule();
+ }});
  const stop=()=>{if(poll!==null){clearTimeout(poll);poll=null;}};
+ function startLive(){if(auth&&!blocked)live?.start();}
+ function stopLive(){live?.stop();liveOnline=false;}
+ function requestRefresh(){
+  if(!auth||blocked||document.hidden)return;
+  if(fetching||posting){refreshPending=true;return;}
+  refreshPending=false;void load();
+ }
  function clearMessages(){window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];action.textContent="";clearMentions();valid=false;canSend=false;}
  function controls(){send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);}
  function gate(reason="",revoke=false){
   const old=auth;
-  auth=null;blocked=false;blockedUntil=0;stop();fetching?.controller.abort();clearMessages();if(old){text.value="";count();}
+  auth=null;blocked=false;blockedUntil=0;refreshPending=false;stop();stopLive();fetching?.controller.abort();clearMessages();if(old){text.value="";count();}
   by("chat-room").hidden=true;by("chat-unavailable").hidden=true;by("chat-signin").hidden=false;
   by("chat-account").href="team.html";status.textContent=reason;controls();
   if(revoke&&old){const key=keys[old.mode];
@@ -42,7 +54,7 @@
   return new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"}).format(d);
  }
  function unavailable(reason,isBan=false){
-  if(isBan){stop();blocked=true;}
+  if(isBan){stop();blocked=true;refreshPending=false;stopLive();}
   clearMessages();by("chat-signin").hidden=true;by("chat-room").hidden=true;by("chat-unavailable").hidden=false;
   by("chat-unavailable-reason").textContent=reason;status.textContent="";controls();
  }
@@ -98,7 +110,146 @@
  }
  function messageFrom(data){
   if(!patterns.id.test(data?.id||"")||typeof data?.text!=="string"||typeof data?.name!=="string")return null;
-  return {id:String(data.id),text:data.text.slice(0,600),name:data.name.slice(0,100),handle:patterns.handle.test(data.handle||"")?data.handle:"",kind:["owner","admin","member"].includes(data.kind)?data.kind:"member",level:/^(?:[1-4]|М|И)$/.test(String(data.level))?String(data.level):"",color:palette.has(data.color)?data.color:"",created_at:data.created_at,can_mute:data.can_mute===true,can_ban:data.can_ban===true,can_remove:data.can_remove===true,can_remove_permanent:data.can_remove_permanent===true,can_mute_permanent:data.can_mute_permanent===true};
+  return {id:String(data.id),text:data.text.slice(0,600),name:data.name.slice(0,100),handle:patterns.handle.test(data.handle||"")?data.handle:"",kind:["owner","admin","member"].includes(data.kind)?data.kind:"member",level:/^(?:[1-4]|М|И)$/.test(String(data.level))?String(data.level):"",color:palette.has(data.color)?data.color:"",created_at:data.created_at,can_mute:data.can_mute===true,can_ban:data.can_ban===true,can_remove:data.can_remove===true,can_remove_timed:data.can_remove_timed!==false,can_remove_permanent:data.can_remove_permanent===true,can_mute_permanent:data.can_mute_permanent===true};
+ }
+ const siteLevels={
+  pending:"0 · Без прав админки",draft:"1 · Автор",draft_moderation:"2 · Редактор",
+  publish_moderation:"3 · Администратор",senior:"4 · Старший администратор",moderation:"Только модерация"
+ };
+ const fullSite=["draft","publish","hide","show","delete_comment"];
+ const validAccount=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+ const rightsNames={mute:"Мут",hide:"Скрытие на срок",ban:"Бан",remove:"Удаление навсегда"};
+ const profileEndpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-live";
+ const teamEndpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-team";
+ function mini(label,fn){const b=el("button",label);b.type="button";b.className="chat-mini";b.onclick=fn;return b;}
+ function option(value,label){const o=el("option",label);o.value=value;return o;}
+ const roleName=(role,rights)=>role==="custom"?(Array.isArray(rights)&&fullSite.every(x=>rights.includes(x))?siteLevels.senior:"Индивидуальные"):siteLevels[role]||(role==="blocked"?"Аккаунт заблокирован":"Без уровня");
+ function defaultChat(profile){
+  const l=profile.level,rights=Array.isArray(profile.permissions)?profile.permissions:[];
+  if(l==="4")return Object.keys(rightsNames);
+  if(l==="3")return ["mute","hide"];
+  if(l==="2"||l==="М")return ["mute"];
+  if(l==="И")return rights.includes("hide")&&rights.includes("delete_comment")?["mute","hide"]:rights.includes("hide")||rights.includes("delete_comment")?["mute"]:[];
+  return [];
+ }
+ async function ownerRequest(current,url,body){
+  const headers={apikey,"x-moderator-key":current.token};
+  return fetch(url,{method:body?"POST":"GET",headers:body?{...headers,"Content-Type":"application/json"}:headers,
+   body:body?JSON.stringify(body):undefined,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)});
+ }
+ async function showRights(host,row,type){
+  const current=auth;
+  if(!current||current.mode!=="owner"||!canContinue(current))return;
+  const info=el("p","Загружаем права…");info.setAttribute("role","status");host.replaceChildren(info);
+  const sameEditor=()=>host.isConnected&&host.firstChild===info&&same(auth,current);
+  const query=profileEndpoint+"?"+new URLSearchParams({scope:"profile",handle:row.handle});
+  try{
+   const res=await ownerRequest(current,query);
+   if(!sameEditor())return;
+   if(res.status===401){gate("Сеанс владельца закончился. Войди снова.",true);return;}
+   const {account}=await res.json().catch(()=>({}));
+   if(!res.ok||!validAccount.test(account?.id||"")||account.login.toLowerCase()!==row.handle.toLowerCase())throw Error("profile");
+   info.textContent="Уровень сайта: "+roleName(account.role,account.permissions)+(account.pending_role?" · после следующего входа: "+roleName(account.pending_role,account.pending_permissions):"");
+   if(account.role==="blocked"){host.append(el("p","Разблокировать аккаунт можно в разделе «Администраторы»."));return;}
+   if(type==="chat-rights"){
+    const props=Object.keys(rightsNames), inherited=account.chat_rights===null,
+      activeRights=Array.isArray(account.chat_rights)?account.chat_rights:defaultChat(account);
+    const hint=el("p",inherited?"Права чата наследуются от уровня.":"Для чата заданы индивидуальные права.");
+    const checks=[];
+    const options=el("div");options.className="rights-checks";
+    for(const right of props){
+     const l=el("label"),input=el("input");
+     input.type="checkbox";input.checked=activeRights.includes(right);
+     l.append(input," "+rightsNames[right]);options.append(l);checks.push([right,input]);
+    }
+    const save=mini("Сохранить",()=>void update(checks.filter(([,i])=>i.checked).map(([k])=>k)));
+    const reset=mini("По уровню",()=>void update(null));reset.hidden=inherited;
+    async function update(next){
+     if(save.disabled||!sameEditor()||!window.confirm(next===null?"Вернуть права чата по уровню для @"+row.handle+"?":"Изменить права чата для @"+row.handle+"?"))return;
+     save.disabled=reset.disabled=true;
+     try{
+      const r=await ownerRequest(current,query,{operation:"chat-rights",rights:next});
+      if(!sameEditor())return;
+      if(r.status===401){gate("Сеанс владельца закончился. Войди снова.",true);return;}
+      if(!r.ok)throw Error("save");
+      action.textContent="Права чата обновлены.";
+      void showRights(host,row,type);
+     }catch{if(sameEditor()){hint.textContent="Не удалось сохранить права.";save.disabled=reset.disabled=false;}}
+    }
+    host.append(hint,options,save," ",reset);
+   }else{
+    const label=el("label","Новый уровень"),picker=el("select");picker.setAttribute("aria-label","Новый уровень сайта");
+    picker.append(option("","Выбрать уровень"));
+    for(const [value,name] of Object.entries(siteLevels))picker.append(option(value,name));
+    label.append(picker);
+    const save=mini("Применить",async()=>{
+     const role=picker.value;if(!Object.hasOwn(siteLevels,role)||!sameEditor()||save.disabled||
+       !window.confirm("Назначить @"+row.handle+" права «"+siteLevels[role]+"» на всём сайте?"))return;
+     save.disabled=true;
+     try{
+      const isFull=role==="senior";
+      const r=await ownerRequest(current,teamEndpoint+"?action="+(isFull?"owner-permissions":"owner-role"),
+         isFull?{id:account.id,permissions:fullSite}:{id:account.id,role});
+      if(!sameEditor())return;
+      if(r.status===401){gate("Сеанс владельца закончился. Войди снова.",true);return;}
+      const result=await r.json().catch(()=>({}));
+      if(!r.ok||result.ok!==true)throw Error("save");
+      info.textContent=result.requiresLogin?"Новые права вступят в силу при следующем входе участника. Код не нужен.":"Уровень изменён.";
+      picker.value="";save.disabled=false;
+     }catch{if(sameEditor()){info.textContent="Не удалось изменить уровень сайта.";save.disabled=false;}}
+    });
+    host.append(label,save);
+   }
+  }catch{if(sameEditor())info.textContent="Не удалось загрузить права этого аккаунта.";}
+ }
+ function buildMenu(row,remembered){
+  const canRights=auth?.mode==="owner"&&row.kind!=="owner"&&/^[a-z0-9][a-z0-9_]{2,23}$/.test(row.handle)&&row.handle!=="mrfreeman";
+  if(!row.can_mute&&!row.can_ban&&!row.can_remove&&!canRights)return null;
+  const details=el("details");details.className="moderation compact-menu";details.open=Boolean(remembered);
+  const summary=el("summary","⋯ Действия");summary.setAttribute("aria-label","Действия для "+row.name);
+  const content=el("div");content.className="compact-menu-content";
+  const command=el("select");command.dataset.duration="command";command.setAttribute("aria-label","Действие");
+  command.append(option("","Выбрать действие"));
+  if(row.can_mute)command.append(option("mute","Мут"));
+  if(row.can_ban)command.append(option("ban","Бан"));
+  if(row.can_remove&&row.can_remove_timed!==false)command.append(option("hide","Скрыть сообщение"));
+  if(row.can_remove_permanent)command.append(option("remove","Удалить навсегда"));
+  if(canRights)command.append(option("chat-rights","Права чата"),option("site-role","Уровень на сайте"));
+  const extras=el("div");extras.className="compact-fields";
+  let duration=null;
+  function reveal(){
+   extras.replaceChildren();duration=null;
+   const kind=command.value;
+   if(kind==="chat-rights"||kind==="site-role"){
+    const pane=el("div");pane.className="rights-pane";extras.append(pane);void showRights(pane,row,kind);return;
+   }
+   if(!kind)return;
+   if(kind!=="remove"){
+    duration=el("select");duration.dataset.duration="minutes";duration.setAttribute("aria-label","Срок действия");
+    for(const [n,label] of durations)if(n!==null)duration.append(option(String(n),label));
+    duration.value=Array.from(duration.options).some(o=>o.value===remembered?.minutes)?remembered.minutes:"15";
+    extras.append(duration);
+   }
+   const apply=mini("Применить",()=>{
+    const d=kind==="remove"?null:Number(duration?.value);
+    if(d!==null&&!durations.some(([n])=>n===d))return;
+    const title=command.options[command.selectedIndex].textContent;
+    const howLong=duration?.options[duration.selectedIndex]?.textContent;
+    if(window.confirm(title+" для @"+(row.handle||row.name)+(howLong?" на "+howLong:"")+"?")){
+     void post("moderate",{command:kind==="hide"?"remove":kind,id:row.id,minutes:d});
+     details.open=false;
+    }
+   });
+   if(kind==="ban"||kind==="remove")apply.classList.add("danger");
+   extras.append(apply);
+  }
+  command.onchange=reveal;content.append(command,extras);details.append(summary,content);
+  if(remembered?.command&&Array.from(command.options).some(o=>o.value===remembered.command)){
+   command.value=remembered.command;
+   // Do not refetch protected profile details automatically after a redraw.
+   if(!["chat-rights","site-role"].includes(command.value))reveal();else command.value="";
+  }
+  return details;
  }
  function messageElement(row,me,remembered){
   const li=el("li");li.className="chat-message";li.dataset.messageId=row.id;
@@ -109,28 +260,7 @@
   if(row.handle.toLowerCase()===me.handle.toLowerCase()&&row.handle){const own=el("span","Вы");own.className="own";meta.append(own);}
   const date=timeLabel(row.created_at);if(date){const stamp=el("time",date);stamp.dateTime=String(row.created_at);meta.append(stamp);}
   const paragraph=el("p");appendMessageText(paragraph,row.text);li.append(meta,paragraph);
-  if(row.can_mute||row.can_ban||row.can_remove){
-   const details=el("details");details.className="moderation";details.open=Boolean(remembered);
-   details.open=Boolean(remembered);details.append(el("summary","Действия модератора"));
-   const buttons=el("div");buttons.className="actions";
-   for(const name of ["mute","ban","remove"]){if(!row["can_"+name])continue;
-    const forever=name==="remove"&&row.can_remove_permanent;
-    const group=el("div");group.className="moderation-action";
-    const actionLabel=name==="remove"&&!forever?"Скрыть сообщение":labels[name];
-    const durationLabel=el("label",actionLabel+": срок"),select=el("select");select.dataset.duration=name;
-    for(const [minutes,label] of durations){if(minutes===null&&!forever)continue;const item=el("option",label);item.value=minutes===null?"never":String(minutes);select.append(item);}
-    select.value=[...select.options].some(x=>x.value===remembered?.[name])?remembered[name]:"15";
-    durationLabel.append(select);group.append(durationLabel);
-    const b=el("button",actionLabel);b.type="button";if(name!=="mute")b.className="danger";
-    b.onclick=()=>{const duration=select.value==="never"?null:Number(select.value);if(duration===null&&!forever)return;
-     if(duration!==null&&!durations.some(([n])=>n===duration))return;
-     const wording=select.options[select.selectedIndex]?.textContent||"";
-     const effect=name==="remove"?(duration===null?"Удалить сообщение навсегда?":"Скрыть сообщение на срок: "+wording+"?"):labels[name]+" для @"+(row.handle||row.name)+(duration===null?" навсегда?":" на срок: "+wording+"?");
-     if(window.confirm(effect))void post("moderate",{command:name,id:row.id,minutes:duration});
-    };group.append(b);buttons.append(group);
-   }
-   details.append(buttons);li.append(details);
-  }
+  const menu=buildMenu(row,remembered);if(menu)li.prepend(menu);
   return li;
  }
  function reconcile(rows,me){
@@ -165,11 +295,9 @@
     const remembered=details?Object.fromEntries(Array.from(details.querySelectorAll("select"),x=>[x.dataset.duration,x.value])):null;
     const updated=messageElement(row,me,remembered);
     if(focusId===row.id&&oldFocus){
-     const mode=oldFocus.closest(".moderation-action")?.querySelector("select")?.dataset.duration;
-     if(mode){
-      const group=Array.from(updated.querySelectorAll(".moderation-action")).find(g=>g.querySelector("select").dataset.duration===mode);
-      restoreFocus=group?.querySelector(oldFocus.tagName.toLowerCase())??null;
-     }else if(oldFocus.tagName==="SUMMARY"){restoreFocus=updated.querySelector("summary");}
+     const mode=oldFocus.dataset.duration;
+     if(mode)restoreFocus=Array.from(updated.querySelectorAll("select[data-duration]")).find(x=>x.dataset.duration===mode)||null;
+     else if(oldFocus.tagName==="SUMMARY")restoreFocus=updated.querySelector("summary");
     }
     if(element){
      element.replaceWith(updated);
@@ -205,10 +333,10 @@
   if(!canSend){const until=timeLabel(payload.muted_until);action.textContent=until?"Отправка сообщений ограничена до "+until+".":"Сейчас можно читать чат, но нельзя отправлять сообщения.";}
   controls();if(!suggestions.hidden)updateMentions();
  }
- function schedule(delay=refreshInterval){
+ function schedule(delay=liveOnline?watchdogRefresh:disconnectedRefresh){
   stop();if(!auth||document.hidden)return;
-  if(blocked){if(!blockedUntil)return;poll=setTimeout(()=>{poll=null;blocked=false;blockedUntil=0;void load();},Math.max(200,blockedUntil-Date.now()+200));return;}
-  poll=setTimeout(()=>{poll=null;void load();},delay);
+  if(blocked){if(!blockedUntil)return;poll=setTimeout(()=>{poll=null;blocked=false;blockedUntil=0;startLive();requestRefresh();},Math.max(200,blockedUntil-Date.now()+200));return;}
+  poll=setTimeout(()=>{poll=null;requestRefresh();},delay);
  }
  async function load(){
   const current=auth;if(!current||blocked||document.hidden||fetching||posting||!canContinue(current))return;
@@ -224,7 +352,7 @@
    if(same(auth,current)&&!document.hidden){if(!valid)unavailable("Не удалось открыть чат. Попробуй ещё раз.");else status.textContent="Не удалось обновить чат. Попробуем ещё раз.";}
   }finally{
    clearTimeout(timer);if(fetching===job)fetching=null;
-   controls();if(same(auth,current))schedule();
+   controls();if(same(auth,current)&&!posting){if(refreshPending&&!blocked&&!document.hidden)requestRefresh();else schedule();}
   }
  }
  async function post(operation,payload){
@@ -240,15 +368,15 @@
    if(operation==="send"){if(text.value.trim()===payload.text)text.value="";clearMentions();count();followNext=true;action.textContent="Сообщение отправлено.";}
    else action.textContent="Действие выполнено.";
   }catch{if(canContinue(current))action.textContent=operation==="send"?"Не удалось подтвердить отправку. Сначала обнови чат, чтобы не отправить дважды.":"Не удалось подтвердить действие. Обнови чат.";}
-  finally{clearTimeout(timer);posting=false;controls();if(same(auth,current))schedule(0);}
+  finally{clearTimeout(timer);posting=false;controls();if(same(auth,current)){if(blocked)schedule();else requestRefresh();}}
  }
  form.addEventListener("submit",event=>{event.preventDefault();const value=text.value.trim();if(value&&value.length<=600)void post("send",{text:value});});
  text.addEventListener("input",()=>{count();updateMentions();});text.addEventListener("click",updateMentions);
  text.addEventListener("keyup",event=>{if(event.key==="Escape")clearMentions();else if(event.key==="ArrowLeft"||event.key==="ArrowRight")updateMentions();});
- refresh.onclick=()=>void load();
- by("chat-retry").onclick=()=>{blocked=false;blockedUntil=0;void load();};
- document.addEventListener("visibilitychange",()=>{if(document.hidden){stop();fetching?.controller.abort();}else if(auth&&canContinue(auth)){if(blocked)schedule();else void load();}});
+ refresh.onclick=requestRefresh;
+ by("chat-retry").onclick=()=>{blocked=false;blockedUntil=0;requestRefresh();startLive();};
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){stop();fetching?.controller.abort();}else if(auth&&canContinue(auth)){if(blocked)schedule();else requestRefresh();}});
  window.addEventListener("freeman-session-invalidated",event=>{if(event.detail?.mode===auth?.mode)gate("Сеанс завершён. Войди снова.");});
- window.addEventListener("pageshow",event=>{if(event.persisted&&auth&&canContinue(auth)&&!blocked)void load();});
- void(async()=>{await window.FreemanSessionVault?.ready;auth=choose();if(!auth){gate();return;}if(auth.mode==="owner")by("chat-account").href="admin.html?mode=owner";void load();})();
+ window.addEventListener("pageshow",event=>{if(event.persisted&&auth&&canContinue(auth)&&!blocked)requestRefresh();});
+ void(async()=>{await window.FreemanSessionVault?.ready;auth=choose();if(!auth){gate();return;}if(auth.mode==="owner")by("chat-account").href="admin.html?mode=owner";requestRefresh();startLive();})();
 })();

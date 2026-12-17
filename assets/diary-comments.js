@@ -35,7 +35,34 @@
   }
   const moderatorEndpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/diary-moderation";
   const moderatorSession=()=>window.freemanCanModerateComments?.()===true?storedSession("freeman-owner-admin-window-v1"):"";
-  const waiting=new Map(), accessUpdates=new Map();
+  const waiting=new Map(),accessUpdates=new Map(),livePanels=new Map();
+  let commentsOnline=false,liveRunning=false,fallback=null;
+  const live=window.makeFreemanLive?.({
+    scope:"comments",getAuth:()=>null,onChange:signalComments,onState:online=>{
+      if(Boolean(online)===commentsOnline)return;commentsOnline=Boolean(online);scheduleComments();
+    }
+  });
+  function isPanelVisible(panel){
+    if(document.hidden||!panel.isConnected)return false;
+    const r=panel.getBoundingClientRect();
+    return r.bottom>0&&r.top<(window.innerHeight||document.documentElement.clientHeight);
+  }
+  function scheduleComments(){
+    if(fallback!==null){clearTimeout(fallback);fallback=null;}
+    if(!liveRunning||document.hidden)return;
+    fallback=setTimeout(()=>{fallback=null;signalComments();scheduleComments();},commentsOnline?20000:7000);
+  }
+  function signalComments(){for(const viewer of livePanels.values())viewer.mark();}
+  const liveViewport=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
+    for(const e of entries)if(e.isIntersecting)livePanels.get(e.target)?.flush();
+  }):null;
+  function enableCommentsLive(){
+    if(liveRunning)return;liveRunning=true;live?.start();scheduleComments();
+  }
+  document.addEventListener("visibilitychange",()=>{
+    if(!document.hidden&&liveRunning)signalComments();
+    scheduleComments();
+  });
   function updateAccess(invalidated=false){
     for(const [panel,apply] of accessUpdates){
       if(!panel.isConnected)accessUpdates.delete(panel);else apply(invalidated);
@@ -349,7 +376,7 @@
     }
     minePanel.addEventListener("toggle",()=>{if(minePanel.open)void loadMine();});
     mineMore.onclick=()=>void loadMine(true);
-    let viewing=false, refreshAgain=false, failed=false;
+    let viewing=false,refreshAgain=false,failed=false,lastComments=null,liveDirty=false;
     async function loadComments(force=false){
       if(viewing){refreshAgain=refreshAgain||force;return;}
       viewing=true;if(!list.childElementCount)readStatus.textContent="Загружаем комментарии…";
@@ -359,8 +386,26 @@
         if(!response.ok)throw new Error("Unavailable");
         const data=await response.json();
         if(!Array.isArray(data.comments))throw new Error("Invalid data");
-        mentions=buildMentionIndex(data.comments);
-        list.replaceChildren(...data.comments.map(renderComment));
+        const nextSignature=JSON.stringify(data.comments);
+        if(nextSignature!==lastComments){
+          const active=document.activeElement, previousRow=list.contains(active)?active.closest("[data-comment-row]"):null;
+          const previousId=previousRow?.dataset.commentRow;
+          const previousHighlight=highlightedTarget?.classList.contains("diary-mention-target")?highlightedTarget.dataset.commentRow:null;
+          const previousMention=active?.classList.contains("diary-mention-link")?active.textContent:null;
+          mentions=buildMentionIndex(data.comments);
+          list.replaceChildren(...data.comments.map(renderComment));lastComments=nextSignature;
+          highlightedTarget=previousHighlight?list.querySelector('[data-comment-row="'+previousHighlight+'"]'):null;
+          if(highlightedTarget){
+            const kept=highlightedTarget;kept.classList.add("diary-mention-target");clearTimeout(highlightTimer);
+            highlightTimer=setTimeout(()=>kept.classList.remove("diary-mention-target"),1200);
+          }
+          if(previousId){
+            const nextRow=list.querySelector('[data-comment-row="'+previousId+'"]');
+            let nextFocus=active.classList.contains("diary-delete-own")?nextRow?.querySelector(".diary-delete-own"):nextRow;
+            if(previousMention)nextFocus=[...(nextRow?.querySelectorAll(".diary-mention-link")||[])].find(x=>x.textContent===previousMention);
+            if(nextFocus){if(nextFocus===nextRow)nextFocus.tabIndex=-1;nextFocus.focus({preventScroll:true});}
+          }
+        }
         if(focus&&!focused){
           focused=true;
           const target=list.querySelector('[data-public-comment="'+focus+'"]');
@@ -377,7 +422,16 @@
       finally{viewing=false;if(refreshAgain){refreshAgain=false;void loadComments();}}
     }
     let started=false;
-    const start=()=>{if(started)return;started=true;readStatus.textContent="Загружаем комментарии…";void loadComments();};
+    const flushLive=()=>{
+      if(!liveDirty||!started||button.disabled||!isPanelVisible(panel))return;
+      liveDirty=false;void loadComments(true);
+    };
+    const start=()=>{
+      if(started)return;started=true;
+      livePanels.set(panel,{mark(){liveDirty=true;flushLive();},flush:flushLive});
+      liveViewport?.observe(panel);
+      readStatus.textContent="Загружаем комментарии…";void loadComments();enableCommentsLive();
+    };
     composeTitle.addEventListener("pointerdown",()=>{if(!composer.open)verification.prefetch();});
     composeTitle.addEventListener("keydown",event=>{if(!composer.open&&(event.key==="Enter"||event.key===" "))verification.prefetch();});
     body.addEventListener("input",()=>{if(composer.open&&!verification.has())void verification.load();});
@@ -413,7 +467,7 @@
         if(response.status===201){status.textContent="Комментарий опубликован.";await loadComments(true);}
         else{status.textContent="Комментарий сохранён, но пока не опубликован.";}
       }catch{status.textContent="Подтверждение не пришло. Текст сохранён в форме; можно нажать «Опубликовать» ещё раз.";}
-      finally{button.disabled=false;dirty();if(composer.open&&!sent)void verification.load();else verification.reset();}
+      finally{button.disabled=false;dirty();flushLive();if(composer.open&&!sent)void verification.load();else verification.reset();}
     });
   }
   let resumed=false;
@@ -425,7 +479,12 @@
     resumed=true;if(new URLSearchParams(location.search).has("comment"))return;
     form.open=true;requestAnimationFrame(()=>target.scrollIntoView());
   }
-  const mount=()=>{for(const el of waiting.keys())if(!el.isConnected){near?.unobserve(el);waiting.delete(el);}root.querySelectorAll("[data-diary-id]").forEach(add);returnToComment();};
+  const mount=()=>{
+    for(const el of waiting.keys())if(!el.isConnected){near?.unobserve(el);waiting.delete(el);}
+    for(const el of livePanels.keys())if(!el.isConnected){liveViewport?.unobserve(el);livePanels.delete(el);}
+    if(liveRunning&&!livePanels.size){liveRunning=false;live?.stop();commentsOnline=false;scheduleComments();}
+    root.querySelectorAll("[data-diary-id]").forEach(add);returnToComment();
+  };
   new MutationObserver(mount).observe(root,{childList:true});
   mount();
 
