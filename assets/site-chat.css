@@ -91,3 +91,5 @@ button.nick{font:inherit;font-weight:850;display:inline-block;min-height:36px;ma
 .chat-tools>div{max-height:65dvh;overflow:auto}
 .chat-command-help{margin:.35rem 0}
 .chat-command-help code{font-size:.86em;overflow-wrap:anywhere}
+.compact-fields input.moderation-reason{width:min(100%,12rem)}
+.chat-log-link{display:inline-flex;min-height:36px;align-items:center}

@@ -78,3 +78,4 @@
 }
 .diary-comments .diary-discussion-controls input{display:block;width:8rem;max-width:100%;min-height:36px;margin:0;font-size:16px}
 .diary-comments .diary-discussion-controls input[hidden]{display:none}
+.diary-comments .diary-discussion-controls .moderation-reason{width:min(100%,12rem)}

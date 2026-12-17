@@ -330,12 +330,18 @@
     duration.onchange=()=>{customTime.hidden=duration.value!=="custom";if(!customTime.hidden)customTime.focus();};
     extras.append(duration,customTime);
    }
+   const note=el("input");note.type="text";note.className="moderation-reason";note.maxLength=240;
+   note.dataset.duration="reason";note.value=remembered?.reason||"";
+   const owner=auth?.mode==="owner";note.placeholder=owner?"Причина (необязательно)":"Причина (обязательно)";note.setAttribute("aria-label",note.placeholder);note.required=!owner;extras.append(note);
    const apply=mini("Применить",()=>{
+    const reason=note.value.trim();
+    if(!owner&&!reason){action.textContent="Укажи причину действия.";note.focus();return;}
+    if(reason&&[...reason].length>240){action.textContent="Причина должна быть не длиннее 240 символов.";note.focus();return;}
     const seconds=duration?Number(duration.value==="custom"?customTime.value:duration.value):null;
     if(seconds!==null&&!validPenalty(seconds)){action.textContent="Выбери срок от 5 секунд до 999 дней.";return;}
     const title=command.options[command.selectedIndex].textContent;
     if(window.confirm(title+" для @"+(row.handle||row.name)+(seconds===null?"":" на "+durationLabel(seconds))+"?")){
-     void post("moderate",{command:kind==="hide"?"remove":kind,id:row.id,...(seconds===null?{minutes:null}:{seconds})});
+     void post("moderate",{command:kind==="hide"?"remove":kind,id:row.id,...(reason?{reason}:{}),...(seconds===null?{minutes:null}:{seconds})});
      closeNickMenu(details,true);
     }
    });
@@ -486,7 +492,8 @@
    if(r.code===403&&r.data?.error==="muted"){const until=timeLabel(r.data.until),deadline=Date.parse(r.data.until||"");canSend=false;muteRefreshAt=Number.isFinite(deadline)?Math.max(Date.now()+700,deadline+200):0;action.textContent=until?"Отправка ограничена до "+until+".":"Сейчас можно читать чат, но нельзя отправлять сообщения.";return;}
    if(r.code===403&&r.data?.error==="denied"){action.textContent="У тебя нет прав на это действие.";return;}
    if(showAccessProblem(r.code,r.data))return;
-   if(!r.ok){if(r.data?.error==="command_not_message"){action.textContent="Команда не отправлена как сообщение. Обнови страницу, чтобы выполнить её.";return;}
+   if(!r.ok){if(r.data?.error==="reason_required"){action.textContent="Нужно указать причину. Если поля нет, обнови страницу.";return;}
+   if(r.data?.error==="command_not_message"){action.textContent="Команда не отправлена как сообщение. Обнови страницу, чтобы выполнить её.";return;}
    if(r.code===404&&operation==="moderate"){action.textContent="Подходящий профиль или сообщение не найдено.";return;}
    if(r.code===429)action.textContent="Слишком много запросов. Попробуй чуть позже.";else if(r.code===409)action.textContent="Сообщение или права изменились. Обнови чат.";else if(r.code===422)action.textContent="Проверь текст или выбранный срок.";else action.textContent="Не удалось выполнить действие.";return;}
    if(operation==="send"){if(text.value.trim()===payload.text)text.value="";clearMentions();count();followNext=true;action.textContent="Сообщение отправлено.";}

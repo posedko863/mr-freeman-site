@@ -1,0 +1,30 @@
+:root{color-scheme:dark;background:#0a120e;color:#edf9f1;font:100%/1.52 system-ui,sans-serif;--line:#3d604b;--dim:#b0cbb9}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+header{display:flex;justify-content:space-between;gap:.8rem;padding:.5rem max(1rem,calc((100vw - 840px)/2));border-bottom:1px solid var(--line);background:#111e17}
+a{color:#aaffca;font-weight:650}
+header a,button{min-height:44px;display:inline-flex;align-items:center}
+main{max-width:870px;margin:auto;padding:1.1rem 1rem 3rem}
+h1{font-size:clamp(1.65rem,6vw,2.55rem);line-height:1.12;margin:.5rem 0}
+h2{font-size:1.05rem;margin:.1rem 0}
+.intro,time,.event-meta,small{color:var(--dim)}
+.toolbar,.event-head,.event-meta{display:flex;align-items:center;gap:.4rem .8rem;flex-wrap:wrap}
+.toolbar{justify-content:space-between}
+button{padding:.4rem .7rem;border:1px solid #78c698;border-radius:.6rem;background:#1b3a2a;color:inherit;font:inherit;font-weight:650;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:2px solid #b2ffdc;outline-offset:3px}
+ol,ul{list-style:none;padding:0;margin:.55rem 0 1rem}
+.event{padding:.7rem .9rem;border:1px solid var(--line);border-radius:.75rem;background:#132218;margin:.5rem 0;overflow-wrap:anywhere}
+.tag{border:1px solid #59836a;border-radius:9px;font-size:.77rem;padding:.06rem .4rem;color:#bcf2d2}
+.event-head time{font-size:.85rem;margin-inline-start:auto}
+.event-meta{margin:.26rem 0;font-size:.88rem}
+.event p{margin:.35rem 0}
+.event details{margin:.44rem 0 .2rem}
+summary{color:#b9ffd0;font-size:.9rem;font-weight:650;cursor:pointer;min-height:32px;align-content:center}
+.notes li{border-inline-start:2px solid #5a9072;padding-inline-start:.55rem;margin:.32rem 0}
+.note-text{display:block;width:100%;padding:.4rem .55rem;border:1px solid #65967b;border-radius:.55rem;background:#0b1810;color:inherit;font:inherit;font-size:max(1em,16px)}
+.note-form button{margin-top:.45rem}
+.note-form label{display:block}
+.form-status{font-size:.85rem;color:#c2e9d2}
+@media(max-width:460px){.event-head time{margin-inline-start:0}.event-head{gap:.18rem .45rem}}

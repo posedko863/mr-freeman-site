@@ -10,7 +10,7 @@
  const validTime=n=>Number.isSafeInteger(n)&&n>=5&&n<=maxTime;
  const dateFmt=new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"});
  const messages={mute:"Мут применён.",ban:"Публикация комментариев для участника заблокирована.",unmute:"Мут снят.",unban:"Бан снят.",hide:"Комментарий скрыт.",delete:"Комментарий удалён."};
- const errors={unauthorized:"Сеанс закончился. Войди снова.",denied:"Для команды нет прав.",not_found:"Комментарий больше не доступен.",already_hidden:"Комментарий уже скрыт вручную."};
+ const errors={unauthorized:"Сеанс закончился. Войди снова.",denied:"Для команды нет прав.",reason_required:"Укажи причину действия.",not_found:"Комментарий больше не доступен.",already_hidden:"Комментарий уже скрыт вручную."};
  function mount({entry,list,getAuth,onStatus,onRefresh,onIdle}){
   if(!list||!/^diary-[1-9][0-9]{0,7}$/.test(entry||""))return null;
   let serial=0,lastIdentity;
@@ -48,7 +48,7 @@
    return result;
   }
   function menu(row,auth,id,a,options){
-   const details=el("details"),summary=el("summary","⋯ Действия"),kind=el("select"),duration=el("select"),custom=el("input"),apply=el("button","Применить"),hint=el("p");
+   const details=el("details"),summary=el("summary","⋯ Действия"),kind=el("select"),duration=el("select"),custom=el("input"),reason=el("input"),apply=el("button","Применить"),hint=el("p");
    details.className="diary-discussion-commands";apply.type="button";apply.className="secondary";hint.setAttribute("role","status");
    kind.setAttribute("aria-label","Команда модерации");duration.setAttribute("aria-label","Срок действия");
    const initial=el("option","Выбрать действие");initial.value="";kind.append(initial);
@@ -56,7 +56,9 @@
    for(const [n,label] of times){const o=el("option",label);o.value=String(n);duration.append(o);}
    const other=el("option","Свой срок");other.value="custom";duration.append(other);duration.value="900";
    custom.type="number";custom.min="5";custom.max=String(maxTime);custom.step="1";custom.inputMode="numeric";custom.placeholder="Секунды";custom.setAttribute("aria-label","Свой срок в секундах");
-   function showTimes(){const v=kind.value;duration.hidden=!["mute","ban","hide"].includes(v);apply.hidden=!v;custom.hidden=duration.hidden||duration.value!=="custom";}
+   const owner=auth.header==="x-moderator-key";
+   reason.type="text";reason.className="moderation-reason";reason.maxLength=240;reason.placeholder=owner?"Причина (необязательно)":"Причина (обязательно)";reason.setAttribute("aria-label",reason.placeholder);reason.required=!owner;
+   function showTimes(){const v=kind.value;duration.hidden=!["mute","ban","hide"].includes(v);apply.hidden=reason.hidden=!v;custom.hidden=duration.hidden||duration.value!=="custom";}
    showTimes();kind.addEventListener("change",()=>{hint.textContent="";showTimes();});
    duration.addEventListener("change",()=>{showTimes();if(!custom.hidden)custom.focus();});
    details.addEventListener("toggle",()=>{
@@ -68,20 +70,22 @@
     const action=kind.value, command=["hide","delete"].includes(action)?"remove":action;
     const seconds=duration.hidden?null:Number(duration.value==="custom"?custom.value:duration.value);
     if(sending||!action||!matched(auth,identity()))return;
+    const note=reason.value.trim();
+    if((!owner&&!note)||[...note].length>240){hint.textContent=!note?"Укажи причину действия.":"Причина должна быть не длиннее 240 символов.";reason.focus();return;}
     if(seconds!==null&&!validTime(seconds)){hint.textContent="Укажи срок от 5 секунд до 999 дней.";return;}
     const confirmation=kind.selectedOptions[0]?.textContent+(seconds!==null?" · "+(duration.value==="custom"?seconds+" сек.":duration.selectedOptions[0]?.textContent):"")+"?";
     if(!window.confirm(confirmation))return;
-    sending=true;apply.disabled=kind.disabled=duration.disabled=custom.disabled=true;hint.textContent="Применяю…";
+    sending=true;apply.disabled=kind.disabled =duration.disabled=custom.disabled=reason.disabled=true;hint.textContent="Применяю…";
     try{
-     const data=await req(auth,[],{operation:"moderate",entry,id,command,...(seconds===null?{minutes:null}:{seconds})});
+     const data=await req(auth,[],{operation:"moderate",entry,id,command,...(note?{reason:note}:{}),...(seconds===null?{minutes:null}:{seconds})});
      if(data.ok!==true)throw Error("unavailable");
      if(!matched(auth,identity()))return;
      hint.textContent=messages[action];report(hint.textContent);
      if(command==="remove"){details.open=false;onRefresh?.();}
     }catch(e){if(matched(auth,identity())){hint.textContent=errors[e.message]||"Команда не выполнена. Попробуй ещё раз.";report(hint.textContent);}}
-    finally{sending=false;apply.disabled=kind.disabled=duration.disabled=custom.disabled=false;}
+    finally{sending=false;apply.disabled=kind.disabled =duration.disabled=custom.disabled=reason.disabled=false;}
    };
-   const controls=el("div");controls.className="diary-discussion-controls";controls.append(kind,duration,custom,apply,hint);
+   const controls=el("div");controls.className="diary-discussion-controls";controls.append(kind,duration,custom,reason,apply,hint);
    details.append(summary,controls);row.prepend(details);
   }
   async function sync(){
