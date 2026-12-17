@@ -13,7 +13,7 @@ const micLevel=values=>{
 };
 const el=(tag,value)=>Object.assign(document.createElement(tag),value===undefined?{}:{textContent:value});
 function create(o){
- let serial=0,s=null,active=null,readable=false;
+ let serial=0,s=null,active=null,readable=false,transcribing=null;
  const players=new Map(),bar=el("div");bar.className="chat-voice";bar.hidden=true;
  const button=(t,fn)=>{const x=el("button",t);x.type="button";x.className="chat-mini";x.addEventListener("click",fn);return x;};
  const note=el("span");note.setAttribute("role","status");note.className="chat-voice-note";
@@ -119,7 +119,7 @@ function create(o){
   }catch{if(s===run){run.phase="ready";note.textContent="Не удалось подтвердить отправку. Можно повторить отправку этой же записи.";o.onSent?.();}}
   finally{clearTimeout(timer);sync();}
  }
- function unmount(node){const p=players.get(node);if(!p)return;p.controller?.abort();clearAudio(p.audio,p.url);if(active===p)active=null;players.delete(node);}
+ function unmount(node){const p=players.get(node);if(!p)return;p.controller?.abort();p.transcription?.abort();clearAudio(p.audio,p.url);if(active===p)active=null;players.delete(node);}
  function mount(node,row){
   const v=describe(row.voice);if(!v||!/^[1-9][0-9]{0,17}$/.test(row.id))return;
   const wrap=el("div");wrap.className="chat-voice-play";
@@ -134,15 +134,51 @@ function create(o){
     const r=await o.download(row.id,c.signal);if(!r.ok||mime(r.headers.get("Content-Type"))!==v.mime)throw Error("audio");
     const blob=await r.blob();if(players.get(node)!==p||document.hidden||!o.canRead())return;
     if(!blob.size||blob.size>max)throw Error("size");
-    p.url=URL.createObjectURL(blob);audio.src=p.url;audio.hidden=false;if(speed)speed.hidden=false;play.hidden=true;msg.textContent="";active=p;audio.play().catch(()=>{});
+    p.blob=blob;p.url=URL.createObjectURL(blob);audio.src=p.url;audio.hidden=false;if(speed)speed.hidden=false;play.hidden=true;msg.textContent="";active=p;audio.play().catch(()=>{});
    }catch{if(players.get(node)===p)msg.textContent="Голосовое недоступно.";}
    finally{clearTimeout(timeout);p.controller=null;play.disabled=false;}
   });
-  const p={audio,controller:null,url:null};players.set(node,p);
+  const p={audio,controller:null,url:null,blob:null,transcription:null};players.set(node,p);
+  play.classList.add("chat-voice-action");
+  const output=el("p");output.className="chat-voice-transcript";output.setAttribute("role","status");output.hidden=true;
+  let transcript=null;
+  const show=button("Текст",async()=>{
+   if(!o.canRead()||document.hidden||players.get(node)!==p)return;
+   if(p.transcription){p.transcription.abort();return;}
+   if(transcript!==null){output.hidden=!output.hidden;show.setAttribute("aria-expanded",String(!output.hidden));return;}
+   output.hidden=false;show.setAttribute("aria-expanded","true");
+   if(transcribing){output.textContent="Подожди, уже расшифровывается другое голосовое.";return;}
+   if(!window.FreemanVoiceText){output.textContent="Этот браузер не поддерживает локальную расшифровку.";return;}
+   const c=new AbortController();p.transcription=c;transcribing=c;show.textContent="Отмена";show.setAttribute("aria-label","Остановить расшифровку");
+   const current=()=>players.get(node)===p&&!document.hidden&&o.canRead();
+   const status=text=>{if(current()&&!c.signal.aborted)output.textContent=text;};
+   const timer=setTimeout(()=>c.abort(),270000);
+   try{
+    let blob=p.blob;
+    if(!blob){
+     status("Загружаю голосовое…");
+     const response=await o.download(row.id,c.signal);
+     if(!response.ok||mime(response.headers.get("Content-Type"))!==v.mime)throw new Error("voice");
+     blob=await response.blob();
+    }
+    if(!current()||c.signal.aborted)return;
+    if(!blob.size||blob.size>max)throw new Error("voice");
+    const text=await window.FreemanVoiceText.run(blob,c.signal,status);
+    if(!current()||c.signal.aborted)return;
+    transcript=text.trim()||"Не удалось разобрать речь.";
+    output.textContent=transcript;
+   }catch{
+    if(current())output.textContent=c.signal.aborted?"Расшифровка остановлена.":"Не удалось расшифровать. Попробуй ещё раз или прослушай запись.";
+   }finally{
+    clearTimeout(timer);p.transcription=null;if(transcribing===c)transcribing=null;show.textContent="Текст";show.setAttribute("aria-label","Показать текст голосового");
+   }
+  });
+  show.classList.add("chat-voice-action","chat-voice-text-button");show.title="Показать текст голосового (первая загрузка около 45 МБ)";
+  show.setAttribute("aria-label","Показать текст голосового");show.setAttribute("aria-expanded","false");
   audio.addEventListener("play",()=>{if(active&&active!==p)active.audio.pause();active=p;});
-  wrap.append(play,audio,msg);if(speed)wrap.append(speed);node.append(wrap);
+  wrap.append(play,audio,show);if(speed)wrap.append(speed);wrap.append(msg,output);node.append(wrap);
  }
- function suspend(){const uncertain=s?.phase==="upload";reset(uncertain?"Не удалось подтвердить отправку. Проверь чат перед повтором.":"");sync();for(const p of players.values()){p.controller?.abort();p.audio.pause();}}
+ function suspend(){const uncertain=s?.phase==="upload";reset(uncertain?"Не удалось подтвердить отправку. Проверь чат перед повтором.":"");sync();for(const p of players.values()){p.controller?.abort();p.transcription?.abort();p.audio.pause();}}
  document.addEventListener("visibilitychange",()=>{if(document.hidden)suspend();});window.addEventListener("pagehide",suspend);
  sync();return {sync,mount,unmount,cleanup};
 }

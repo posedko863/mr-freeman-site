@@ -146,3 +146,8 @@ button.nick{font:inherit;font-weight:850;display:inline-block;min-height:36px;ma
 .chat-voice-meter{inline-size:clamp(4rem,17vw,7rem);block-size:.65rem;accent-color:var(--accent,#74efac)}
 .chat-voice-speed{display:inline-flex;align-items:center}
 .chat-voice-speed select{font:inherit;font-size:.82em;min-block-size:32px;padding:.1em .35em;color:inherit;background:transparent;border:1px solid currentColor;border-radius:.45rem}
+
+.chat-voice-play>.chat-voice-action{inline-size:auto;min-block-size:30px;padding:.15rem .48rem;font-size:.78rem;line-height:1.25;border-radius:.45rem}
+.chat-voice-play>audio{flex:0 1 15rem;min-inline-size:7rem}
+.chat-voice-transcript{flex:1 0 100%;max-inline-size:100%;margin:.2rem 0;color:inherit;font-size:.85em;overflow-wrap:anywhere}
+@media(pointer:coarse){.chat-voice-play>.chat-voice-action{min-block-size:34px}}
