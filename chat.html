@@ -21,6 +21,8 @@ layout: null
 <link rel="stylesheet" href="assets/site-presence.css?v={{ site.time | date: '%s' }}"><script defer src="assets/site-presence.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/mention-push.js?v={{ site.time | date: '%s' }}"></script><link rel="stylesheet" href="assets/staff-alerts.css?v={{ site.time | date: '%s' }}"><script defer src="assets/staff-alerts.js?v={{ site.time | date: '%s' }}"></script><link rel="stylesheet" href="assets/notification-center.css?v={{ site.time | date: '%s' }}"><script defer src="assets/notification-center.js?v={{ site.time | date: '%s' }}"></script><link rel="stylesheet" href="assets/server-sync.css?v={{ site.time | date: '%s' }}"><link rel="stylesheet" href="assets/fio.css?v={{ site.time | date: '%s' }}">
 <link rel="stylesheet" href="assets/chat-fio.css?v={{ site.time | date: '%s' }}">
 <script defer src="assets/chat-fio.js?v={{ site.time | date: '%s' }}"></script>
+<link rel="stylesheet" href="assets/chat-viewport.css?v={{ site.time | date: '%s' }}">
+<script defer src="assets/chat-viewport.js?v={{ site.time | date: '%s' }}"></script>
 <link rel="stylesheet" href="assets/compact-checkboxes.css?v={{ site.time | date: '%s' }}">
 </head>
 <body>
@@ -43,7 +45,7 @@ layout: null
 <label for="chat-text">Сообщение</label>
 <textarea id="chat-text" rows="2" minlength="1" maxlength="600" required aria-describedby="chat-counter" placeholder="Сообщение… (@ник)" disabled></textarea>
 <div id="chat-suggestions" class="suggestions" role="group" aria-label="Варианты упоминания" hidden></div>
-<div class="bar chat-compose"><span id="chat-counter">0 / 600</span><button id="chat-command-button" class="secondary" type="button" aria-label="Меню чата" aria-expanded="false" aria-controls="chat-command-menu" hidden>/</button><button id="chat-send" type="submit" disabled>Отправить</button></div>
+<div class="bar chat-compose"><span id="chat-counter">0 / 600</span><button id="chat-command-button" class="secondary" type="button" aria-label="Меню чата" aria-expanded="false" aria-controls="chat-command-menu" hidden>/</button><button id="chat-keyboard-dismiss" class="secondary" type="button" aria-label="Скрыть клавиатуру" title="Скрыть клавиатуру" hidden>⌄</button><button id="chat-send" type="submit" disabled>Отправить</button></div>
 <div id="chat-command-menu" class="chat-command-menu" role="group" aria-label="Меню чата" hidden>
 <div class="bar"><strong>Меню чата</strong><button id="chat-command-close" class="secondary" type="button" aria-label="Закрыть команды">×</button></div>
 <a class="chat-feedback-link" href="settings.html#feedback">Обратная связь</a>

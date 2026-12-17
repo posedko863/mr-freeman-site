@@ -1,0 +1,6 @@
+/* Use the genuinely visible height if the mobile keyboard overlays the layout. */
+body.chat-keyboard-visible:has(#chat-room:not([hidden])){height:var(--chat-keyboard-height,100dvh);min-height:0;overflow:hidden}
+body.chat-keyboard-overlay:has(#chat-room:not([hidden])){position:fixed;inset-inline:0;inset-block-start:var(--chat-keyboard-top,0px);margin:0}
+#chat-keyboard-dismiss[hidden]{display:none!important}
+#chat-keyboard-dismiss{min-inline-size:44px;justify-content:center;font-size:1.2rem;flex:none}
+body.chat-keyboard-visible #chat-text{resize:none}
