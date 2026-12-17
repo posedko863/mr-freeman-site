@@ -11,6 +11,7 @@
  const dialogsButton=node("button","Мои диалоги");dialogsButton.type="button";dialogsButton.hidden=true;threads.before(dialogsButton);
  const reviewButton=node("button","Служебные подключения");reviewButton.type="button";reviewButton.hidden=true;threads.before(reviewButton);
  const notice=node("section");notice.hidden=true;notice.setAttribute("aria-label","Сведения о подключении владельца");messages.before(notice);
+ const ownerNotice=node("section");ownerNotice.hidden=true;ownerNotice.className="panel staff-owner-hours";ownerNotice.setAttribute("aria-label","Объявление для администрации");inbox.before(ownerNotice);
  const leaveButton=node("button","Завершить подключение");leaveButton.type="button";leaveButton.hidden=true;notice.after(leaveButton);
  let reviewsOpen=false,viewMode="",threadListStamp="";
  function refreshThreadList(mode,data,build){
@@ -166,6 +167,11 @@
    const q={};if(wanted)q.thread=wanted;else if(chosen)q.to=chosen;else if(reviewsOpen)q.review=1;else if(viewMode)q.view=viewMode;if(more&&previous)q.before=previous;
    const data=await req(a,q);
    if(g!==version||!same(a,auth()))return;
+   if(data.staff_notice&&typeof data.staff_notice.title==="string"&&typeof data.staff_notice.text==="string"){
+    const tag=node("p","Объявление администрации"),title=node("h2",data.staff_notice.title),copy=node("p",data.staff_notice.text);
+    const more=node("a","Подробности в Fio");more.href="fio.html#appendix-4-9";
+    ownerNotice.replaceChildren(tag,title,copy,more);ownerNotice.hidden=false;
+   }else{ownerNotice.hidden=true;ownerNotice.replaceChildren();}
    if(Array.isArray(data.reviews)&&!wanted&&!chosen&&reviewsOpen){showReviews(data.reviews);return;}
    if(data.dialog_list===true){showDialogs(data);return;}
    if(data.staff&&Array.isArray(data.threads)){showInbox(data);return;}
@@ -181,7 +187,7 @@
    status.textContent=readOnly?"Этот диалог доступен только для чтения.":rows.size?"":"Сообщений пока нет. Можешь написать первым.";
   }catch(err){
    if(g!==version)return;
-   if(err.status===401){dialog.hidden=inbox.hidden=true;by("support-login").hidden=false;status.textContent="Войди в аккаунт, чтобы открыть переписку.";current=null;}
+   if(err.status===401){ownerNotice.hidden=true;ownerNotice.replaceChildren();dialog.hidden=inbox.hidden=true;by("support-login").hidden=false;status.textContent="Войди в аккаунт, чтобы открыть переписку.";current=null;}
    else if(err.status===404&&(thread||target)){thread=null;target=null;dialog.hidden=true;rows.clear();messages.replaceChildren();notice.replaceChildren();version++;loading=false;void load();}
    else status.textContent="Не удалось загрузить переписку. Попробуй ещё раз.";
   }finally{if(g===version){loading=false;older.disabled=false;schedule();}}
@@ -189,7 +195,7 @@
  function start(){
   version++;clearTimeout(timer);const next=auth();if(!same(next,current)){drafts.clear();body.value="";thread=null;target=null;reviewsOpen=false;viewMode="";isStaff=false;}
   current=next;loading=false;posting=false;previous=null;rows.clear();messages.replaceChildren();threads.replaceChildren();threadListStamp="";
-  dialog.hidden=inbox.hidden=true;by("support-login").hidden=Boolean(current);
+  ownerNotice.hidden=true;ownerNotice.replaceChildren();dialog.hidden=inbox.hidden=true;by("support-login").hidden=Boolean(current);
   status.textContent=current?"Загружаем переписку…":"Войди в аккаунт, чтобы написать администрации.";
   if(current){if(!viewMode)viewMode=current.header==="x-moderator-key"?"inbox":"dialogs";if(requestedThread){thread=requestedThread;requestedThread=null;}
   else if(requestedTarget&&current.header!=="x-moderator-key"){target=requestedTarget;requestedTarget=null;}void load();}

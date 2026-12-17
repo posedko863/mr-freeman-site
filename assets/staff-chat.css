@@ -10,3 +10,5 @@
 .personal-support-thread{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin:.55rem 0}
 #support-threads .archive-support-thread{font-size:.88rem;min-height:40px}
 #support-inbox>button{margin:.25rem .35rem .25rem 0}
+
+.staff-owner-hours{padding:.75rem 1rem}.staff-owner-hours p{margin:.2rem 0 .33rem}.staff-owner-hours h2{margin:.2rem 0;font-size:1.1rem}

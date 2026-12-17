@@ -7,6 +7,8 @@
  let linkedMessage=new URLSearchParams(location.search).get("message");
  if(!/^[1-9][0-9]{0,17}$/.test(linkedMessage||""))linkedMessage=null;
  const keys={owner:"freeman-owner-admin-window-v1",team:"freeman-team-session-v1"};
+ let voiceUI;
+ const voiceNonces=new WeakMap();
  const by=id=>document.getElementById(id), list=by("chat-messages"), form=by("chat-form"), text=by("chat-text"), send=by("chat-send"), status=by("chat-status"), action=by("chat-action"), refresh=by("chat-refresh"), suggestions=by("chat-suggestions");
  if(!list||!form||!text||!send)return;
  const commandButton=by("chat-command-button"),commandMenu=by("chat-command-menu"),commandChoices=by("chat-command-choices"),
@@ -154,8 +156,8 @@
   if(fetching||posting){refreshPending=true;return;}
   refreshPending=false;void load();
  }
- function clearMessages(){showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];mentionNames.clear();action.textContent="";clearMentions();valid=false;canSend=false;}
- function controls(){if(!valid||!canSend)stopTyping();send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;}
+ function clearMessages(){voiceUI?.cleanup();showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];mentionNames.clear();action.textContent="";clearMentions();valid=false;canSend=false;}
+ function controls(){if(!valid||!canSend)stopTyping();send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;voiceUI?.sync();}
  function gate(reason="",revoke=false){
   document.getElementById("chat-delete-dialog")?.close();
   const old=auth;
@@ -199,6 +201,11 @@
   const data=await response.json().catch(()=>({}));
   return {code:response.status,ok:response.ok,data};
  }
+ async function voiceRequest(query,options={}){
+  const active=auth;if(!active||!canContinue(active))throw Error("No chat session");
+  return fetch(endpoint+"-voice?"+new URLSearchParams(query),{...options,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",redirect:"error",
+   headers:{apikey,[active.mode==="owner"?"x-moderator-key":"x-team-token"]:active.token,...options.headers}});
+ }
  function canContinue(current){if(!same(auth,current))return false;if(!same(current,choose())){gate("Вход изменился. Открой аккаунт и вернись в чат.");return false;}return true;}
  function clearMentions(){suggestions.hidden=true;suggestions.replaceChildren();mentionState=null;}
  function updateMentions(){
@@ -235,7 +242,7 @@
  }
  function messageFrom(data){
   if(!patterns.id.test(data?.id||"")||typeof data?.text!=="string"||typeof data?.name!=="string")return null;
-  return {id:String(data.id),text:data.text.slice(0,600),name:data.name.slice(0,100),handle:patterns.handle.test(data.handle||"")?data.handle:"",kind:["owner","admin","member"].includes(data.kind)?data.kind:"member",level:/^(?:[1-4]|М|И)$/.test(String(data.level))?String(data.level):"",color:palette.has(data.color)?data.color:"",created_at:data.created_at,deleted_by_author:data.deleted_by_author===true,can_delete_own:data.can_delete_own===true&&data.deleted_by_author!==true,can_mute:data.can_mute===true,can_ban:data.can_ban===true,can_remove:data.can_remove===true,can_remove_timed:data.can_remove_timed!==false,can_remove_permanent:data.can_remove_permanent===true,can_mute_permanent:data.can_mute_permanent===true};
+  return {id:String(data.id),text:data.text.slice(0,600),name:data.name.slice(0,100),handle:patterns.handle.test(data.handle||"")?data.handle:"",kind:["owner","admin","member"].includes(data.kind)?data.kind:"member",level:/^(?:[1-4]|М|И)$/.test(String(data.level))?String(data.level):"",color:palette.has(data.color)?data.color:"",created_at:data.created_at,deleted_by_author:data.deleted_by_author===true,can_delete_own:data.can_delete_own===true&&data.deleted_by_author!==true,voice:window.FreemanChatVoice?.describe(data.voice)??null,can_mute:data.can_mute===true,can_ban:data.can_ban===true,can_remove:data.can_remove===true,can_remove_timed:data.can_remove_timed!==false,can_remove_permanent:data.can_remove_permanent===true,can_mute_permanent:data.can_mute_permanent===true};
  }
  function mini(label,fn){const b=el("button",label);b.type="button";b.className="chat-mini";b.onclick=fn;return b;}
  function option(value,label){const o=el("option",label);o.value=value;return o;}
@@ -389,8 +396,9 @@
   }
   const paragraph=el("p");
   if(row.deleted_by_author){paragraph.textContent="Сообщение удалено автором";paragraph.className="muted chat-author-deleted";paragraph.tabIndex=-1;}
-  else appendMessageText(paragraph,row.text);
-  li.append(meta,paragraph);if(menu)li.append(menu);
+  else if(!row.voice)appendMessageText(paragraph,row.text);
+  else paragraph.hidden=true;
+  li.append(meta,paragraph);if(!row.deleted_by_author&&row.voice)voiceUI?.mount(li,row);if(menu)li.append(menu);
   return li;
  }
  function reconcile(rows,me){
@@ -414,7 +422,7 @@
   }
   let restoreFocus=null;
   for(const [id,old] of renderedRows){
-   if(!ids.has(id)){old.el.remove();renderedRows.delete(id);}
+   if(!ids.has(id)){voiceUI?.unmount(old.el);old.el.remove();renderedRows.delete(id);}
   }
   let cursor=list.firstElementChild;
   for(const row of rows){
@@ -431,7 +439,7 @@
      else if(oldFocus.matches("[data-delete-own]"))restoreFocus=updated.querySelector("[data-delete-own], .chat-author-deleted");
     }
     if(element){
-     element.replaceWith(updated);
+     voiceUI?.unmount(element);element.replaceWith(updated);
      if(cursor===element)cursor=updated;
     }
     element=updated;
@@ -605,5 +613,19 @@
  window.addEventListener("freeman-session-invalidated",event=>{if(event.detail?.mode===auth?.mode)gate("Сеанс завершён. Войди снова.");});
  window.addEventListener("storage",event=>{if(lastChat&&personalKey&&(event.key===personalKey||event.key===null)){personalHidden=readPersonal(personalKey);drawPersonal();}});
  window.addEventListener("pageshow",event=>{if(event.persisted&&auth&&canContinue(auth)&&!blocked)requestRefresh();});
+ voiceUI=window.FreemanChatVoice?.create({form,
+   canRead:()=>!!auth&&valid&&!blocked,
+   canWrite:()=>!!auth&&valid&&!blocked&&canSend,
+   upload:(body,duration,signal)=>{
+    let nonce=voiceNonces.get(body);if(!nonce){nonce=crypto.randomUUID();voiceNonces.set(body,nonce);}
+    return voiceRequest({duration:String(Math.max(1,Math.min(30,Math.ceil(duration))))},{method:"POST",headers:{"Content-Type":body.type,"X-Voice-Request-Id":nonce},body,signal});
+   },
+   download:(id,signal)=>voiceRequest({id},{signal}),
+   onAccess:(code,payload)=>{
+    if(code===403&&payload?.error==="muted"){canSend=false;requestRefresh();return true;}
+    return showAccessProblem(code,payload);
+   },
+   onSent:()=>{followNext=true;requestRefresh();}
+ });
  void(async()=>{await window.FreemanSessionVault?.ready;auth=choose();if(!auth){gate();return;}if(auth.mode==="owner")by("chat-account").href="admin.html?mode=owner";requestRefresh();startLive();})();
 })();
