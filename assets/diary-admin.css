@@ -4,3 +4,5 @@ textarea{display:block;width:100%;min-height:100px;resize:vertical;padding:.55re
 #editor-fields input[type="checkbox"]{display:inline-block;width:20px;min-height:20px;margin:0 .6rem 0 0;vertical-align:middle}#editor-fields fieldset{border:1px solid #375343;margin:.75rem 0;padding:.65rem;border-radius:10px;min-width:0}
 .editor-actions{display:flex;gap:.3rem;flex-wrap:wrap;margin-top:1rem}.bar [aria-pressed="true"]{background:#215841}#editor-status{color:#b5f6df}
 .admin-gallery-thumb{display:block;width:84px;height:84px;object-fit:cover;border-radius:8px;background:#0f1914}#editor-fields input[type=file]{padding:.5rem;max-width:100%}
+
+#backup-panel,#restore-panel{border-top:1px solid #375343;margin-top:.65rem;padding:.55rem 0}#backup-panel summary,#restore-panel summary{min-height:44px;padding:.55rem 0;cursor:pointer;color:#a8f6d9;font-weight:700}#backup-photos{display:inline-block;width:20px;min-height:20px;margin:0 .5rem 0 0;vertical-align:middle}

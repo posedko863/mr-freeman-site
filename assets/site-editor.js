@@ -32,6 +32,67 @@ window.makeFreemanEditor=({getToken,authLost})=>{
  const fields=by("editor-fields"),status=by("editor-status"),actions=by("editor-actions"),get=by("editor-fetch"),save=by("editor-save"),publish=by("editor-publish"),rollback=by("editor-rollback");
  let state=null,working=false,dirty=false,generation=0;
  const previews=new Map();
+ const restorePanel=by("restore-panel"), restoreFile=by("restore-file"), restoreVersion=by("restore-version"), restorePreview=by("restore-preview"), restoreApply=by("restore-apply"), restoreStatus=by("restore-status");
+ let restoreRun=0,restoreBusy=false,restorePlan=null;
+ function restoreWorking(on){restoreBusy=on;restoreApply.disabled=on;restorePreview.disabled=on;restoreFile.disabled=on;restoreVersion.disabled=on;}
+ function clearRestore(clear=false){
+  restoreRun++;restorePlan=null;restoreApply.hidden=true;restoreWorking(false);restoreStatus.textContent="";
+  if(clear){restorePanel.open=false;restoreFile.value="";}
+ }
+ restoreFile.onchange=restoreVersion.onchange=()=>clearRestore();
+ function selectedMedia(content){return [...new Set((content?.gallery||[]).map(x=>x.id).filter(mediaId))];}
+ async function mediaRequest(id,action,body){
+  const h={apikey:key,"x-moderator-key":getToken()},o={headers:h,credentials:"omit",cache:"no-store"};
+  if(body){o.method="POST";h["Content-Type"]="application/json";o.body=JSON.stringify(body);}
+  const res=await fetch(photoApi+"?"+new URLSearchParams({action,id:id.slice(6)}),o);
+  const data=await res.json();
+  if(!res.ok)throw Object.assign(Error(data.error||"image"),{status:res.status});
+  return data;
+ }
+ restorePreview.onclick=async()=>{
+  if(!getToken()||!state||working||restoreBusy)return;
+  if(dirty){restoreStatus.textContent="Сначала сохрани текущие правки как черновик.";return;}
+  const file=restoreFile.files?.[0];if(!file){restoreStatus.textContent="Выбери файл резервной копии.";return;}
+  restoreWorking(true);restoreApply.hidden=true;restorePlan=null;const run=++restoreRun,version=state.version;
+  restoreStatus.textContent="Читаю и проверяю файл…";
+  try{
+   const {snapshot,media}=await window.freemanArchive.read(file);
+   const content=snapshot?.content?.[restoreVersion.value];
+   if(snapshot?.format!=="mr-freeman-content-backup-v1"||snapshot?.site!=="https://posedko863.github.io/mr-freeman-site/"||!content||!Array.isArray(content.gallery)||!Array.isArray(content.diary))throw Error("format");
+   if(run!==restoreRun||!getToken())return;
+   const summary=await api("restore-preview",{version,content});
+   if(run!==restoreRun||!getToken())return;
+   const includes=selectedMedia(content).filter(id=>media.has(id)).length;
+   restorePlan={content,media,version};restoreApply.hidden=false;
+   restoreStatus.textContent="В черновике будет записей: "+summary.posts+" (добавится "+summary.addedPosts+", уйдёт "+summary.removedPosts+"). Фото в галерее: "+summary.photos+" (добавится "+summary.addedPhotos+", уйдёт "+summary.removedPhotos+"). Файлов загруженных фото в архиве: "+includes+". Рабочий сайт пока не изменится.";
+  }catch(e){
+   if(run!==restoreRun)return;
+   if(e.status===401)authLost();
+   else restoreStatus.textContent=e.status===409?"Черновик изменился. Загрузи редактор заново.":e.message==="unsupported"?"Распакуй старый ZIP и выбери snapshot.json.":"Файл не прошёл проверку. Выбери копию этого сайта.";
+  }finally{if(run===restoreRun)restoreWorking(false);}
+ };
+ restoreApply.onclick=async()=>{
+  if(!getToken()||!restorePlan||working||restoreBusy)return;
+  if(dirty||state.version!==restorePlan.version){restoreStatus.textContent="Черновик изменился. Сохрани правки и проверь копию заново.";restoreApply.hidden=true;return;}
+  if(!confirm("Заменить черновик выбранной копией? Сайт, комментарии и расписание сейчас не изменятся."))return;
+  const plan=restorePlan,run=++restoreRun;restoreWorking(true);working=true;buttons();restoreStatus.textContent="Восстанавливаю черновик…";
+  try{
+   const required=selectedMedia(plan.content).filter(id=>plan.media.has(id));let done=0;
+   for(const id of required){
+    if(run!==restoreRun||!getToken())return;
+    restoreStatus.textContent="Проверяю фото: "+(++done)+" из "+required.length+"…";await mediaRequest(id,"restore",plan.media.get(id));
+   }
+   if(run!==restoreRun||!getToken())return;
+   const saved=await api("restore-draft",{version:plan.version,content:plan.content});
+   if(run!==restoreRun||!getToken())return;
+   state=saved;dirty=false;redraw();restorePlan=null;restoreApply.hidden=true;status.textContent="Черновик восстановлен.";
+   restoreStatus.textContent="Черновик восстановлен. Чтобы изменения увидели посетители, нажми «Опубликовать».";
+  }catch(e){
+   if(run!==restoreRun)return;
+   if(e.status===401)authLost();
+   else restoreStatus.textContent=e.status===409?"Черновик изменился или не хватило места для фото. Рабочий сайт не изменился.":e.field==="gallery"?"В копии не хватает файлов. Выбери ZIP с фото; черновик не заменён.":"Восстановление не удалось. Рабочий сайт не изменился.";
+  }finally{if(run===restoreRun){working=false;restoreWorking(false);buttons();}}
+ };
  const backupPanel=by("backup-panel"),backupDate=by("backup-date"),backupPrepare=by("backup-prepare"),backupStatus=by("backup-status"),backupDownload=by("backup-download");
  let backupURL="",backupSeq=0,backupReady=false,backupBusy=false;
  function forgetDownload(){
@@ -69,8 +130,22 @@ window.makeFreemanEditor=({getToken,authLost})=>{
    const {snapshot}=await loadBackup("backup-export",date);
    if(run!==backupSeq||!getToken()||!backupPanel.open)return;
    if(snapshot?.format!=="mr-freeman-content-backup-v1"||!snapshot.content||!Array.isArray(snapshot.comments))throw Error("Format");
-   const blob=new Blob([JSON.stringify(snapshot,null,2)+"\n"],{type:"application/json"});
-   const filename="mr-freeman-backup-"+(date||String(snapshot.created_at||"").slice(0,10)||"current")+".json";
+   const text=JSON.stringify(snapshot,null,2)+"\n";
+   const withPhotos=by("backup-photos").checked;
+   let blob;
+   if(withPhotos){
+    const ids=[...new Set(["published","draft","previous"].flatMap(k=>selectedMedia(snapshot.content[k])))];
+    const parts=[["snapshot.json",text],["README.txt","Архив сайта. Не передавайте его другим: он содержит черновики и может содержать скрытые комментарии. В папке media сохранены загруженные фото. Оригинальные 12 файлов остаются на GitHub."]];
+    for(const [i,id] of ids.entries()){
+     if(run!==backupSeq||!getToken()||!backupPanel.open)return;
+     backupStatus.textContent="Добавляю фото "+(i+1)+" из "+ids.length+"…";
+     const asset=await mediaRequest(id,"archive");
+     if(asset.id!==id||typeof asset.jpeg!=="string"||typeof asset.thumb!=="string")throw Error("missing");
+     parts.push(["media/"+id+".json",JSON.stringify(asset)]);
+    }
+    blob=window.freemanArchive.pack(parts);
+   }else blob=new Blob([text],{type:"application/json"});
+   const filename="mr-freeman-backup-"+(date||String(snapshot.created_at||"").slice(0,10)||"current")+(withPhotos?".zip":".json");
    backupURL=URL.createObjectURL(blob);backupDownload.href=backupURL;backupDownload.download=filename;backupDownload.hidden=false;
    backupStatus.textContent="Копия готова. Нажми «Скачать файл» и сохрани её в надёжном месте.";
   }catch(e){if(run!==backupSeq)return;if(e.status===401)authLost();else backupStatus.textContent=e.status===404?"Эта копия уже недоступна. Выбери свежую.":"Не удалось подготовить файл. Попробуй ещё раз.";}
@@ -255,6 +330,6 @@ window.makeFreemanEditor=({getToken,authLost})=>{
  }
  get.onclick=()=>load(true);save.onclick=()=>write("draft");publish.onclick=()=>write("publish");rollback.onclick=()=>write("rollback");
  window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue="";}});
- return {open:()=>load(),clear:()=>{generation++;clearBackup();state=null;dirty=false;working=false;for(const path of previews.values())URL.revokeObjectURL(path);previews.clear();fields.replaceChildren();actions.hidden=true;status.textContent="";buttons();}};
+ return {open:()=>load(),clear:()=>{generation++;clearBackup();clearRestore(true);state=null;dirty=false;working=false;for(const path of previews.values())URL.revokeObjectURL(path);previews.clear();fields.replaceChildren();actions.hidden=true;status.textContent="";buttons();}};
 };
 })();

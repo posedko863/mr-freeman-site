@@ -5,7 +5,7 @@ layout: null
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://verbdiztsyltevzshobd.supabase.co; base-uri 'none'; form-action 'none'">
-<title>Админ-панель • Mr. Freeman</title><link rel="stylesheet" href="assets/diary-admin.css?v={{ site.time | date: '%s' }}"><script defer src="assets/site-editor.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/diary-admin.js?v={{ site.time | date: '%s' }}"></script></head>
+<title>Админ-панель • Mr. Freeman</title><link rel="stylesheet" href="assets/diary-admin.css?v={{ site.time | date: '%s' }}"><script defer src="assets/site-backup-archive.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-editor.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/diary-admin.js?v={{ site.time | date: '%s' }}"></script></head>
 <body><main><a href="./#diary">← На сайт</a><h1>Админ-панель</h1><p>Управление сайтом и комментариями</p>
 <noscript>Для входа нужен JavaScript.</noscript>
 <section id="login" class="panel"><h2 id="login-title">Вход</h2>
@@ -24,11 +24,19 @@ layout: null
 <button id="recovery-copy" class="secondary" type="button" hidden>Скопировать код</button><p id="recovery-status" role="status" aria-live="polite"></p></form></section>
 <section id="site-editor" class="panel" hidden><h2>Содержимое сайта</h2><p>Черновик виден только тебе. На сайте изменения появятся после публикации.</p>
 <details id="backup-panel"><summary>Резервные копии</summary>
-<p>Сохраняются тексты, черновики, комментарии и расписание. Пароли, ключи и файлы фотографий не входят.</p>
+<p>Сохраняются тексты, черновики, комментарии и расписание. Пароли, ключи и исходные фото из GitHub не входят. Новые фото можно включить в ZIP.</p>
 <label>Копия<select id="backup-date"><option value="">Свежая, на сейчас</option></select></label>
+<label><input id="backup-photos" type="checkbox" checked> Включить загруженные фото (ZIP)</label>
 <button id="backup-prepare" class="secondary" type="button">Подготовить бэкап</button>
 <p id="backup-status" role="status" aria-live="polite"></p>
 <p><a id="backup-download" hidden download>Скачать файл</a></p></details>
+<details id="restore-panel"><summary>Восстановить из бэкапа</summary>
+<p>Копия заменит только черновик. Комментарии и текущее расписание автоматически не заменяются.</p>
+<label>Файл копии (ZIP или JSON)<input id="restore-file" type="file" accept=".zip,.json,application/zip,application/json"></label>
+<label>Версия из файла<select id="restore-version"><option value="draft">Сохранённый черновик</option><option value="published">Опубликованная версия</option></select></label>
+<button id="restore-preview" class="secondary" type="button">Что будет заменено</button>
+<button id="restore-apply" type="button" hidden>Восстановить в черновик</button>
+<p id="restore-status" role="status" aria-live="polite"></p></details>
 <p id="editor-status" role="status" aria-live="polite"></p><button id="editor-fetch" type="button" class="secondary">Загрузить редактор</button><div id="editor-fields"></div>
 <div id="editor-actions" class="editor-actions" hidden><button id="editor-save" type="button" class="secondary">Сохранить черновик</button><button id="editor-publish" type="button">Опубликовать</button><button id="editor-rollback" type="button" class="secondary">Вернуть прошлую версию</button></div></section>
 <section id="moderation" class="panel" hidden><h2>Комментарии</h2>
