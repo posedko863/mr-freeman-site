@@ -8,6 +8,29 @@ const roles={pending:"Без доступа",draft:"Только свои чер
 const adminNameRole=role=>["moderation","draft_moderation","publish_moderation"].includes(role);
 const timestamp=new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"});
 const date=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?timestamp.format(d):"—";};
+// A cached sign-in page can outlive an upgrade to the site verification form.
+const sourceBuild=Number(new URL(document.currentScript?.src||location.href).searchParams.get("v"));
+if(Number.isSafeInteger(sourceBuild)&&sourceBuild>0){
+ let lastBuildCheck=0;
+ async function checkSignInBuild(){
+  if(document.hidden||Date.now()-lastBuildCheck<30000)return;
+  const helper=new URLSearchParams(location.search).get("mode")==="helper";
+  const form=helper?$("team-sign"):$("login")||$("team-sign");
+  if(!form||form.closest("[hidden]")||$("fresh-sign-in"))return;
+  lastBuildCheck=Date.now();
+  try{
+   const url=new URL("version.json",location.href);url.searchParams.set("check",String(lastBuildCheck));
+   const response=await fetch(url,{credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(5000)});
+   if(!response.ok)return;
+   const next=Number((await response.json()).build);if(!Number.isSafeInteger(next)||next<=sourceBuild||form.closest("[hidden]"))return;
+   const rebuilt=new URL(location.href);rebuilt.searchParams.set("v",String(next));
+   const msg=create("p"),link=create("a","Открыть свежую форму входа");
+   msg.id="fresh-sign-in";msg.setAttribute("role","status");link.href=rebuilt.href;msg.append("Форма входа обновилась. ",link);form.before(msg);
+  }catch{}
+ }
+ setTimeout(checkSignInBuild,1500);document.addEventListener("visibilitychange",checkSignInBuild);
+}
+
 async function request(action,opts={}){
  const q=new URLSearchParams({action,...opts.query}),h={apikey:apiKey};
  if(opts.team)h["x-team-token"]=opts.team;
@@ -117,7 +140,17 @@ const helperMode=Boolean(adminHelper)&&new URLSearchParams(location.search).get(
 if(adminHelper&&!helperMode)return;
 if(helperMode){$("owner-workspace").hidden=true;adminHelper.hidden=false;}
 const form=$("team-form"),work=$("team-work"),status=$("team-status"),area=$("team-roles");
-let mode=helperMode?"login":"register",nonce="",token="",operation=0,proofRun=0;
+const nextComment=new URLSearchParams(location.search).get("comment")||"";
+const commentReturn=/^diary-[1-9][0-9]{0,7}$/.test(nextComment)?nextComment:"";
+const accessKey="freeman-team-session-v1";
+let mode=helperMode||commentReturn?"login":"register",nonce="",token="",operation=0,proofRun=0;
+function saveSession(value){
+ token=value;try{if(value)sessionStorage.setItem(accessKey,value);else sessionStorage.removeItem(accessKey);}catch{}
+}
+try{const old=sessionStorage.getItem(accessKey)||"";if(/^[0-9a-f]{64}$/.test(old))token=old;}catch{}
+if(commentReturn){
+ const back=$("team-comment-return");back.href="./#"+commentReturn;back.hidden=false;
+}
 const message=(e,fallback)=>e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?"Логин или пароль не подошли, либо доступ закрыт.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422&&e.message==="reset_code"?"Код сброса не подошёл, истёк или больше не действует. Попроси у Сергея новый код.":e.status===422?"Проверка не прошла. Введи цифры с новой картинки.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
 async function challenge(){
  const k=++proofRun;nonce="";$("team-answer").value="";$("team-enter").disabled=true;$("team-challenge").textContent="Загружаем проверку…";
@@ -144,7 +177,7 @@ function changeMode(next){
 }
 $("team-switch").onclick=()=>changeMode(mode==="login"?"register":"login");
 $("team-forgot").onclick=()=>changeMode("reset");
-function leave(){const prev=token;token="";operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;$("team-password").value="";$("team-code").value="";status.textContent="Вы вышли из аккаунта.";if(prev)void request("logout",{team:prev,data:{}}).catch(()=>{});void challenge();}
+function leave(){const prev=token;saveSession("");operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;$("team-password").value="";$("team-code").value="";status.textContent="Вы вышли из аккаунта.";if(prev)void request("logout",{team:prev,data:{}}).catch(()=>{});void challenge();}
 $("team-logout").onclick=leave;
 async function dashboard(){
  const k=++operation,session=token;if(!session)return;
@@ -209,11 +242,11 @@ form.onsubmit=async e=>{
   if(reset){data.resetCode=$("team-reset-code").value;data.confirmPassword=$("team-new-confirm").value;}
   else if(mode==="register")data.name=$("team-name").value;
   const r=await request(reset?"reset-password":mode,{data});
-  token=r.token;$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
+  saveSession(r.token);$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
   if(reset){mode="login";renderMode();}
   status.textContent=reset?"Пароль изменён. Другие сеансы завершены.":"";await dashboard();
  }catch(error){status.textContent=message(error,reset?"Не удалось сменить пароль.":"Не удалось войти или создать аккаунт.");void challenge();}
  finally{$("team-switch").disabled=false;$("team-forgot").disabled=false;}
 };
-renderMode();void challenge();
+renderMode();if(token){$("team-enter").disabled=true;void dashboard();}else void challenge();
 })();
