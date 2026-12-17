@@ -125,6 +125,12 @@ animation:quickNeonSweep 6s ease-in-out infinite}
 #river-story:not([open]) .river-copy{display:none}
 .river-copy p:first-child{margin-top:.25rem}
 @media(max-width:700px){.hero{padding-top:clamp(26px,9vw,56px)}}
+
+/* Green lettering; each quick action keeps its own fill and animated rim. */
+:is(.quick-links a,#shareSite,#site-qr>summary){color:#b9ff86;text-shadow:0 0 4px #8aff65b8,0 0 9px #39ff1473}
+.quick-links a[href="#vk-posts"] .posts-word{color:inherit;text-shadow:inherit;animation-name:postsGreenNeon}
+@keyframes postsGreenNeon{0%,100%{text-shadow:0 0 3px #8aff6599,0 0 6px #39ff1466}50%{text-shadow:0 0 5px #aaff7a,0 0 11px #65ff4fa6,0 0 15px #39ff145f}}
+
 </style><meta name="site-build" content="{{ site.time | date: '%s' }}"><script>(() => {
   const loaded = Number(document.querySelector('meta[name="site-build"]')?.content);
   const marker = '__site_fresh', stateKey = 'freeman-page-autorefresh-v2';
