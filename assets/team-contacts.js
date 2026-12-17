@@ -33,8 +33,8 @@
   const name=node("h4",r.name),role=node("p",r.role),details=node("p",r.details),flag=node("p","Карточка скрыта для посетителей.");
   flag.hidden=r.hidden!==true;details.hidden=!r.details;
   card.append(name,role,details,flag);
-  if(r.contact&&r.hidden!==true&&!id.test(r.edit_key||"")){
-   const a=node("a",id.test(r.contact_key||"")?"Написать администратору":"Войти, чтобы написать");
+  if(r.contact&&r.hidden!==true&&(id.test(r.contact_key||"")||credentials.length===0)){
+   const a=node("a",id.test(r.contact_key||"")?"Написать лично":"Войти, чтобы написать");
    a.className="vk-link";a.href=id.test(r.contact_key||"")?"staff-chat.html?to="+encodeURIComponent(r.contact_key):"team.html";
    card.append(a);
   }
@@ -47,18 +47,22 @@
   hide.type="checkbox";hide.checked=r.hidden===true;
   title.append(titleInput);intro.append(introInput);hideLabel.prepend(hide);
   const save=node("button","Сохранить карточку");save.type="submit";
-  form.append(title,intro);if(r.can_hide===true)form.append(hideLabel);
+  const roleInput=node("input"),roleEdit=node("label","Публичное название роли · только владелец");
+  const canSetRole=typeof r.role_title==="string";
+  roleInput.maxLength=65;roleInput.value=r.role_title||"";roleInput.placeholder=r.role_original||"Название по умолчанию";roleEdit.append(roleInput);
+  form.append(title,intro);if(canSetRole)form.append(roleEdit);if(r.can_hide===true)form.append(hideLabel);
   form.append(save,saving);box.append(node("summary","Изменить карточку"),form);card.append(box);
   let busy=false;
   form.onsubmit=async e=>{
    e.preventDefault();if(busy||at!==generation||auth().join(":")!==credentials.join(":"))return;
    busy=true;save.disabled=true;saving.textContent="Сохраняем…";
    const data={key:r.edit_key,version:r.version,public_name:titleInput.value.trim(),details:introInput.value.trim(),hidden:hide.checked};
+   if(canSetRole)data.role_title=roleInput.value.trim();
    try{
     const out=await ask(credentials,data);
     if(at!==generation)return;
     r.version=out.version;name.textContent=data.public_name||r.source_name;details.textContent=data.details;
-    details.hidden=!data.details;flag.hidden=!data.hidden;saving.textContent="Сохранено.";
+    details.hidden=!data.details;flag.hidden=!data.hidden;if(canSetRole)role.textContent=data.role_title||r.role_original;saving.textContent="Сохранено.";
    }catch(e){
     if(at===generation)saving.textContent=e.status===409?"Карточку уже изменили. Обнови страницу перед сохранением.":e.status===403?"Эту карточку нельзя менять или скрывать.":e.status===422?"Убери личную почту и телефон из описания.":"Не удалось сохранить. Проверь связь и попробуй снова.";
    }finally{busy=false;save.disabled=false;}

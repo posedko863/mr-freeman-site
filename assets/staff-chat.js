@@ -7,10 +7,11 @@
  const date=new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"});
  let current=null,thread=null,target=null,readOnly=true,isStaff=false,previous=null,version=0,loading=false,posting=false,timer=null;
  const drafts=new Map(),rows=new Map();
+ const modeButton=node("button","Входящие");modeButton.type="button";modeButton.hidden=true;threads.before(modeButton);
  const reviewButton=node("button","Служебные подключения");reviewButton.type="button";reviewButton.hidden=true;threads.before(reviewButton);
  const notice=node("section");notice.hidden=true;notice.setAttribute("aria-label","Сведения о подключении владельца");messages.before(notice);
  const leaveButton=node("button","Завершить подключение");leaveButton.type="button";leaveButton.hidden=true;notice.after(leaveButton);
- let reviewsOpen=false;
+ let reviewsOpen=false,viewMode="";
  let requestedThread=new URLSearchParams(location.search).get("thread");
  let requestedTarget=new URLSearchParams(location.search).get("to");
  if(!/^(?:owner|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.test(requestedTarget||""))requestedTarget=null;
@@ -40,7 +41,7 @@
   rows.clear();messages.replaceChildren();body.value=drafts.get(draftKey())||"";void load();
  }
  function showRecipients(data){
-  reviewButton.hidden=true;
+  reviewButton.hidden=true;modeButton.hidden=data.can_receive!==true;modeButton.textContent="Входящие";
   isStaff=false;by("support-inbox-title").textContent="Кому написать?";
   by("support-title").textContent="Обратная связь";
   const nodes=data.recipients.map(r=>{
@@ -50,10 +51,11 @@
    const li=node("li"),b=node("button","Архив общего диалога");b.type="button";b.onclick=()=>openDialog(data.legacy,null);li.append(b);nodes.push(li);
   }
   threads.replaceChildren(...nodes);dialog.hidden=true;inbox.hidden=false;
-  status.textContent=nodes.length?"Выбери администратора. Диалог личный. При служебном подключении владельца оба участника увидят уведомление и причину.":"Нет доступных администраторов.";
+  status.textContent=nodes.length?"Выбери участника команды. Диалог личный. При служебном подключении владельца оба участника увидят уведомление и причину.":"Нет доступных администраторов.";
  }
  function showInbox(data){
   reviewButton.hidden=current?.header!=="x-moderator-key";reviewButton.textContent="Служебные подключения";
+  modeButton.hidden=current?.header==="x-moderator-key";modeButton.textContent="Выбрать получателя";
   isStaff=true;by("support-inbox-title").textContent="Входящие обращения";by("support-title").textContent="Переписка с участниками";
   dialog.hidden=true;inbox.hidden=false;
   const nodes=data.threads.map(t=>{
@@ -64,7 +66,7 @@
   threads.replaceChildren(...nodes);status.textContent=nodes.length?"":"Обращений пока нет.";
  }
  function showReviews(list){
-  isStaff=true;inbox.hidden=false;dialog.hidden=true;reviewButton.hidden=false;reviewButton.textContent="К входящим";
+  isStaff=true;inbox.hidden=false;dialog.hidden=true;modeButton.hidden=true;reviewButton.hidden=false;reviewButton.textContent="К входящим";
   by("support-inbox-title").textContent="Журнал служебных подключений";
   status.textContent=list.length?"Открыты только новые диалоги. Сообщения становятся видны после уведомления обоих участников.":"Нет новых диалогов, к которым можно подключиться.";
   threads.replaceChildren(...list.map(x=>{
@@ -88,6 +90,7 @@
    return li;
   }));
  }
+ modeButton.onclick=()=>{if(posting)return;viewMode=isStaff?"directory":"inbox";thread=null;target=null;reviewsOpen=false;rows.clear();version++;loading=false;void load();};
  reviewButton.onclick=()=>{if(posting||current?.header!=="x-moderator-key")return;reviewsOpen=!reviewsOpen;thread=null;target=null;rows.clear();version++;loading=false;void load();};
  leaveButton.onclick=async()=>{
   const a=current,g=version,id=thread;if(!a||!id||posting)return;
@@ -115,7 +118,7 @@
   if(!current||loading||posting||document.hidden)return;
   const a=current,g=version,wanted=thread,chosen=target;loading=true;older.disabled=true;
   try{
-   const q={};if(wanted)q.thread=wanted;else if(chosen)q.to=chosen;else if(reviewsOpen)q.review=1;if(more&&previous)q.before=previous;
+   const q={};if(wanted)q.thread=wanted;else if(chosen)q.to=chosen;else if(reviewsOpen)q.review=1;else if(viewMode)q.view=viewMode;if(more&&previous)q.before=previous;
    const data=await req(a,q);
    if(g!==version||!same(a,auth()))return;
    if(Array.isArray(data.reviews)&&!wanted&&!chosen&&reviewsOpen){showReviews(data.reviews);return;}
@@ -137,7 +140,7 @@
   }finally{if(g===version){loading=false;older.disabled=false;schedule();}}
  }
  function start(){
-  version++;clearTimeout(timer);const next=auth();if(!same(next,current)){drafts.clear();body.value="";thread=null;target=null;reviewsOpen=false;isStaff=false;}
+  version++;clearTimeout(timer);const next=auth();if(!same(next,current)){drafts.clear();body.value="";thread=null;target=null;reviewsOpen=false;viewMode="";isStaff=false;}
   current=next;loading=false;posting=false;previous=null;rows.clear();messages.replaceChildren();threads.replaceChildren();
   dialog.hidden=inbox.hidden=true;by("support-login").hidden=Boolean(current);
   status.textContent=current?"Загружаем переписку…":"Войди в аккаунт, чтобы написать администрации.";
