@@ -62,6 +62,11 @@
       status.textContent=/iPhone|iPad|iPod/.test(navigator.userAgent)?"На iPhone добавь сайт на экран «Домой» через Safari и открой его оттуда.":"Открой сайт напрямую в браузере, например Chrome. Встроенный браузер может не поддерживать push.";
       return;
     }
+    const diagnose=node("details"),diagnoseTitle=node("summary","Если уведомления не приходят");
+    const local=node("button","Показать локальное уведомление"),reconnect=node("button","Переподключить push на этом устройстве"),diagStatus=node("p");
+    local.type=reconnect.type="button";reconnect.hidden=true;diagStatus.setAttribute("role","status");
+    diagnose.append(diagnoseTitle,node("p","Локальная проверка показывает уведомление только в этом браузере, без отправки через сервер."),local,reconnect,diagStatus);
+    host.append(diagnose);
     let setup=null,subscription=null,enabled=false,busy=false,managed=false,policy=true;
     const draw=()=>{
       if(!isCurrent())return;
@@ -69,6 +74,9 @@
       toggle.textContent=enabled?"Выключить push":"Включить push";
       toggle.disabled=busy;
       test.hidden=!enabled;test.disabled=busy;
+      local.disabled=busy;
+      reconnect.hidden=mode!=="owner"||Notification.permission!=="granted"||!policy;
+      reconnect.disabled=busy;
     };
     const message=e=>e?.message==="owner_policy"?"Этой настройкой управляет владелец.":e?.status===401?"Сеанс закончился. Войди снова.":e?.status===429?"Повтори проверку через минуту.":e?.message==="provider"?"Этот браузер пока не поддерживается. Открой сайт в Chrome, Firefox или Safari.":"Не удалось настроить push. Попробуй ещё раз.";
     async function sync(){
@@ -109,12 +117,49 @@
       }catch(e){if(isCurrent())status.textContent=message(e);}
       finally{busy=false;draw();}
     };
+    local.onclick=async()=>{
+      if(busy||!isCurrent())return;
+      busy=true;draw();diagStatus.textContent="";
+      try{
+        if(Notification.permission!=="granted"){diagStatus.textContent="Браузер не разрешает уведомления для сайта. Проверь разрешения сайта.";return;}
+        const reg=await navigator.serviceWorker.getRegistration(base.href);
+        if(!reg?.active){diagStatus.textContent="Фоновая служба сайта ещё не готова. Обнови страницу и попробуй ещё раз.";return;}
+        if(!isCurrent())return;
+        await reg.showNotification("Жизнь от Mr. Freeman",{
+          body:"Локальный тест: уведомление создано на этом телефоне.",
+          icon:new URL("assets/push-icon-192.png",base).href,tag:"freeman-local-diagnostic",
+          data:{target:base.href}
+        });
+        if(isCurrent())diagStatus.textContent="Браузер создал уведомление. Проверь шторку: «Локальный тест» мог появиться без звука.";
+      }catch{if(isCurrent())diagStatus.textContent="Браузер не смог показать уведомление. Проверь уведомления приложения Chrome в настройках телефона.";}
+      finally{busy=false;draw();}
+    };
+    reconnect.onclick=async()=>{
+      if(busy||!isCurrent()||mode!=="owner"||!policy||Notification.permission!=="granted")return;
+      if(!window.confirm("Переподключить push только в этом браузере? Аккаунт и другие устройства не изменятся."))return;
+      busy=true;draw();diagStatus.textContent="Переподключаем…";
+      try{
+        setup=setup||await prepare();if(!isCurrent())return;
+        const old=await setup.reg.pushManager.getSubscription();
+        if(old){
+          if(!await old.unsubscribe())throw Error("could_not_unsubscribe");
+          enabled=false;subscription=null;
+          await api("push-disable",mode,token,{endpoint:old.endpoint}).catch(()=>{});
+        }
+        if(!isCurrent())return;
+        subscription=await setup.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:setup.key});
+        if(!isCurrent())return;
+        await api("push-enable",mode,token,subscription.toJSON());
+        enabled=true;if(isCurrent())diagStatus.textContent="Подписка обновлена. Теперь можно нажать «Проверить push».";
+      }catch(e){if(isCurrent())diagStatus.textContent=e?.message==="owner_policy"?"Владелец отключил уведомления администрации.":"Переподключить не удалось. Обнови страницу и попробуй ещё раз.";}
+      finally{busy=false;draw();}
+    };
     test.onclick=async()=>{
       if(busy||!enabled||!subscription||!isCurrent())return;
       busy=true;draw();
       try{
         await api("push-test",mode,token,{endpoint:subscription.endpoint});
-        if(isCurrent())status.textContent="Проверочное уведомление отправлено.";
+        if(isCurrent())status.textContent="Сервис принял тест. Проверь шторку уведомлений.";
       }catch(e){if(isCurrent())status.textContent=e?.message==="delivery"?"Служба push не приняла уведомление. Попробуй выключить и снова включить push.":message(e);}
       finally{busy=false;draw();}
     };
