@@ -164,6 +164,87 @@ function statsSection({label,fetchStats,changeNetwork,showMine=true,showAccounts
  box.resetStats=()=>{revision++;busy=false;refresh.disabled=false;box.open=false;body.replaceChildren();state.textContent="";};
  box.addEventListener("toggle",()=>{if(box.open)void load();});return box;
 }
+
+const commandEndpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-live";
+const commandRights={mute:"Мут и снятие своего мута",hide:"Скрытие на время",ban:"Бан и снятие своего бана",remove:"Удаление"};
+function inheritedCommands(account){
+ const level=account.level,site=permissions(account);
+ if(level==="4")return Object.keys(commandRights);
+ if(level==="3")return ["mute","hide"];
+ if(level==="2"||level==="М")return ["mute"];
+ if(level==="И"){
+  const hidden=site.includes("hide"),removed=site.includes("delete_comment");
+  return hidden&&removed?["mute","hide"]:hidden||removed?["mute"]:[];
+ }
+ return [];
+}
+function ownerCommandSettings(account,token,isCurrent,authLost){
+ const box=create("details"),body=create("div"),status=create("p");
+ box.className="team-custom-rights owner-command-settings";
+ status.setAttribute("role","status");
+ const handle=account.login;
+ if(!/^[a-z0-9][a-z0-9_]{2,23}$/.test(handle||"")||handle==="mrfreeman"||account.role==="blocked")return null;
+ const url=commandEndpoint+"?"+new URLSearchParams({scope:"profile",handle});
+ let busy=false,loaded=false;
+ async function call(next){
+  const write=next!==undefined;
+  const headers={apikey:apiKey,"x-moderator-key":token};
+  if(write)headers["Content-Type"]="application/json";
+  const response=await (window.freemanServerFetch||fetch)(url,{method:write?"POST":"GET",headers,
+   body:write?JSON.stringify({operation:"chat-rights",rights:next}):undefined,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)});
+  if(response.status===401){if(isCurrent())authLost();return null;}
+  if(!response.ok)throw Error("permissions");
+  const {account:row}=await response.json();
+  if(row?.login!==handle||row.id!==account.id||(row.chat_rights!==null&&!Array.isArray(row.chat_rights)))throw Error("profile");
+  return row;
+ }
+ const reload=button("Обновить команды",()=>void load());
+ box.append(create("summary","Команды чата и дневника"),
+  create("p","Эти настройки действуют отдельно от прав админки. Уровень, защита действий владельца и правила модерации по-прежнему учитываются."),reload,status,body);
+ function setBusy(value){busy=value;reload.disabled=value;box.setAttribute("aria-busy",String(value));}
+ function render(row){
+  body.replaceChildren();
+  if(row.role==="blocked"){body.append(create("p","Аккаунт заблокирован."));return;}
+  const inherited=row.chat_rights===null,active=inherited?inheritedCommands(row):row.chat_rights;
+  body.append(create("p",inherited?"Режим: по уровню.":row.chat_rights.length?"Режим: вручную.":"Режим: все команды отключены."));
+  const fields=create("fieldset");fields.append(create("legend","Разрешить команды для @"+handle));
+  const inputs=[];
+  for(const [key,title] of Object.entries(commandRights)){
+   if(key==="ban"&&row.level!=="4")continue;
+   const input=create("input"),label=create("label",title);
+   input.type="checkbox";input.checked=active.includes(key);label.className="team-right-label";label.prepend(input);fields.append(label);inputs.push([key,input]);
+  }
+  const save=button("Сохранить команды",()=>void write(inputs.filter(([,input])=>input.checked).map(([key])=>key)));
+  const restore=button("Вернуть права по уровню",()=>void write(null));restore.hidden=inherited;
+  if(row.level!=="4")body.append(create("p","Бан работает только на действующем 4-м уровне."));
+  async function write(next){
+   if(busy||!box.open||!box.isConnected||!isCurrent())return;
+   const prompt=next===null?"Вернуть права по уровню для @"+handle+"?":next.length?"Сохранить выбранные команды для @"+handle+"?":"Отключить все команды модерации для @"+handle+"?";
+   if(!window.confirm(prompt))return;
+   setBusy(true);fields.disabled=save.disabled=restore.disabled=true;status.textContent="Сохраняю…";
+   try{
+    const updated=await call(next);
+    if(!isCurrent()||!box.isConnected||!updated)return;
+    render(updated);status.textContent="Команды для @"+handle+" сохранены.";
+   }catch{if(isCurrent()&&box.isConnected)status.textContent="Не удалось сохранить команды. Проверь текущие права перед повторной попыткой.";}
+   finally{fields.disabled=save.disabled=restore.disabled=false;setBusy(false);}
+  }
+  body.append(fields,save," ",restore);
+ }
+ async function load(){
+  if(busy||!box.open||!box.isConnected||!isCurrent())return;
+  setBusy(true);body.replaceChildren();status.textContent="Загружаю команды…";
+  try{
+   const row=await call();
+   if(!isCurrent()||!box.isConnected||!row)return;
+   render(row);loaded=true;status.textContent="";
+  }catch{if(isCurrent()&&box.isConnected){loaded=false;status.textContent="Не удалось загрузить команды. Попробуй обновить.";}}
+  finally{setBusy(false);}
+ }
+ box.addEventListener("toggle",()=>{if(box.open&&!loaded)void load();});
+ return box;
+}
+
 window.makeFreemanTeamOwner=({getToken,authLost})=>{
  const list=$("owner-team-list"),draft=$("owner-team-drafts"),status=$("owner-team-status"),code=$("owner-team-code");
  const count=create("p");count.setAttribute("role","status");
@@ -244,6 +325,14 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
     card.append(create("p",(a.signed_in===true?"Вошёл · ":"Вне сеанса · ")+"Последний вход: "+date(a.last_login_at)+" · Заявка: "+date(a.registered_at)));
     if(emailStatusLabel(a.email_status))card.append(create("p","Почта: "+emailStatusLabel(a.email_status)));
     card.append(create("p","Права: "+roleLabel(a)+(a.pending_role?" · Ожидают подтверждения почты и входа: "+roleLabel(a,true):"")));
+    if(a.role!=="blocked"){
+     const actual=create("details");actual.className="team-custom-rights";
+     actual.append(create("summary","Действующие и ожидающие права"));
+     const describe=right=>right.length?right.map(k=>choices[k]).join("; "):"нет";
+     actual.append(create("p","Действуют сейчас: "+describe(permissions(a))+"."));
+     if(a.pending_role)actual.append(create("p","После активации: "+describe(permissions(a,true))+"."));
+     card.append(actual);
+    }
     if(a.role!=="blocked"&&roleKey(a)!=="senior"&&roleKey(a,true)!=="senior"&&!["mrfreeman","admin","administrator","owner"].includes(a.login)){
      const ceiling=create("details");ceiling.className="team-custom-rights owner-delegation-ceiling";
      ceiling.append(create("summary","Что 4-й уровень может назначить"));
@@ -273,6 +362,8 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
      selectCeiling.onchange=()=>{saveCeiling.disabled=!allowedCeilings.includes(selectCeiling.value);};selectCeiling.onchange();
      ceiling.append(labelCeiling,saveCeiling,feedbackCeiling);card.append(ceiling);
     }
+    const commandSettings=ownerCommandSettings(a,token,()=>g===generation&&getToken()===token,authLost);
+    if(commandSettings)card.append(commandSettings);
     const appearance=create("details");appearance.className="team-appearance";
     appearance.append(create("summary","Имя и цвет администратора"));
     const nameField=create("input");nameField.type="text";nameField.maxLength=32;nameField.value=a.admin_name||"";nameField.placeholder=a.name;

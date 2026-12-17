@@ -317,7 +317,7 @@
       if(r.status===401){gate("Сеанс владельца закончился. Войди снова.",true);return;}
       const result=await r.json().catch(()=>({}));
       if(!r.ok||result.ok!==true)throw Error("save");
-      info.textContent=result.requiresLogin?"Новые права вступят в силу при следующем входе участника. Код не нужен.":"Уровень изменён.";
+      info.textContent=result.requiresLogin?"Новые права вступят в силу после подтверждения почты и повторного входа. Для уровней 3 и 4 нужен код из письма.":"Уровень изменён.";
       picker.value="";save.disabled=false;
      }catch{if(sameEditor()){info.textContent="Не удалось изменить уровень сайта.";save.disabled=false;}}
     });
