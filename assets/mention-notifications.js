@@ -19,8 +19,11 @@
     const headers={apikey:apiKey,[mode==="owner"?"x-moderator-key":"x-team-token"]:token};
     const details=node("details"),summary=node("summary","Уведомления"), status=node("p"),list=node("ul"),refresh=node("button","Обновить");
     refresh.type="button";status.setAttribute("role","status");
-    const push=node("div");push.className="mention-push-controls";
-    details.append(summary,status,list,refresh,push);host.replaceChildren(details);host.classList.add("mention-inbox");host.hidden=false;
+    const settings=node("a","Настройки push в профиле");
+    const profile=new URL(mode==="owner"?"admin.html":"team.html",location.href);
+    if(mode==="owner")profile.searchParams.set("mode","owner");
+    profile.hash="profile-push";settings.href=profile.href;
+    details.append(summary,status,list,refresh,settings);host.replaceChildren(details);host.classList.add("mention-inbox");host.hidden=false;
     let run=0;
     async function load(){
       const seq=++run;state.last=Date.now();
@@ -62,7 +65,7 @@
     }
     state.load=load;state.open=()=>details.open;
     refresh.onclick=()=>void load();
-    details.addEventListener("toggle",()=>{if(details.open){void load();window.freemanPushControls?.(push,mode,token,current);}});
+    details.addEventListener("toggle",()=>{if(details.open)void load();});
     void load();
   };
   const ownerHost=document.getElementById("owner-mention-notifications"),ownerTabs=document.getElementById("admin-tabs");
