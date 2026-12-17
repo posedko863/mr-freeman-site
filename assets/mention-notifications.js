@@ -19,7 +19,8 @@
     const headers={apikey:apiKey,[mode==="owner"?"x-moderator-key":"x-team-token"]:token};
     const details=node("details"),summary=node("summary","Уведомления"), status=node("p"),list=node("ul"),refresh=node("button","Обновить");
     refresh.type="button";status.setAttribute("role","status");
-    details.append(summary,status,list,refresh);host.replaceChildren(details);host.classList.add("mention-inbox");host.hidden=false;
+    const push=node("div");push.className="mention-push-controls";
+    details.append(summary,status,list,refresh,push);host.replaceChildren(details);host.classList.add("mention-inbox");host.hidden=false;
     let run=0;
     async function load(){
       const seq=++run;state.last=Date.now();
@@ -61,7 +62,7 @@
     }
     state.load=load;state.open=()=>details.open;
     refresh.onclick=()=>void load();
-    details.addEventListener("toggle",()=>{if(details.open)void load();});
+    details.addEventListener("toggle",()=>{if(details.open){void load();window.freemanPushControls?.(push,mode,token,current);}});
     void load();
   };
   const ownerHost=document.getElementById("owner-mention-notifications"),ownerTabs=document.getElementById("admin-tabs");

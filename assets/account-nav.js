@@ -122,6 +122,7 @@
         return;
       }
       if (!key) throw Error("Missing configuration");
+      await window.freemanPushLogout?.("team",token);
       const r=await fetch(teamEndpoint+"?action=logout",{
         method:"POST",headers:{apikey:key,"x-team-token":token,"Content-Type":"application/json"},body:"{}",
         credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(10000)

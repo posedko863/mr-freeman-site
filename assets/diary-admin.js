@@ -214,7 +214,7 @@ if(commentEntry)commentEntry.onclick=async()=>{
 };
 by("logout").onclick=async()=>{
  const b=by("logout"),prev=token;if(!prev||b.disabled)return;b.disabled=true;
- try{await api({action:"logout"},"POST");if(token===prev)lock("Ты вышел.");}
+ try{await window.freemanPushLogout?.("owner",token);await api({action:"logout"},"POST");if(token===prev)lock("Ты вышел.");}
  catch(e){if(token===prev){if(e.status===401)lock("Сеанс уже завершён.");else alert("Не удалось завершить сеанс. Проверь подключение и нажми «Выйти» ещё раз.");}}
  finally{b.disabled=false;}
 };
@@ -299,7 +299,7 @@ if(publicLogout&&/^[a-f0-9]{64}$/.test(previousOwner)){
  status.setAttribute("role","status");login.before(status);login.hidden=true;
  const finish=async()=>{
   status.textContent="Завершаю сеанс…";token=previousOwner;
-  try{const r=await api({action:"logout"},"POST");if(r.ok!==true)throw Error();}
+  try{await window.freemanPushLogout?.("owner",token);const r=await api({action:"logout"},"POST");if(r.ok!==true)throw Error();}
   catch(e){
    if(e.status!==401){
     status.textContent="Не удалось выйти. ";

@@ -421,7 +421,7 @@ if(ownerTip)ownerTip.hidden=!reservedOwner();
 function leave(message="Вы вышли из аккаунта."){saveSession("");operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;$("team-password").value="";status.textContent=message;void challenge();}
 $("team-logout").onclick=async()=>{
  const b=$("team-logout"),prev=token;if(!prev||b.disabled)return;b.disabled=true;
- try{await request("logout",{team:prev,data:{}});if(token===prev)leave();}
+ try{await window.freemanPushLogout?.("team",prev);await request("logout",{team:prev,data:{}});if(token===prev)leave();}
  catch{if(token===prev)status.textContent="Не удалось завершить сеанс. Проверь подключение и нажми «Выйти» ещё раз.";}
  finally{b.disabled=false;}
 };

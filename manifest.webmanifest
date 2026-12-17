@@ -1,0 +1,15 @@
+{
+  "id": "/mr-freeman-site/",
+  "name": "Жизнь от Mr. Freeman",
+  "short_name": "Mr. Freeman",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a1712",
+  "theme_color": "#0a1712",
+  "icons": [
+    {"src":"assets/push-icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"assets/push-icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+  ]
+}
