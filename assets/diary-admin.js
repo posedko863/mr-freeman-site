@@ -200,6 +200,7 @@ form.addEventListener("submit",async e=>{
    if(passwordTools?.mode!=="upgrade")passwordTools?.set("upgrade");
    loginStatus.textContent="Старый пароль слишком простой. Задай новый и повтори вход с цифрами с новой картинки.";
   }else if(err.status===422&&err.code==="weak_password")loginStatus.textContent=window.FreemanPasswords?.hint||"Новый пароль слишком простой.";
+  else if(err.status===429)loginStatus.textContent="Слишком много попыток. Подожди до 5 минут и повтори вход.";
   else loginStatus.textContent=err.status===409&&err.code==="session_active"?"Админ-сеанс уже открыт. Выйди из него на первом устройстве или дождись его окончания.":keepPassword?"Ответ не подошёл или время истекло. Введи цифры с новой картинки.":err.status===401?(mode==="reset"?"Код восстановления неверный или уже использован.":mode==="setup"?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
  }finally{if(!keepPassword){pass.value="";code.value="";confirmPass.value="";}button.disabled=false;if(token)verification.reset();else void verification.load(loginStep);}
 });

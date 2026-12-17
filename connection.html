@@ -11,12 +11,13 @@ layout: null
 <title>Проверка связи · Mr. Freeman</title>
 <link rel="stylesheet" href="assets/connection.css?v={{ site.time | date: '%s' }}">
 <script defer src="assets/connection.js?v={{ site.time | date: '%s' }}"></script>
+<script defer src="assets/connection-download.js?v={{ site.time | date: '%s' }}"></script>
 <link rel="stylesheet" href="assets/compact-checkboxes.css?v={{ site.time | date: '%s' }}">
 </head>
 <body><main>
 <a href="./">← На сайт</a>
 <h1>Проверка связи</h1>
-<p>Работает без входа. Проверяет доступ именно к сайту и его серверу. Проверка повторяется автоматически, пока страница открыта. Разрешения на местоположение или уведомления не нужны.</p>
+<p>Работает без входа. Проверяет доступ именно к сайту и его серверу. Проверка повторяется примерно каждые 25 секунд, пока эта вкладка видима. Если свернуть окно или перейти на другую вкладку, она приостановится. Разрешения на местоположение или уведомления не нужны.</p>
 <section aria-labelledby="connection-result">
 <h2 id="connection-result">Результат</h2>
 <p id="connection-summary" role="status" aria-live="polite">Проверяем…</p>
@@ -29,7 +30,9 @@ layout: null
 </dl>
 <button type="button" id="connection-test">Проверить ещё раз</button>
 <p id="connection-time"></p>
+<p>Число в миллисекундах показывает, сколько браузер ждал небольшой ответ от этого адреса. Оно зависит от сети и самого сервера. Это не скорость всего интернета и не результат измерения скорости провайдера.</p>
 <p>Можно оставить VPN включённым или выключенным: сайт выбирает адрес, который отвечает. Настройки VPN не считываются.</p>
 </section>
+<section aria-labelledby="connection-download-title"><h2 id="connection-download-title">Скорость загрузки с сайта</h2><p id="connection-download-note">По нажатию загрузится около 354 КиБ. Это приблизительная скорость загрузки с этого сайта, включая ожидание ответа, а не скорость интернета по тарифу.</p><button type="button" id="connection-download" aria-describedby="connection-download-note">Измерить скорость загрузки</button><p id="connection-download-result" role="status" aria-live="polite"></p></section>
 <noscript>Для проверки связи включи JavaScript в браузере.</noscript>
 </main></body></html>
