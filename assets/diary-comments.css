@@ -14,7 +14,7 @@
 .diary-comments h4{color:#e3f5e9;margin:.2rem 0 .5rem;font-size:1rem}
 .diary-comment-meta{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:.65rem;row-gap:.1rem}
 .diary-comment-meta time{color:#b8d2c3;font-size:.86rem;white-space:nowrap;font-variant-numeric:tabular-nums}
-.diary-comments button.diary-delete-own{color:#ffd3d3;background:#482828;border-color:#d79090;padding:.35rem .72rem;font-size:.88rem}
+.diary-comments button.diary-delete-own{color:#ffd3d3;background:#482828;border-color:#d79090;min-height:34px;padding:.2rem .55rem;border-radius:.45rem;font-size:.8125rem;line-height:1.25}
 .diary-comment-delete-status:empty{display:none}
 .diary-comments [hidden]{display:none!important}
 .verification-picture{display:block;width:min(100%,212px);height:auto;border-radius:8px;margin:.45rem 0;}

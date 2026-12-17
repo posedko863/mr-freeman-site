@@ -33,7 +33,16 @@
    try{const key=storedSession(ownerAccessKey)===token?ownerAccessKey:accessKey;if(storedSession(key)===token)sessionStorage.removeItem(key);}catch{}
    try{if(rememberedTeam()===token)localStorage.removeItem(accessKey);}catch{}
   }
-  const waiting=new Map();
+  const moderatorEndpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/diary-moderation";
+  const moderatorSession=()=>window.freemanCanModerateComments?.()===true?storedSession("freeman-owner-admin-window-v1"):"";
+  const waiting=new Map(), accessUpdates=new Map();
+  function updateAccess(invalidated=false){
+    for(const [panel,apply] of accessUpdates){
+      if(!panel.isConnected)accessUpdates.delete(panel);else apply(invalidated);
+    }
+  }
+  window.addEventListener("freeman-comment-access-changed",()=>updateAccess());
+  window.addEventListener("freeman-session-invalidated",()=>updateAccess(true));
   const near=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
     for(const e of entries)if(e.isIntersecting){near.unobserve(e.target);const fn=waiting.get(e.target);waiting.delete(e.target);if(e.target.isConnected&&fn)fn();}
   },{rootMargin:"180px 0px"}):null;
@@ -261,38 +270,72 @@
       if(row.hidden===true)meta.append(element("span","Скрыт"));
       if(row.verified===true&&/^(?:owner|[0-9a-f]{12})$/.test(row.mention_key||""))li.dataset.mentionKey=row.mention_key;
       li.append(meta,mentionContent(row.body));
-      if(typeof row.own_id==="string"&&idPattern.test(row.own_id)&&(ownerKey()||teamSession())){
-        const id=row.own_id;
-        li.dataset.ownCommentId=id;
-        const remove=element("button","Удалить мой комментарий");remove.type="button";remove.className="diary-delete-own";
-        remove.disabled=deleting.has(id);
-        remove.onclick=async()=>{
-          if(deleting.has(id)||!confirm("Удалить этот комментарий? Отменить удаление не получится."))return;
-          deleting.add(id);deleteStatus.textContent="Удаляем комментарий…";
-          for(const row of panel.querySelectorAll('[data-own-comment-id="'+id+'"] button'))row.disabled=true;
-          try{
-            const res=await request(url+"&id="+encodeURIComponent(id),{method:"DELETE",headers:ownerHeaders(),credentials:"omit",cache:"no-store"});
-            if(res.status===404){
-              deleteStatus.textContent="Комментарий уже удалён или этот браузер не может его удалить.";
-              return;
-            }
-            if(!res.ok)throw Error();
-            for(const row of panel.querySelectorAll('[data-own-comment-id="'+id+'"]'))row.remove();
-            deleteStatus.textContent="Комментарий удалён.";
-            await loadComments(true);
-            if(minePanel.open&&!mineList.childElementCount)await loadMine();
-          }catch{deleteStatus.textContent="Удалить не удалось. Попробуй ещё раз.";}
-          finally{deleting.delete(id);for(const row of panel.querySelectorAll('[data-own-comment-id="'+id+'"] button'))row.disabled=false;}
-        };
-        li.append(remove);
-      }
+      const id=idPattern.test(row.comment_id||"")?row.comment_id:idPattern.test(row.own_id||"")?row.own_id:"";
+      if(id)li.dataset.commentRow=id;
+      if(typeof row.own_id==="string"&&idPattern.test(row.own_id))li.dataset.ownCommentId=row.own_id;
+      syncRemove(li);
       return li;
     }
+    function syncRemove(li){
+      const moderator=moderatorSession(), own=li.dataset.ownCommentId;
+      const id=moderator?li.dataset.commentRow:own;
+      const existing=li.querySelector(".diary-delete-own");
+      if(!id||(!moderator&&!ownerKey()&&!teamSession())){existing?.remove();return;}
+      if(existing){existing.disabled=deleting.has(id);return;}
+      const remove=element("button","Удалить");remove.type="button";remove.className="diary-delete-own";
+      remove.setAttribute("aria-label","Удалить комментарий");
+      remove.disabled=deleting.has(id);
+      remove.onclick=async()=>{
+        const currentModerator=moderatorSession(), mine=li.dataset.ownCommentId;
+        const currentId=currentModerator?li.dataset.commentRow:mine;
+        const currentTeam=teamSession();
+        if(!currentId||deleting.has(currentId)||(!currentModerator&&!currentTeam&&!ownerKey()))return;
+        if(!confirm("Удалить этот комментарий? Отменить удаление не получится."))return;
+        if(currentModerator!==moderatorSession()||(!currentModerator&&currentTeam!==teamSession()))return;
+        const affected=()=>panel.querySelectorAll('[data-comment-row="'+currentId+'"]');
+        deleting.add(currentId);deleteStatus.textContent="Удаляем комментарий…";
+        for(const row of affected())syncRemove(row);
+        try{
+          const destination=currentModerator
+            ?moderatorEndpoint+"?"+new URLSearchParams({entry,id:currentId})
+            :url+"&id="+encodeURIComponent(currentId);
+          const headers=currentModerator?{...getHeaders,"x-moderator-key":currentModerator}:ownerHeaders();
+          const res=await request(destination,{method:"DELETE",headers,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"});
+          if(!res.ok){
+            if(res.status===401||res.status===403){
+              deleteStatus.textContent="Нет доступа к удалению. Проверь, выполнен ли вход.";
+              if(currentModerator)for(const row of panel.querySelectorAll("[data-comment-row]:not([data-own-comment-id])"))row.querySelector(".diary-delete-own")?.remove();
+              return;
+            }
+            if(res.status===404){
+              deleteStatus.textContent="Комментарий уже удалён или недоступен для удаления.";
+              return;
+            }
+            throw Error();
+          }
+          for(const row of affected())row.remove();
+          deleteStatus.textContent="Комментарий удалён.";
+          await loadComments(true);
+          if(minePanel.open&&!mineList.childElementCount)await loadMine();
+        }catch{deleteStatus.textContent="Удалить не удалось. Попробуй ещё раз.";}
+        finally{deleting.delete(currentId);for(const row of affected())syncRemove(row);}
+      };
+      li.append(remove);
+    }
+    accessUpdates.set(panel,invalidated=>{
+      if(invalidated){
+        for(const row of panel.querySelectorAll("[data-own-comment-id]"))delete row.dataset.ownCommentId;
+        if(minePanel.open)void loadMine();
+        if(started)void loadComments(true);
+      }
+      for(const row of panel.querySelectorAll("[data-comment-row]"))syncRemove(row);
+    });
     let mineNext=null,mineLoading=false;
     async function loadMine(more=false){
       if(mineLoading||more&&!mineNext)return;
       mineLoading=true;mineMore.disabled=true;mineStatus.textContent="Загружаем…";
       try{
+        await window.FreemanSessionVault?.ready;
         const suffix=more?"&before="+encodeURIComponent(mineNext):"";
         const r=await request(url+"&action=mine"+suffix,{headers:ownerHeaders(),credentials:"omit",cache:"no-store"});
         if(!r.ok)throw Error();
@@ -311,6 +354,7 @@
       if(viewing){refreshAgain=refreshAgain||force;return;}
       viewing=true;if(!list.childElementCount)readStatus.textContent="Загружаем комментарии…";
       try{
+        await window.FreemanSessionVault?.ready;
         const response=await request(url+(focus?"&focus="+encodeURIComponent(focus):""),{headers:ownerHeaders(),credentials:"omit",cache:"no-store"});
         if(!response.ok)throw new Error("Unavailable");
         const data=await response.json();

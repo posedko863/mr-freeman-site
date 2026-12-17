@@ -16,7 +16,9 @@
   const path = new URL(document.currentScript.src);
   const version = path.searchParams.get("v");
   await window.FreemanSessionVault?.ready;
-  let generation = 0, pending = null, checked = null;
+  let generation = 0, pending = null, checked = null, ownerCanModerate = false;
+  window.freemanCanModerateComments = () =>
+    Boolean(!leaving && checked?.mode === "owner" && same(checked,candidate()));
   const read = (storage, key) => {
     try {
       const val = window[storage].getItem(key) || "";
@@ -39,6 +41,11 @@
   function draw(mode, confirmed=false, allowed=false) {
     const active=confirmed?candidate():null;
     window.freemanMentionInbox?.(inbox,active?.mode,active?.token);
+    const nextOwnerCanModerate = confirmed && mode === "owner";
+    if(nextOwnerCanModerate !== ownerCanModerate){
+      ownerCanModerate = nextOwnerCanModerate;
+      window.dispatchEvent(new Event("freeman-comment-access-changed"));
+    }
     if (exit) exit.hidden = !mode;
     if (badge) badge.hidden = !confirmed;
     const brand=document.querySelector("a.brand-admin");
