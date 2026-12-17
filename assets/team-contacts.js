@@ -6,6 +6,7 @@
  const apikey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
  const id=/^(?:owner|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/;
  const token=/^[a-f0-9]{64}$/;
+ const tones=new Set(["owner","member","red","pink","orange","gold","green","purple"]);
  const node=(tag,word)=>{const x=document.createElement(tag);if(word)x.textContent=word;return x;};
  const list=node("div"),status=node("p"),block=node("section");
  block.className="card";block.id="team-contacts";status.setAttribute("role","status");
@@ -30,9 +31,11 @@
  }
  function makeCard(r,credentials,at){
   const card=node("article");card.className="card";
-  const name=node("h4",r.name),role=node("p",r.role),details=node("p",r.details),flag=node("p","Карточка скрыта для посетителей.");
+  const name=node("h4",r.name),roleRow=node("p"),role=node("span",r.role),details=node("p",r.details),flag=node("p","Карточка скрыта для посетителей.");
+  card.dataset.nameTone=tones.has(r.name_tone)?r.name_tone:"member";
+  name.className="team-contact-name";role.className="team-contact-role";roleRow.append(role);
   flag.hidden=r.hidden!==true;details.hidden=!r.details;
-  card.append(name,role,details,flag);
+  card.append(name,roleRow,details,flag);
   if(r.contact&&r.hidden!==true&&(id.test(r.contact_key||"")||credentials.length===0)){
    const a=node("a",id.test(r.contact_key||"")?"Написать лично":"Войти, чтобы написать");
    a.className="vk-link";a.href=id.test(r.contact_key||"")?"staff-chat.html?to="+encodeURIComponent(r.contact_key):"team.html";

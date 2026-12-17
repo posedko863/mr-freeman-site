@@ -11,3 +11,19 @@
 #team-contacts input:not([type="checkbox"]),#team-contacts textarea{box-sizing:border-box;width:100%;padding:.6rem .75rem;border:1px solid color-mix(in srgb,currentColor 45%,transparent);border-radius:.55rem;background:transparent;color:inherit;font:inherit}
 #team-contacts input[type="checkbox"]{width:1.1rem;height:1.1rem}
 #team-contacts button{justify-self:start}
+
+/* Same palette as chat; this decorates only the public display name and role. */
+#team-contacts article{--tc-name:#fff;--tc-glow:#ffffff80;--tc-light:#20382a}
+#team-contacts article[data-name-tone="owner"]{--tc-name:#9dd3ff;--tc-glow:#267fffaa;--tc-light:#134f99}
+#team-contacts article[data-name-tone="red"]{--tc-name:#ff9aa6;--tc-glow:#ff57799f;--tc-light:#9b2236}
+#team-contacts article[data-name-tone="pink"]{--tc-name:#ff9ddc;--tc-glow:#ff67b890;--tc-light:#8b275c}
+#team-contacts article[data-name-tone="orange"]{--tc-name:#ffd092;--tc-glow:#ffae6b90;--tc-light:#8b4318}
+#team-contacts article[data-name-tone="gold"]{--tc-name:#ffe690;--tc-glow:#ffdc6890;--tc-light:#6d540c}
+#team-contacts article[data-name-tone="green"]{--tc-name:#9dffc0;--tc-glow:#52eaa087;--tc-light:#236424}
+#team-contacts article[data-name-tone="purple"]{--tc-name:#deafff;--tc-glow:#a56cfa99;--tc-light:#692e93}
+#team-contacts :is(.team-contact-name,.team-contact-role){font-family:system-ui,sans-serif;color:var(--tc-name);text-shadow:0 0 8px var(--tc-glow)}
+#team-contacts .team-contact-name{font-size:clamp(1.12rem,2.55vw,1.36rem);font-weight:850;line-height:1.25}
+#team-contacts .team-contact-role{display:inline-block;box-sizing:border-box;max-inline-size:100%;font-size:.9rem;font-weight:700;line-height:1.35;overflow-wrap:anywhere;padding:.25rem .55rem;border:1px solid currentColor;border-radius:.55rem;background:color-mix(in srgb,var(--tc-name) 8%,transparent);box-shadow:0 0 8px color-mix(in srgb,var(--tc-glow) 45%,transparent)}
+:root[data-visitor-theme="light"] #team-contacts :is(.team-contact-name,.team-contact-role){color:var(--tc-light);text-shadow:0 0 7px color-mix(in srgb,currentColor 24%,transparent)}
+:root[data-visitor-theme="light"] #team-contacts .team-contact-role{background:color-mix(in srgb,currentColor 6%,transparent);box-shadow:none}
+@media(forced-colors:active){#team-contacts :is(.team-contact-name,.team-contact-role){color:CanvasText;text-shadow:none;box-shadow:none}}
