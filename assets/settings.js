@@ -4,6 +4,47 @@
  const by=id=>document.getElementById(id),email=by("settings-email"),push=by("settings-push"),privateBox=by("settings-private");
  const endpoints="https://verbdiztsyltevzshobd.supabase.co/functions/v1/",apikey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
  let current="",pending="",serial=0,retryTimer=0,retryCount=0;
+
+ function mountEmailNotices(mode,token){
+  by("settings-email-notices")?.remove();
+  if(!mode||!token||!push)return;
+  const node=(tag,content)=>{const x=document.createElement(tag);if(content)x.textContent=content;return x;};
+  const panel=node("details");panel.id="settings-email-notices";
+  panel.append(node("summary","Уведомления на почту"),
+    node("p","Выбери, о чём получать письма, даже когда сайт закрыт. Колокольчик сайта работает отдельно. В письмах будут ссылки, без текста сообщений."));
+  const controls=node("fieldset");controls.hidden=true;controls.append(node("legend","Получать письма о событиях"));
+  const boxes={};
+  for(const [key,label] of [["chat","Мои @упоминания в чате"],["comments","Мои @упоминания в комментариях"],["posts","Новые записи и посты"]]){
+   const row=node("p"),name=node("label"),box=node("input");box.type="checkbox";boxes[key]=box;
+   name.append(box,document.createTextNode(" "+label));row.append(name);controls.append(row);
+  }
+  const submit=node("button","Сохранить"),status=node("p");submit.type="button";status.setAttribute("role","status");
+  controls.append(submit);panel.append(controls,status);push.after(panel);
+  let busy=false,dirty=false,loaded=false;
+  async function request(data){
+   const headers={apikey,[mode==="owner"?"x-moderator-key":"x-team-token"]:token};
+   if(data)headers["Content-Type"]="application/json";
+   const r=await (window.freemanServerFetch||fetch)(endpoints+"site-team?action=email-notifications",{method:data?"POST":"GET",
+     headers,body:data?JSON.stringify(data):undefined,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(8000)});
+   if(!r.ok)throw Error(r.status===409?"verified":"network");
+   return await r.json();
+  }
+  async function run(data){
+   if(busy||!panel.isConnected)return;busy=true;submit.disabled=true;controls.disabled=true;
+   status.textContent=data?"Сохраняем…":"Загружаем…";
+   try{
+    const result=await request(data);if(!panel.isConnected)return;
+    loaded=true;dirty=false;
+    controls.hidden=!result.verified;
+    for(const key in boxes)boxes[key].checked=result[key]===true;
+    status.textContent=!result.verified?"Подтверди адрес в разделе «Почта профиля» и снова открой этот раздел.":!result.available?"Служба почты временно не отвечает. Выбор сохраняется, но доставка может задержаться.":data?"Выбор сохранён.":"Письма могут приходить с задержкой. Отказаться можно здесь же.";
+   }catch(e){if(panel.isConnected)status.textContent=e.message==="verified"?"Сначала подтверди адрес в профиле.":"Не удалось связаться с сервером. Попробуй ещё раз.";}
+   finally{busy=false;controls.disabled=false;submit.disabled=!loaded||!dirty;}
+  }
+  submit.disabled=true;submit.addEventListener("click",()=>{if(dirty)void run(Object.fromEntries(Object.entries(boxes).map(([key,box])=>[key,box.checked])));});
+  controls.addEventListener("change",()=>{dirty=true;submit.disabled=!loaded||busy;});
+  panel.addEventListener("toggle",()=>{if(panel.open&&!dirty)void run();});
+ }
  async function sync(){
   let owner="",team="";
   try{owner=sessionStorage.getItem("freeman-owner-admin-window-v1")||"";team=sessionStorage.getItem("freeman-team-session-v1")||localStorage.getItem("freeman-team-session-v1")||"";}catch{}
@@ -15,6 +56,7 @@
   pending=usable;current="";privateBox.hidden=true;
   window.freemanProfileContact?.(email,"","");
   window.freemanPushProfile?.(push,"","");
+  mountEmailNotices("","");
   by("settings-sign").hidden=Boolean(usable);
   by("settings-auth").textContent=usable?"Проверяем вход…":"Войди, чтобы настроить почту и уведомления.";
   if(!usable)return;
@@ -27,6 +69,7 @@
    by("settings-profile").href=mode==="owner"?"admin.html?mode=owner":"team.html";
    window.freemanProfileContact?.(email,mode,token);
    window.freemanPushProfile?.(push,mode,token);
+   mountEmailNotices(mode,token);
    privateBox.hidden=false;
    by("settings-auth").textContent="Почта и уведомления относятся только к твоему аккаунту.";
   }catch{if(n===serial){
