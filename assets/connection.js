@@ -7,7 +7,7 @@ const apiKey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
 const primary="https://verbdiztsyltevzshobd.supabase.co/functions/v1/diary-comments?action=push-key";
 const alternate="https://verbdiztsyltevzshobd.functions.supabase.co/diary-comments?action=push-key";
 const key=s=>typeof s==="string"&&/^B[A-Za-z0-9_-]{86}$/.test(s);
-let stamp=0,flight=null;
+let stamp=0,flight=null,last=0;
 const display=(part,text,state="")=>{const node=el(part);node.textContent=text;node.dataset.state=state;};
 async function get(url,root,signal){
  try{
@@ -27,6 +27,7 @@ function explain(offline,p,m,b){
 }
 async function run(){
  if(document.hidden||flight)return;
+ last=Date.now();
  const run=++stamp,ctrl=new AbortController();flight=ctrl;test.disabled=true;
  const offline=navigator.onLine===false;display("device",offline?"Нет подключения":"Сеть подключена",offline?"bad":"");
  for(const part of ["pages","main","backup"])display(part,"Проверяем…");
@@ -49,6 +50,10 @@ async function run(){
 function restart(){if(flight){stamp++;flight.abort();flight=null;test.disabled=false;}void run();}
 test.onclick=run;
 window.addEventListener("online",restart);window.addEventListener("offline",restart);
+const wake=()=>{if(Date.now()-last>=4500)void run();};
+window.addEventListener("focus",wake);
+navigator.connection?.addEventListener?.("change",wake);
+setInterval(()=>{if(!document.hidden)void run();},25000);
 window.addEventListener("pageshow",e=>{if(e.persisted)void run();});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){if(flight){stamp++;flight.abort();flight=null;test.disabled=false;}}else void run();});
 void run();

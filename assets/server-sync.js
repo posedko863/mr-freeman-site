@@ -22,17 +22,35 @@ window.freemanServerFetch=async(input,options)=>{
   finally{clearTimeout(cap);}
  }
  if(options?.signal?.aborted)throw options.signal.reason??new DOMException("Aborted","AbortError");
- if(chosen!==alternate)return fetch(input,options);
- const target=new URL(alternate);
- target.pathname="/"+url.pathname.slice(prefix.length);target.search=url.search;
- // Select the host before making the request. Never replay an operation after an ambiguous failure.
- return fetch(target.href,{...options,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer"});
+ const used=chosen??primary;
+ const destination=used===alternate?new URL(alternate):null;
+ if(destination){destination.pathname="/"+url.pathname.slice(prefix.length);destination.search=url.search;}
+ const start=Date.now();
+ try{
+  // Make the request only once. If a write's response is lost, never resend it automatically.
+  const r=await fetch(destination?.href??input,destination?{...options,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer"}:options);
+  if([502,503,504].includes(r.status))backendFailed(used);
+  return r;
+ }catch(e){
+  const callerAbort=options?.signal?.aborted===true;
+  if(!callerAbort||options.signal.reason?.name==="TimeoutError"||(!document.hidden&&Date.now()-start>=7000))backendFailed(used);
+  throw e;
+ }
 };
 const headers={apikey:"sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb"};
 const badge=document.createElement("p");
 badge.className="freeman-server-status";
 badge.setAttribute("role","status");badge.hidden=true;document.body.append(badge);
 let state="unknown",misses=0,timer=0,flight=null,hide=0,freshCheck=0,staticReachable=null;
+let lastFaultProbe=-Infinity,lastProbeStarted=0;
+function backendFailed(host){
+ if(document.hidden||navigator.onLine===false||flight||host!==(chosen??primary))return;
+ const now=performance.now();
+ if(now-lastFaultProbe<6000)return;
+ lastFaultProbe=now;
+ void probe(true);
+}
+
 function show(text,ms=3000){
  clearTimeout(hide);badge.hidden=!text;badge.textContent=text;
  if(text)hide=setTimeout(()=>show(""),ms);
@@ -42,7 +60,7 @@ function setState(next,routeChanged=false){
  const old=state;state=next;
  if(next==="online"){
   if(old==="offline"||old==="unreachable"||routeChanged){
-   show("Связь с сервером восстановлена. Обновляем данные…");
+   show(chosen===alternate?"Подключились через запасной адрес. Обновляем данные…":"Связь с сервером восстановлена. Обновляем данные…");
 
    window.dispatchEvent(new Event("freeman-server-restored"));
   }else show("");
@@ -84,16 +102,18 @@ async function checkHost(host,signal,delay){
  if(host===primary)expectedKey=d.publicKey;
  return host;
 }
-async function probe(){
+async function probe(afterFailure=false){
  clearTimeout(timer);
  if(document.hidden||flight)return;
  if(navigator.onLine===false){setState("offline");return;}
- if(state==="offline"||state==="unreachable")show("Переподключаемся к серверу…");
+ if(state==="offline"||state==="unreachable"||afterFailure)show("Переподключаемся к серверу…");
+ lastProbeStarted=Date.now();
  const ctrl=new AbortController(),deadline=setTimeout(()=>ctrl.abort(),12000);
  flight=ctrl;
  let wait=30000;
  try{
-  const preferred=chosen??primary, backup=preferred===primary?alternate:primary;
+  const active=chosen??primary;
+  const preferred=afterFailure?(active===primary?alternate:primary):active,backup=preferred===primary?alternate:primary;
   const check=Promise.any([checkHost(preferred,ctrl.signal,0),checkHost(backup,ctrl.signal,650)]);
   const settled=check.then(()=>{},()=>{});selection=settled;
   const next=await check;
@@ -112,7 +132,10 @@ async function probe(){
 function suspend(){clearTimeout(timer);const f=flight;flight=null;selection=null;f?.abort();}
 window.addEventListener("offline",()=>{suspend();setState("offline");});
 window.addEventListener("online",()=>{suspend();void probe();});
+const wakeIfStale=()=>{if(!document.hidden&&Date.now()-lastProbeStarted>=4000)void probe();};
 window.addEventListener("pageshow",e=>{if(e.persisted)void probe();});
+window.addEventListener("focus",wakeIfStale);
+navigator.connection?.addEventListener?.("change",wakeIfStale);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)suspend();else void probe();});
 void probe();
 })();
