@@ -196,5 +196,5 @@ const viewer=$('viewer');let current=1;function showPhoto(n){current=(n+11)%12+1
    status.textContent="Удерживай ссылку, чтобы скопировать её.";
   }
  });
-})();</script><script defer src="assets/views.js"></script><script defer src="assets/diary-comments.js"></script><script defer src="assets/vk-posts.js"></script><script type="module" src="assets/presence.mjs"></script>
+})();</script><script defer src="assets/views.js"></script><script defer src="assets/diary-comments.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/vk-posts.js"></script><script type="module" src="assets/presence.mjs"></script>
 </body></html>
