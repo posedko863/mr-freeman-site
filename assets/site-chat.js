@@ -11,6 +11,7 @@
  const voiceNonces=new WeakMap();
  const by=id=>document.getElementById(id), list=by("chat-messages"), form=by("chat-form"), text=by("chat-text"), send=by("chat-send"), status=by("chat-status"), action=by("chat-action"), refresh=by("chat-refresh"), suggestions=by("chat-suggestions");
  if(!list||!form||!text||!send)return;
+ const unreadUI=window.FreemanChatUnread?.create(list);
  const commandButton=by("chat-command-button"),commandMenu=by("chat-command-menu"),commandChoices=by("chat-command-choices"),
  commandEntry=by("chat-command-entry"),commandInput=by("chat-command-text"),commandApply=by("chat-command-apply"),commandHelp=by("chat-command-help"),commandStatus=by("chat-command-status");
  let staffCommands=[],chosenCommand="";
@@ -232,7 +233,7 @@
   if(fetching||posting){refreshPending=true;return;}
   refreshPending=false;void load();
  }
- function clearMessages(){clearReplies();voiceUI?.cleanup();showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];mentionNames.clear();action.textContent="";clearMentions();valid=false;canSend=false;}
+ function clearMessages(){unreadUI?.reset();clearReplies();voiceUI?.cleanup();showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];mentionNames.clear();action.textContent="";clearMentions();valid=false;canSend=false;}
  function controls(){if(!valid||!canSend)stopTyping();send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;for(const b of list.querySelectorAll("[data-chat-reply]"))b.disabled=!valid||!canSend||posting;voiceUI?.sync();}
  function gate(reason="",revoke=false){
   document.getElementById("chat-delete-dialog")?.close();
@@ -545,11 +546,13 @@
   if(signature!==lastDraw||followNext){reconcile(rows,me);lastDraw=signature;}
   by("chat-empty").hidden=rows.length!==0;
   by("chat-empty").textContent=lastChat?.rows.length&&!rows.length?"Сообщения скрыты твоими настройками.":"Здесь пока тихо. Можно написать первым.";
-  if(linkedMessage&&renderedRows.has(linkedMessage)){
+  const preferLink=Boolean(linkedMessage&&renderedRows.has(linkedMessage));
+  if(preferLink){
    const target=renderedRows.get(linkedMessage).el;linkedMessage=null;
    target.classList.add("freeman-linked-message");target.scrollIntoView({block:"center"});
   }
   drawReplyLinks();readReplyLinks(rows);
+  unreadUI?.draw(auth?"freeman-chat-read-v1:"+auth.mode+":"+me.handle.toLowerCase():"",rows,{preferLink});
   if(!suggestions.hidden)updateMentions();
  }
  function render(payload){
