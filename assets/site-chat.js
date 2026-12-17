@@ -618,7 +618,7 @@
    canWrite:()=>!!auth&&valid&&!blocked&&canSend,
    upload:(body,duration,signal)=>{
     let nonce=voiceNonces.get(body);if(!nonce){nonce=crypto.randomUUID();voiceNonces.set(body,nonce);}
-    return voiceRequest({duration:String(Math.max(1,Math.min(30,Math.ceil(duration))))},{method:"POST",headers:{"Content-Type":body.type,"X-Voice-Request-Id":nonce},body,signal});
+    return voiceRequest({duration:String(Math.max(1,Math.min(120,Math.ceil(duration))))},{method:"POST",headers:{"Content-Type":body.type,"X-Voice-Request-Id":nonce},body,signal});
    },
    download:(id,signal)=>voiceRequest({id},{signal}),
    onAccess:(code,payload)=>{

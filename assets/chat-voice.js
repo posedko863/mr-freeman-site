@@ -1,6 +1,6 @@
 (()=>{
 "use strict";
-const maxSeconds=60,limit=maxSeconds*1000,max=393216,formats=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"],allowed=/^audio\/(?:webm|ogg|mp4)$/;
+const maxSeconds=120,limit=maxSeconds*1000,max=786432,formats=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"],allowed=/^audio\/(?:webm|ogg|mp4)$/;
 const mime=x=>String(x||"").toLowerCase().split(";")[0];
 function describe(v){const d=Number(v?.duration),m=mime(v?.mime);return Number.isFinite(d)&&d>0&&d<=maxSeconds&&allowed.test(m)?{duration:d,mime:m}:null;}
 const el=(tag,value)=>Object.assign(document.createElement(tag),value===undefined?{}:{textContent:value});
@@ -62,7 +62,7 @@ function create(o){
  async function upload(){
   const run=s;if(run?.phase!=="ready"||!o.canWrite()||document.hidden)return;
   run.phase="upload";preview.pause();run.controller=new AbortController();note.textContent="Отправляем голосовое…";sync();
-  const timer=setTimeout(()=>run.controller.abort(),18000);
+  const timer=setTimeout(()=>run.controller.abort(),30000);
   try{
    const r=await o.upload(run.blob,run.duration,run.controller.signal);if(s!==run)return;
    if(r.status===201){reset("Голосовое отправлено.");o.onSent?.();return;}
@@ -81,7 +81,7 @@ function create(o){
   const play=button("Голосовое · "+Math.ceil(v.duration)+" с",async()=>{
    if(!o.canRead()||document.hidden||p.controller)return;
    if(active&&active!==p)active.audio.pause();
-   const c=new AbortController();p.controller=c;play.disabled=true;msg.textContent="Загрузка…";const timeout=setTimeout(()=>c.abort(),12000);
+   const c=new AbortController();p.controller=c;play.disabled=true;msg.textContent="Загрузка…";const timeout=setTimeout(()=>c.abort(),25000);
    try{
     const r=await o.download(row.id,c.signal);if(!r.ok||mime(r.headers.get("Content-Type"))!==v.mime)throw Error("audio");
     const blob=await r.blob();if(players.get(node)!==p||document.hidden||!o.canRead())return;
