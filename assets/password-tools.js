@@ -41,7 +41,7 @@ window.FreemanPasswords={
    do{value=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>alphabet[n&63]).join("");}while(!strongPassword(value));
    const first=mode==="upgrade"?next:main,second=mode==="upgrade"?repeat:confirm;
    first.value=value;if(second&&!second.disabled&&!second.closest("[hidden]"))second.value=value;
-   output.value=value;preview.hidden=false;status.textContent="Пароль заполнен. Сохрани его в менеджере паролей перед отправкой.";
+   output.value=value;preview.hidden=false;status.textContent="Пароль заполнен. Сохрани его в менеджере паролей. Не пересылай пароль в чат.";
   };
   copy.onclick=async()=>{
    if(!output.value)return;
