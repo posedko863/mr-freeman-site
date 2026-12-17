@@ -16,11 +16,13 @@
  const same=(a,b)=>Boolean(a&&b&&a.mode===b.mode&&a.token===b.token);
  const patterns={handle:/^[a-z0-9_]{1,32}$/i,id:/^[A-Za-z0-9-]{1,80}$/};
  const palette=new Set(["red","pink","orange","gold","green","purple"]);
+ const refreshInterval=5000;
+ const renderedRows=new Map();
  const durations=[[5,"5 минут"],[15,"15 минут"],[60,"1 час"],[1440,"1 сутки"],[10080,"7 суток"],[null,"Навсегда"]];
  const labels={mute:"Ограничить отправку",ban:"Заблокировать доступ",remove:"Скрыть / удалить"};
- let auth=null,valid=false,canSend=false,poll=null,fetching=null,posting=false,blocked=false,blockedUntil=0,lastDraw="",handles=[],mentionState=null,wasNearBottom=true;
+ let auth=null,valid=false,canSend=false,poll=null,fetching=null,posting=false,blocked=false,blockedUntil=0,lastDraw="",handles=[],mentionState=null,followNext=false;
  const stop=()=>{if(poll!==null){clearTimeout(poll);poll=null;}};
- function clearMessages(){window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();lastDraw="";handles=[];action.textContent="";clearMentions();valid=false;canSend=false;}
+ function clearMessages(){window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];action.textContent="";clearMentions();valid=false;canSend=false;}
  function controls(){send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);}
  function gate(reason="",revoke=false){
   const old=auth;
@@ -131,6 +133,61 @@
   }
   return li;
  }
+ function reconcile(rows,me){
+  const ids=new Set(rows.map(row=>row.id)), focused=document.activeElement;
+  const oldFocus=focused&&list.contains(focused)?focused:null;
+  const focusId=oldFocus?.closest("[data-message-id]")?.dataset.messageId;
+  const open=Boolean(list.querySelector("details[open]"));
+  const readingOrEditing=open||Boolean(oldFocus)||focused===text||!suggestions.hidden;
+  const nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<45;
+  const stick=followNext||!list.childElementCount||(!readingOrEditing&&nearBottom);
+  followNext=false;
+  const oldTop=list.scrollTop;
+  const viewTop=list.getBoundingClientRect().top;
+  let anchor=null;
+  if(!stick){
+   for(const child of list.children){
+    if(ids.has(child.dataset.messageId)&&child.getBoundingClientRect().bottom>viewTop){
+     anchor={id:child.dataset.messageId,offset:child.getBoundingClientRect().top-viewTop};break;
+    }
+   }
+  }
+  let restoreFocus=null;
+  for(const [id,old] of renderedRows){
+   if(!ids.has(id)){old.el.remove();renderedRows.delete(id);}
+  }
+  let cursor=list.firstElementChild;
+  for(const row of rows){
+   const stamp=JSON.stringify([row,me.handle]), old=renderedRows.get(row.id);
+   let element=old?.el;
+   if(!old||old.stamp!==stamp){
+    const details=element?.querySelector("details[open]");
+    const remembered=details?Object.fromEntries(Array.from(details.querySelectorAll("select"),x=>[x.dataset.duration,x.value])):null;
+    const updated=messageElement(row,me,remembered);
+    if(focusId===row.id&&oldFocus){
+     const mode=oldFocus.closest(".moderation-action")?.querySelector("select")?.dataset.duration;
+     if(mode){
+      const group=Array.from(updated.querySelectorAll(".moderation-action")).find(g=>g.querySelector("select").dataset.duration===mode);
+      restoreFocus=group?.querySelector(oldFocus.tagName.toLowerCase())??null;
+     }else if(oldFocus.tagName==="SUMMARY"){restoreFocus=updated.querySelector("summary");}
+    }
+    if(element){
+     element.replaceWith(updated);
+     if(cursor===element)cursor=updated;
+    }
+    element=updated;
+    renderedRows.set(row.id,{stamp,el:element});
+   }
+   if(element!==cursor)list.insertBefore(element,cursor);
+   cursor=element.nextElementSibling;
+  }
+  if(restoreFocus&&document.activeElement!==oldFocus)restoreFocus.focus({preventScroll:true});
+  if(stick)list.scrollTop=list.scrollHeight;
+  else if(anchor&&renderedRows.has(anchor.id)){
+   const after=renderedRows.get(anchor.id).el.getBoundingClientRect().top-list.getBoundingClientRect().top;
+   list.scrollTop+=after-anchor.offset;
+  }else list.scrollTop=oldTop;
+ }
  function render(payload){
   if(!Array.isArray(payload.messages)||typeof payload.me?.handle!=="string"||typeof payload.me?.name!=="string")throw Error("Invalid chat response");
   const me={handle:payload.me.handle.slice(0,32),name:payload.me.name.slice(0,100)};
@@ -138,11 +195,7 @@
   const fromRecent=new Map();for(const row of rows.slice().reverse())if(row.handle&&!fromRecent.has(row.handle.toLowerCase()))fromRecent.set(row.handle.toLowerCase(),{handle:row.handle,name:row.name});handles=[...fromRecent.values()];
   by("chat-signin").hidden=true;by("chat-unavailable").hidden=true;by("chat-room").hidden=false;
   const signature=JSON.stringify([rows,me]);
-  if(signature!==lastDraw){
-   const open=new Map();for(const row of list.children){const d=row.querySelector("details[open]");if(d)open.set(row.dataset.messageId,Object.fromEntries([...d.querySelectorAll("select")].map(x=>[x.dataset.duration,x.value])));}
-   const stick=wasNearBottom||!list.children.length, top=list.scrollTop;
-   list.replaceChildren(...rows.map(row=>messageElement(row,me,open.get(row.id))));list.scrollTop=stick?list.scrollHeight:top;lastDraw=signature;
-  }
+  if(signature!==lastDraw||followNext){reconcile(rows,me);lastDraw=signature;}
   by("chat-account-label").textContent="Вы в чате как "+me.name+(patterns.handle.test(me.handle)?" (@"+me.handle+")":"");
   by("chat-empty").hidden=rows.length!==0;
   valid=true;canSend=payload.can_send===true;
@@ -152,7 +205,7 @@
   if(!canSend){const until=timeLabel(payload.muted_until);action.textContent=until?"Отправка сообщений ограничена до "+until+".":"Сейчас можно читать чат, но нельзя отправлять сообщения.";}
   controls();if(!suggestions.hidden)updateMentions();
  }
- function schedule(delay=8000){
+ function schedule(delay=refreshInterval){
   stop();if(!auth||document.hidden)return;
   if(blocked){if(!blockedUntil)return;poll=setTimeout(()=>{poll=null;blocked=false;blockedUntil=0;void load();},Math.max(200,blockedUntil-Date.now()+200));return;}
   poll=setTimeout(()=>{poll=null;void load();},delay);
@@ -184,7 +237,7 @@
    if(r.code===403&&r.data?.error==="denied"){action.textContent="У тебя нет прав на это действие.";return;}
    if(showAccessProblem(r.code,r.data))return;
    if(!r.ok){if(r.code===429)action.textContent="Слишком много запросов. Попробуй чуть позже.";else if(r.code===409)action.textContent="Сообщение или права изменились. Обнови чат.";else if(r.code===422)action.textContent="Проверь текст или выбранный срок.";else action.textContent="Не удалось выполнить действие.";return;}
-   if(operation==="send"){if(text.value.trim()===payload.text)text.value="";clearMentions();count();wasNearBottom=true;action.textContent="Сообщение отправлено.";}
+   if(operation==="send"){if(text.value.trim()===payload.text)text.value="";clearMentions();count();followNext=true;action.textContent="Сообщение отправлено.";}
    else action.textContent="Действие выполнено.";
   }catch{if(canContinue(current))action.textContent=operation==="send"?"Не удалось подтвердить отправку. Сначала обнови чат, чтобы не отправить дважды.":"Не удалось подтвердить действие. Обнови чат.";}
   finally{clearTimeout(timer);posting=false;controls();if(same(auth,current))schedule(0);}
@@ -192,7 +245,6 @@
  form.addEventListener("submit",event=>{event.preventDefault();const value=text.value.trim();if(value&&value.length<=600)void post("send",{text:value});});
  text.addEventListener("input",()=>{count();updateMentions();});text.addEventListener("click",updateMentions);
  text.addEventListener("keyup",event=>{if(event.key==="Escape")clearMentions();else if(event.key==="ArrowLeft"||event.key==="ArrowRight")updateMentions();});
- list.addEventListener("scroll",()=>{wasNearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<60;},{passive:true});
  refresh.onclick=()=>void load();
  by("chat-retry").onclick=()=>{blocked=false;blockedUntil=0;void load();};
  document.addEventListener("visibilitychange",()=>{if(document.hidden){stop();fetching?.controller.abort();}else if(auth&&canContinue(auth)){if(blocked)schedule();else void load();}});
