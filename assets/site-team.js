@@ -217,35 +217,31 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
      });
      card.append(" ",reset);
     }
-    const confirmBox=create("div");confirmBox.className="panel";confirmBox.hidden=true;
-    const instructions=create("p","Профиль @"+a.login+", его сеансы и черновики будут удалены. Опубликованные посты и комментарии останутся. Отменить не получится.");
-    const labelConfirm=create("label","Введи логин "+a.login+" для подтверждения");
-    const confirmLogin=create("input");confirmLogin.type="text";confirmLogin.maxLength=25;confirmLogin.autocomplete="off";
-    confirmLogin.autocapitalize="none";confirmLogin.spellcheck=false;labelConfirm.append(confirmLogin);
-    const showDelete=button("Удалить профиль",()=>{
-     confirmBox.hidden=false;showDelete.hidden=true;confirmLogin.focus();
-    });
-    showDelete.className="danger";
-    const normalized=()=>confirmLogin.value.trim().replace(/^@/,"").toLowerCase();
-    const remove=button("Удалить навсегда",async()=>{
-     if(normalized()!==a.login)return;
-     remove.disabled=true;cancel.disabled=true;confirmLogin.disabled=true;clearCode();
+    const dangerZone=create("div");dangerZone.className="team-delete-action";
+    const warning=create("p","Удаление необратимо: аккаунт, сеансы и черновики будут удалены. Публикации и комментарии останутся.");
+    warning.className="meta";warning.id="delete-warning-"+a.id;
+    const remove=button("Удалить аккаунт навсегда",async()=>{
+     if(remove.disabled||getToken()!==token)return;
+     remove.disabled=true;remove.textContent="Удаляю аккаунт…";
      const before=generation;
      try{
-      await request("owner-delete",{owner:token,data:{id:a.id,login:normalized()}});
+      const result=await request("owner-delete",{owner:token,data:{id:a.id,login:a.login}});
+      if(result.ok!==true)throw Error("Deletion not confirmed");
       if(before!==generation||getToken()!==token)return;
-      await load();
-      if(generation===before+1&&getToken()===token)status.textContent="Профиль @"+a.login+" удалён.";
+      card.remove();applyFilter();
+      await load(true);
+      if(generation===before+1&&getToken()===token)status.textContent="Аккаунт @"+a.login+" удалён.";
      }catch(e){
       if(before!==generation||getToken()!==token)return;
       if(e.status===401)authLost();
-      else status.textContent="Не удалось подтвердить удаление. Обнови список перед повторной попыткой.";
-     }finally{remove.disabled=normalized()!==a.login;cancel.disabled=false;confirmLogin.disabled=false;}
+      else if(e.status===404){await load(true);if(generation===before+1&&getToken()===token)status.textContent="Аккаунта @"+a.login+" больше нет в списке.";}
+      else status.textContent="Не удалось проверить удаление. Обнови список аккаунтов.";
+     }finally{if(remove.isConnected){remove.disabled=false;remove.textContent="Удалить аккаунт навсегда";}}
     });
-    remove.className="danger";remove.disabled=true;
-    confirmLogin.oninput=()=>{remove.disabled=normalized()!==a.login;};
-    const cancel=button("Отмена",()=>{confirmBox.hidden=true;confirmLogin.value="";remove.disabled=true;showDelete.hidden=false;showDelete.focus();});
-    confirmBox.append(instructions,labelConfirm,remove," ",cancel);card.append(" ",showDelete,confirmBox);
+    remove.className="danger";
+    remove.setAttribute("aria-label","Удалить аккаунт @"+a.login+" навсегда");
+    remove.setAttribute("aria-describedby",warning.id);
+    dangerZone.append(warning,remove);card.append(dangerZone);
     list.append(card);
    }
    applyFilter();
