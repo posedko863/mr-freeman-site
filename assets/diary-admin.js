@@ -21,10 +21,10 @@ if(by("tab-team"))by("tab-team").onclick=()=>showTab("team");
 const eld=(tag,value)=>{const el=document.createElement(tag);if(value)el.textContent=value;return el;};
 async function api(params={}, method="GET", data){
  const headers={apikey:key}; if(token)headers["x-moderator-key"]=token;
- const options={method,headers,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"};
+ const options={method,headers,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(18000)};
  if(data){headers["Content-Type"]="application/json";options.body=JSON.stringify(data);}
  const res=await fetch(endpoint+"?"+new URLSearchParams(params),options);
- if(!res.ok){const e=new Error("Request failed");e.status=res.status;throw e;}
+ if(!res.ok){const e=new Error("Request failed");e.status=res.status;if(res.status===409)e.code=(await res.json().catch(()=>null))?.error;throw e;}
  return res.json();
 }
 const verification=makeVerification(mode=>api({action:"challenge",mode}),loginStep);
@@ -148,7 +148,7 @@ form.addEventListener("submit",async e=>{
   await showOwner(auth.token,true);
  }catch(err){
   keepPassword=err.status===422;
-  token="";loginStatus.textContent=keepPassword?"Ответ не подошёл или время истекло. Введи цифры с новой картинки.":err.status===401?(mode==="reset"?"Код восстановления неверный или уже использован.":mode==="setup"?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
+  token="";loginStatus.textContent=err.status===409&&err.code==="session_active"?"Админ-сеанс уже открыт. Выйди из него на первом устройстве или дождись его окончания.":keepPassword?"Ответ не подошёл или время истекло. Введи цифры с новой картинки.":err.status===401?(mode==="reset"?"Код восстановления неверный или уже использован.":mode==="setup"?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
  }finally{if(!keepPassword){pass.value="";code.value="";confirmPass.value="";}button.disabled=false;if(token)verification.reset();else void verification.load(loginStep);}
 });
 let ownerCommentJob=null;
@@ -176,7 +176,12 @@ if(commentEntry)commentEntry.onclick=async()=>{
   else status.textContent="Не удалось открыть комментарии владельца. Попробуй ещё раз.";
  }finally{commentEntry.disabled=false;}
 };
-by("logout").onclick=()=>{const p=api({action:"logout"},"POST");lock("Ты вышел.");void p.catch(()=>{});};
+by("logout").onclick=async()=>{
+ const b=by("logout"),prev=token;if(!prev||b.disabled)return;b.disabled=true;
+ try{await api({action:"logout"},"POST");if(token===prev)lock("Ты вышел.");}
+ catch(e){if(token===prev){if(e.status===401)lock("Сеанс уже завершён.");else alert("Не удалось завершить сеанс. Проверь подключение и нажми «Выйти» ещё раз.");}}
+ finally{b.disabled=false;}
+};
 
 const captchaImages=new WeakMap();
 function showCaptcha(prompt,input,data){

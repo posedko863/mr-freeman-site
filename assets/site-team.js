@@ -237,7 +237,7 @@ if(token)try{sessionStorage.setItem(accessKey,token);}catch{}
 if(commentReturn){
  const back=$("team-comment-return");back.href="./#"+commentReturn;back.hidden=false;
 }
-const message=(e,fallback)=>e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?"Логин или пароль не подошли, либо доступ закрыт.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422&&e.message==="reset_code"?"Код сброса не подошёл, истёк или больше не действует. Попроси у Сергея новый код.":e.status===422?"Проверка не прошла. Введи цифры с новой картинки.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
+const message=(e,fallback)=>e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?"Логин или пароль не подошли, либо доступ закрыт.":e.status===409&&e.message==="session_active"?"У этого аккаунта уже есть активный сеанс. Выйди из него на первом устройстве или дождись его окончания.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422&&e.message==="reset_code"?"Код сброса не подошёл, истёк или больше не действует. Попроси у Сергея новый код.":e.status===422?"Проверка не прошла. Введи цифры с новой картинки.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
 async function challenge(){
  const k=++proofRun;nonce="";$("team-answer").value="";$("team-enter").disabled=true;$("team-challenge").textContent="Загружаем проверку…";
  try{const a=await request("challenge",{query:{stage:mode==="reset"?"login":mode}});if(k!==proofRun)return;if(!/^[0-9a-f]{48}$/.test(a.nonce||"")||typeof a.question!=="string")throw Error();
@@ -265,8 +265,13 @@ $("team-switch").onclick=()=>changeMode(mode==="login"?"register":"login");
 $("team-forgot").onclick=()=>{if(reservedOwner()){location.assign(ownerPage.href);return;}changeMode("reset");};
 $("team-login").addEventListener("input",()=>{if(ownerTip)ownerTip.hidden=!reservedOwner();});
 if(ownerTip)ownerTip.hidden=!reservedOwner();
-function leave(){const prev=token;saveSession("");operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;$("team-password").value="";$("team-code").value="";status.textContent="Вы вышли из аккаунта.";if(prev)void request("logout",{team:prev,data:{}}).catch(()=>{});void challenge();}
-$("team-logout").onclick=leave;
+function leave(message="Вы вышли из аккаунта."){saveSession("");operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;$("team-password").value="";$("team-code").value="";status.textContent=message;void challenge();}
+$("team-logout").onclick=async()=>{
+ const b=$("team-logout"),prev=token;if(!prev||b.disabled)return;b.disabled=true;
+ try{await request("logout",{team:prev,data:{}});if(token===prev)leave();}
+ catch{if(token===prev)status.textContent="Не удалось завершить сеанс. Проверь подключение и нажми «Выйти» ещё раз.";}
+ finally{b.disabled=false;}
+};
 async function dashboard(){
  const k=++operation,session=token;if(!session)return;
  try{
@@ -327,7 +332,7 @@ async function dashboard(){
     area.append(item);
    }
   }
- }catch(e){if(k===operation){if(e.status===401)leave();else status.textContent=message(e,"Не удалось обновить кабинет.");}}
+ }catch(e){if(k===operation){if(e.status===401)leave("Сеанс закончился. Войди снова.");else status.textContent=message(e,"Не удалось обновить кабинет.");}}
 }
 $("team-reload").onclick=()=>void dashboard();
 $("team-activate").onsubmit=async ev=>{
