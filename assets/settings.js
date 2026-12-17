@@ -13,9 +13,9 @@
   panel.append(node("summary","Уведомления на почту"),
     node("p","Выбери, о чём получать письма, даже когда сайт закрыт. Колокольчик сайта работает отдельно. В письмах будут ссылки, без текста сообщений."));
   const controls=node("fieldset");controls.hidden=true;controls.append(node("legend","Получать письма о событиях"));
-  const boxes={};
-  for(const [key,label] of [["chat","Мои @упоминания в чате"],["comments","Мои @упоминания в комментариях"],["posts","Новые записи и посты"]]){
-   const row=node("p"),name=node("label"),box=node("input");box.type="checkbox";boxes[key]=box;
+  const boxes={},labels={};
+  for(const [key,label] of [["chat","Мои @упоминания в чате"],["comments","Мои @упоминания в комментариях"],["posts","Новые записи и посты"],["support","Личные обращения ко мне как к администратору"]]){
+   const row=node("p"),name=node("label"),box=node("input");box.type="checkbox";boxes[key]=box;labels[key]=row;if(key==="support")row.hidden=true;
    name.append(box,document.createTextNode(" "+label));row.append(name);controls.append(row);
   }
   const submit=node("button","Сохранить"),status=node("p");submit.type="button";status.setAttribute("role","status");
@@ -36,6 +36,7 @@
     const result=await request(data);if(!panel.isConnected)return;
     loaded=true;dirty=false;
     controls.hidden=!result.verified;
+    labels.support.hidden=result.support_allowed!==true;
     for(const key in boxes)boxes[key].checked=result[key]===true;
     status.textContent=!result.verified?"Подтверди адрес в разделе «Почта профиля» и снова открой этот раздел.":!result.available?"Служба почты временно не отвечает. Выбор сохраняется, но доставка может задержаться.":data?"Выбор сохранён.":"Письма могут приходить с задержкой. Отказаться можно здесь же.";
    }catch(e){if(panel.isConnected)status.textContent=e.message==="verified"?"Сначала подтверди адрес в профиле.":"Не удалось связаться с сервером. Попробуй ещё раз.";}

@@ -5,7 +5,7 @@
  const by=id=>document.getElementById(id),inbox=by("support-inbox"),dialog=by("support-dialog"),threads=by("support-threads"),
  messages=by("support-messages"),form=by("support-form"),body=by("support-body"),send=by("support-send"),status=by("support-status"),older=by("support-older");
  const date=new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"});
- let current=null,thread=null,isStaff=false,previous=null,version=0,loading=false,posting=false,timer=null;
+ let current=null,thread=null,target=null,readOnly=true,isStaff=false,previous=null,version=0,loading=false,posting=false,timer=null;
  const drafts=new Map(),rows=new Map();
  let requestedThread=new URLSearchParams(location.search).get("thread");
  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(requestedThread||""))requestedThread=null;
@@ -26,13 +26,31 @@
   const data=await r.json().catch(()=>null);if(!r.ok||!data)throw Object.assign(Error(data?.error||"unavailable"),{status:r.status});return data;
  }
  function schedule(){clearTimeout(timer);if(current&&!document.hidden)timer=setTimeout(()=>void load(),15000);}
- function keepDraft(){drafts.set(thread||"self",body.value);}
+ function draftKey(){return target||thread||"self";}
+ function keepDraft(){drafts.set(draftKey(),body.value);}
+ function openDialog(id,to){
+  if(posting)return;
+  keepDraft();thread=id;target=to;readOnly=true;version++;loading=false;previous=null;
+  rows.clear();messages.replaceChildren();body.value=drafts.get(draftKey())||"";void load();
+ }
+ function showRecipients(data){
+  isStaff=false;by("support-inbox-title").textContent="Кому написать?";
+  by("support-title").textContent="Обратная связь";
+  const nodes=data.recipients.map(r=>{
+   const li=node("li"),b=node("button",r.name);b.type="button";b.onclick=()=>openDialog(null,r.key);li.append(b);return li;
+  });
+  if(data.legacy){
+   const li=node("li"),b=node("button","Архив общего диалога");b.type="button";b.onclick=()=>openDialog(data.legacy,null);li.append(b);nodes.push(li);
+  }
+  threads.replaceChildren(...nodes);dialog.hidden=true;inbox.hidden=false;
+  status.textContent=nodes.length?"Выбери администратора. Сообщение увидит только выбранный получатель.":"Нет доступных администраторов.";
+ }
  function showInbox(data){
-  isStaff=true;by("support-title").textContent="Переписка с участниками";
+  isStaff=true;by("support-inbox-title").textContent="Входящие обращения";by("support-title").textContent="Переписка с участниками";
   dialog.hidden=true;inbox.hidden=false;
   const nodes=data.threads.map(t=>{
-   const li=node("li"),b=node("button",(t.display_name||"Участник")+(t.awaiting?" · ждёт ответа":"")+" · "+when(t.updated_at));b.type="button";
-   b.onclick=()=>{keepDraft();thread=t.id;version++;loading=false;previous=null;rows.clear();messages.replaceChildren();body.value=drafts.get(thread)||"";void load();};
+   const li=node("li"),b=node("button",(t.display_name||"Участник")+(t.legacy?" · общий архив":t.awaiting?" · ждёт ответа":"")+" · "+when(t.updated_at));b.type="button";
+   b.onclick=()=>openDialog(t.id,null);
    li.append(b);return li;
   });
   threads.replaceChildren(...nodes);status.textContent=nodes.length?"":"Обращений пока нет.";
@@ -54,47 +72,45 @@
  }
  async function load(more=false){
   if(!current||loading||posting||document.hidden)return;
-  const a=current,g=version,wanted=thread;loading=true;older.disabled=true;
+  const a=current,g=version,wanted=thread,chosen=target;loading=true;older.disabled=true;
   try{
-   const q={};if(wanted)q.thread=wanted;if(more&&previous)q.before=previous;
+   const q={};if(wanted)q.thread=wanted;else if(chosen)q.to=chosen;if(more&&previous)q.before=previous;
    const data=await req(a,q);
    if(g!==version||!same(a,auth()))return;
-   if(data.staff&&Array.isArray(data.threads)){
-    if(requestedThread&&data.threads.some(x=>x.id===requestedThread)){thread=requestedThread;requestedThread=null;loading=false;await load();return;}
-    requestedThread=null;showInbox(data);return;
-   }
-   isStaff=data.staff===true;
-   if(isStaff)by("support-dialog-title").textContent=data.thread?.display_name||"Диалог";
-   by("support-back").hidden=!isStaff;
+   if(data.staff&&Array.isArray(data.threads)){showInbox(data);return;}
+   if(Array.isArray(data.recipients)){showRecipients(data);return;}
+   isStaff=data.staff===true;readOnly=data.read_only===true;if(!isStaff&&data.recipient?.key)target=data.recipient.key;
+   by("support-dialog-title").textContent=readOnly?"Архив · только чтение":isStaff?(data.thread?.display_name||"Диалог"):"Кому: "+(data.recipient?.name||"Администратор");
+   by("support-back").hidden=false;form.hidden=readOnly;
    inbox.hidden=true;dialog.hidden=false;merge(data,more);
-   status.textContent=rows.size?"":"Сообщений пока нет. Можешь написать первым.";
+   status.textContent=readOnly?"Этот диалог доступен только для чтения.":rows.size?"":"Сообщений пока нет. Можешь написать первым.";
   }catch(err){
    if(g!==version)return;
    if(err.status===401){dialog.hidden=inbox.hidden=true;by("support-login").hidden=false;status.textContent="Войди в аккаунт, чтобы открыть переписку.";current=null;}
-   else if(err.status===404&&isStaff){thread=null;version++;loading=false;void load();}
+   else if(err.status===404&&(thread||target)){thread=null;target=null;version++;loading=false;void load();}
    else status.textContent="Не удалось загрузить переписку. Попробуй ещё раз.";
   }finally{if(g===version){loading=false;older.disabled=false;schedule();}}
  }
  function start(){
-  version++;clearTimeout(timer);const next=auth();if(!same(next,current)){drafts.clear();body.value="";thread=null;isStaff=false;}
+  version++;clearTimeout(timer);const next=auth();if(!same(next,current)){drafts.clear();body.value="";thread=null;target=null;isStaff=false;}
   current=next;loading=false;posting=false;previous=null;rows.clear();messages.replaceChildren();threads.replaceChildren();
   dialog.hidden=inbox.hidden=true;by("support-login").hidden=Boolean(current);
   status.textContent=current?"Загружаем переписку…":"Войди в аккаунт, чтобы написать администрации.";
-  if(current)void load();
+  if(current){if(requestedThread){thread=requestedThread;requestedThread=null;}void load();}
  }
  form.onsubmit=async e=>{
   e.preventDefault();const a=current,g=version,value=body.value.trim();
-  if(!a||!value||posting||!same(a,auth())||(isStaff&&!thread))return;
+  if(!a||!value||posting||readOnly||!same(a,auth())||(isStaff?!thread:!target))return;
   posting=true;send.disabled=true;status.textContent="Отправляем…";
   try{
-   const payload={body:value};if(isStaff)payload.thread=thread;
+   const payload={body:value};if(isStaff)payload.thread=thread;else payload.to=target;
    await req(a,{},payload);
    if(g!==version||!same(a,auth()))return;
    if(body.value.trim()===value)body.value="";keepDraft();status.textContent="Сообщение отправлено.";
   }catch(err){if(g===version)status.textContent=err.status===429?"Слишком много сообщений. Подожди минуту.":"Не удалось подтвердить отправку. Проверь диалог перед повтором.";}
   finally{if(g===version){posting=false;send.disabled=false;void load();}}
  };
- by("support-back").onclick=()=>{if(posting)return;keepDraft();thread=null;rows.clear();version++;loading=false;void load();};
+ by("support-back").onclick=()=>{if(posting)return;keepDraft();thread=null;target=null;body.value="";rows.clear();version++;loading=false;void load();};
  older.onclick=()=>{if(previous)void load(true);};
  document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(timer);else if(!same(current,auth()))start();else void load();});
  window.addEventListener("storage",()=>{if(!same(current,auth()))start();});
