@@ -1,5 +1,6 @@
-(() => {
+(async () => {
   "use strict";
+  await window.FreemanSessionVault?.ready;
   if(location.origin!=="https://posedko863.github.io")return;
   const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-team?action=session-clock";
   const key="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
@@ -33,7 +34,7 @@
     if(s.host.textContent!==total)s.host.textContent=total;
     if((idle<=0||active<=0)&&!s.pending&&m-s.lastAttempt>=15000)void sync(s,working&&idle>0);
   }
-  function clear(s){
+  async function clear(s){
     try{
       if(s.mode==="owner"&&currentOwner()===s.token){
         sessionStorage.removeItem(ownerKey);sessionStorage.removeItem("freeman-owner-comment-session-v1");
@@ -42,6 +43,7 @@
       }
       sessionStorage.setItem(expiredKey,"1");
     }catch{}
+    await window.FreemanSessionVault?.clear(s.mode,s.token);
     location.reload();
   }
   async function sync(s,touch){
@@ -82,7 +84,7 @@
       const owner=currentOwner(),team=currentMember();
       window.freemanSessionClock(timerHost,owner?"owner":"team",owner||team);
     };
-    home();window.addEventListener("storage",home);
+    home();window.addEventListener("storage",home);window.addEventListener("freeman-session-invalidated",home);
   }
   function visit(){
     if(document.hidden)return;

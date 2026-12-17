@@ -1,4 +1,5 @@
-(()=>{"use strict";
+(async()=>{"use strict";
+await window.FreemanSessionVault?.ready;
 const requested=new URL(location.href);
 const requestedMode=requested.searchParams.get("mode");
 if(requestedMode==="helper")return;
@@ -18,6 +19,9 @@ const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/diary-mode
 const key="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
 let loginStep="login",token="",generation=0,next=null,recoveryEpoch=0;
 const ownerAdminSession="freeman-owner-admin-window-v1";
+const vault=window.FreemanSessionVault;
+const rememberOwner=document.createElement("input");rememberOwner.type="checkbox";rememberOwner.checked=vault?.ownerRemember()??false;
+if(vault){const l=document.createElement("label");l.className="owner-remember";l.append(rememberOwner," Запомнить вход в этом браузере");form.insertBefore(l,by("login-button"));rememberOwner.addEventListener("change",()=>vault.setOwnerRemember(rememberOwner.checked));}
 const confirmPass=by("reset-confirm");
 const passwordTools=window.FreemanPasswords?.mount(by("login-button"),pass,confirmPass);
 const editor=window.makeFreemanEditor({getToken:()=>token,authLost:()=>lock("Сеанс закончился. Войди снова.")});
@@ -92,7 +96,8 @@ by("recovery-copy").onclick=async()=>{
  try{await navigator.clipboard.writeText(out.value);by("recovery-status").textContent="Код скопирован. Сохрани его в надёжном месте.";}
  catch{out.focus();out.select();by("recovery-status").textContent="Код выделен. Скопируй его через меню телефона.";}
 };
-function lock(message){
+function lock(message,session=token){
+ if(session)void vault?.clear("owner",session);
  try{sessionStorage.removeItem(ownerAdminSession);sessionStorage.removeItem("freeman-owner-comment-session-v1");}catch{}
  token="";generation++;list.replaceChildren();select.replaceChildren();next=null;more.hidden=true;
  editor.clear();team?.clear();if(by("owner-team"))by("owner-team").hidden=true;by("site-editor").hidden=true;by("admin-tabs").hidden=true;by("moderation").hidden=true;by("login").hidden=false;closeRecovery();loginMode("login");
@@ -149,6 +154,7 @@ async function showOwner(current,newLogin=false){
  if(token!==current)return;
  select.replaceChildren(...entries.map(entry=>{const opt=eld("option",titles.get(entry)||"Запись №"+entry.slice(6));opt.value=entry;return opt;}));
  try{sessionStorage.setItem(ownerAdminSession,current);}catch{}
+ if(vault){await vault.remember("owner",current,rememberOwner.checked);if(token!==current)return;}
  bindOwnerDevice(current);
  let prior="";try{prior=sessionStorage.getItem("freeman-owner-comment-session-v1")||"";}catch{}
  if(newLogin||!/^[a-f0-9]{64}$/.test(prior))void startOwnerCommentSession(current).catch(()=>{});
@@ -277,7 +283,7 @@ function makeVerification(getChallenge,initialScope){
   reset(){renderEpoch++;liveEpoch++;ready.clear();pending.clear();shown=null;input.value="";input.disabled=true;refresh.disabled=false;message.textContent="";area.hidden=true;}
  };
 }
-// Resume the owner only in this browser tab; never put the owner credential in localStorage.
+// Startup restores this browser’s encrypted remembered session before checking the server.
 let previousOwner="";try{previousOwner=sessionStorage.getItem(ownerAdminSession)||"";}catch{}
 function getPublicLogout(){
  const url=new URL(location.href), nonce=url.searchParams.get("logout");
@@ -293,6 +299,7 @@ function getPublicLogout(){
   return target.href;
  }catch{return null;}
 }
+window.addEventListener("freeman-session-invalidated",event=>{if(event.detail?.mode==="owner"&&token)lock("Сеанс закончен в другой вкладке.",null);});
 const publicLogout=getPublicLogout();
 if(publicLogout&&/^[a-f0-9]{64}$/.test(previousOwner)){
  const login=by("login"),status=document.createElement("p");
@@ -312,6 +319,7 @@ if(publicLogout&&/^[a-f0-9]{64}$/.test(previousOwner)){
    sessionStorage.removeItem("freeman-owner-comment-session-v1");
    sessionStorage.setItem("freeman-logout-notice-v1","1");
   }catch{}
+  await vault?.clear("owner",previousOwner);
   location.replace(publicLogout);
  };
  void finish();
@@ -323,7 +331,7 @@ if(publicLogout&&/^[a-f0-9]{64}$/.test(previousOwner)){
   try{await showOwner(previousOwner);status.remove();button.disabled=false;}
   catch(e){
    token="";
-   if(e.status===401){status.remove();button.disabled=false;lock("Сеанс закончился. Войди снова.");}
+   if(e.status===401){status.remove();button.disabled=false;lock("Сеанс закончился. Войди снова.",previousOwner);}
    else{
     status.textContent="Не удалось проверить сохранённый сеанс. ";
     const retry=document.createElement("button");retry.type="button";retry.textContent="Повторить проверку";

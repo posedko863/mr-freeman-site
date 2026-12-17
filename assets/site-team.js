@@ -330,6 +330,8 @@ function showCaptcha(prompt,input,data){
  return image;
 }
 
+(async()=>{
+await window.FreemanSessionVault?.ready;
 if(!$("team-form"))return;
 const adminHelper=$("admin-helper");
 const helperMode=Boolean(adminHelper)&&new URLSearchParams(location.search).get("mode")==="helper";
@@ -365,14 +367,15 @@ let mode=helperMode||commentReturn?"login":"register",nonce="",token="",operatio
 function readSession(storage){
  try{const raw=storage.getItem(accessKey)||"";return /^[0-9a-f]{64}$/.test(raw)?raw:"";}catch{return "";}
 }
-function saveSession(value,remember=false){
+async function saveSession(value,remember=false){
  const previous=token;
  token=value;
  try{if(value)sessionStorage.setItem(accessKey,value);else if(readSession(sessionStorage)===previous)sessionStorage.removeItem(accessKey);}catch{}
  try{
-  if(value&&remember)localStorage.setItem(accessKey,value);
-  else if(value||readSession(localStorage)===previous)localStorage.removeItem(accessKey);
+  if(value||readSession(localStorage)===previous)localStorage.removeItem(accessKey);
  }catch{}
+ if(value)await window.FreemanSessionVault?.remember("team",value,remember);
+ else if(previous)await window.FreemanSessionVault?.clear("team",previous);
 }
 token=readSession(sessionStorage)||readSession(localStorage);
 if(token)try{sessionStorage.setItem(accessKey,token);}catch{}
@@ -549,7 +552,7 @@ form.onsubmit=async e=>{
   if(reset){data.resetCode=$("team-reset-code").value;data.confirmPassword=$("team-new-confirm").value;}
   else if(mode==="register")data.name=$("team-name").value;
   const r=await request(reset?"reset-password":mode,{data});
-  saveSession(r.token,$("team-remember")?.getAttribute("aria-pressed")==="true");$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
+  await saveSession(r.token,$("team-remember")?.getAttribute("aria-pressed")==="true");$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
   mode="login";renderMode();
   status.textContent=reset?"Пароль изменён. Другие сеансы завершены.":upgrading?"Пароль изменён.":"";await dashboard({openAdmin:wasLogin});
  }catch(error){
@@ -583,5 +586,7 @@ if(helperMode){
  window.addEventListener("pageshow",event=>{if(event.persisted)void recheckPanel();});
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void recheckPanel();});
 }
+window.addEventListener("freeman-session-invalidated",event=>{if(event.detail?.mode==="team"&&token)leave("Сеанс закончен в другой вкладке.");});
 renderMode();if(token)restore();else void challenge();
+})();
 })();
