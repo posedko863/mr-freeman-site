@@ -1,0 +1,32 @@
+---
+layout: null
+---
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://verbdiztsyltevzshobd.supabase.co https://verbdiztsyltevzshobd.functions.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Проверка связи · Mr. Freeman</title>
+<link rel="stylesheet" href="assets/connection.css?v={{ site.time | date: '%s' }}">
+<script defer src="assets/connection.js?v={{ site.time | date: '%s' }}"></script>
+</head>
+<body><main>
+<a href="./">← На сайт</a>
+<h1>Проверка связи</h1>
+<p>Работает без входа. Проверяет доступ именно к сайту и его серверу. Разрешения на местоположение или уведомления не нужны.</p>
+<section aria-labelledby="connection-result">
+<h2 id="connection-result">Результат</h2>
+<p id="connection-summary" role="status" aria-live="polite">Проверяем…</p>
+<dl>
+<div><dt>Сеть по данным браузера</dt><dd id="connection-device">—</dd></div>
+<div><dt>Страницы сайта</dt><dd id="connection-pages">—</dd></div>
+<div><dt>Основной сервер</dt><dd id="connection-main">—</dd></div>
+<div><dt>Резервный сервер</dt><dd id="connection-backup">—</dd></div>
+</dl>
+<button type="button" id="connection-test">Проверить ещё раз</button>
+<p id="connection-time"></p>
+</section>
+<noscript>Для проверки связи включи JavaScript в браузере.</noscript>
+</main></body></html>

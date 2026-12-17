@@ -1,6 +1,11 @@
 (()=>{
 "use strict";
 if(location.origin!=="https://posedko863.github.io"||!location.pathname.startsWith("/mr-freeman-site/"))return;
+// This prepares only the public offline notice. Push permission remains opt-in.
+if("serviceWorker" in navigator){
+ void navigator.serviceWorker.register(new URL("/mr-freeman-site/push-worker.js",location.origin),{scope:"/mr-freeman-site/",updateViaCache:"none"}).catch(()=>{});
+}
+
 const primary="https://verbdiztsyltevzshobd.supabase.co";
 const alternate="https://verbdiztsyltevzshobd.functions.supabase.co";
 const prefix="/functions/v1/";
@@ -42,7 +47,7 @@ function setState(next,routeChanged=false){
    window.dispatchEvent(new Event("freeman-server-restored"));
   }else show("");
  }
- if(next==="offline")show("Нет подключения к интернету. Данные обновятся, когда сеть вернётся.");
+ if(next==="offline")show("Браузер не видит подключения. Попробуем снова, когда сеть вернётся.");
  if(next==="unreachable"){
   show("Сеть подключена, но сервер сайта не отвечает.");
   if(Date.now()-freshCheck>=45000)checkPages();

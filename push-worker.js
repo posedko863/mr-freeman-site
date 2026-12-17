@@ -12,7 +12,28 @@ function safeTarget(source){
   if(!/^[1-9][0-9]{0,17}$/.test(url.searchParams.get("comment")||"")||!/^#diary-[1-9][0-9]{0,7}$/.test(url.hash))return home.href;
   return home.href+"?comment="+encodeURIComponent(url.searchParams.get("comment"))+url.hash;
 }
-self.addEventListener("install",event=>event.waitUntil(self.skipWaiting()));
+const offlineCache="freeman-offline-v1";
+const offlineURL=new URL("offline.html",home);
+const allowedPages=new Set(["","index.html","chat.html","settings.html","admin.html","team.html","staff-chat.html","connection.html","updates.html"]);
+async function saveOfflinePage(){
+ const c=new AbortController(),limit=setTimeout(()=>c.abort(),5000);
+ try{
+  const r=await fetch(offlineURL,{credentials:"omit",cache:"no-store",redirect:"error",signal:c.signal});
+  if(r.ok&&r.headers.get("content-type")?.startsWith("text/html"))await (await caches.open(offlineCache)).put(offlineURL,r);
+ }catch{}finally{clearTimeout(limit);}
+}
+self.addEventListener("install",event=>event.waitUntil(Promise.all([self.skipWaiting(),saveOfflinePage()])));
+self.addEventListener("fetch",event=>{
+ const req=event.request;
+ if(req.method!=="GET"||req.mode!=="navigate")return;
+ const url=new URL(req.url);
+ if(url.origin!==home.origin||!url.pathname.startsWith(home.pathname)||!allowedPages.has(url.pathname.slice(home.pathname.length)))return;
+ event.respondWith(fetch(req).catch(async()=>{
+  const cache=await caches.open(offlineCache).catch(()=>null);
+  const ready=await cache?.match(offlineURL).catch(()=>null);
+  return ready||new Response('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Нет связи</title><h1>Сайт не ответил</h1><p>Проверь интернет и открой страницу снова.</p><a href="/mr-freeman-site/">На главную</a></html>',{status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
+ }));
+});
 self.addEventListener("activate",event=>event.waitUntil(self.clients.claim()));
 async function diagnostic(testId,result){
  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(testId||""))return;
