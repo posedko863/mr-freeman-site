@@ -152,6 +152,11 @@
       else if(admin){author.className="diary-admin-author";author.title="Администратор";if(["red","pink","orange","gold","green","purple"].includes(row.author_color))author.dataset.adminColor=row.author_color;}
       else author.className=row.verified===true?"diary-signed-author":"diary-guest-author";
       meta.append(author);
+      const level=row.author_level;
+      if(!owner&&row.verified===true&&["1","2","3","4","М","И"].includes(level)){
+        const badge=element("span",level),label=level==="М"?"Модератор":level==="И"?"Индивидуальные права":"Уровень "+level;
+        badge.className="site-author-level";badge.title=label;badge.setAttribute("role","img");badge.setAttribute("aria-label",label);meta.append(badge);
+      }
       const time=postedAt(row.created_at);if(time)meta.append(time);
       if(row.hidden===true)meta.append(element("span","Скрыт"));
       li.append(meta,element("p",row.body));

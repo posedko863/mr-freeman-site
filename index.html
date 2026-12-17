@@ -278,6 +278,24 @@ function renderManualPosts(posts){
  }));
  list.hidden=!list.children.length;
 }
+function renderPostAuthors(authors){
+ const list=$('site-manual-posts');if(!list)return;
+ for(const article of list.children){
+  const current=article.querySelector('.site-post-author');
+  const a=article.id&&authors&&Object.hasOwn(authors,article.id)?authors[article.id]:null;
+  if(!a||typeof a.name!=='string'||!['1','2','3','4','М','И'].includes(a.level)){current?.remove();continue;}
+  const color=['red','pink','orange','gold','green','purple'].includes(a.color)?a.color:'red';
+  const stamp=JSON.stringify([a.name,a.level,color]);
+  if(current?.dataset.stamp===stamp)continue;
+  const line=document.createElement('div');line.className='site-post-author';line.dataset.stamp=stamp;
+  const name=document.createElement('strong');name.className='diary-admin-author';name.textContent=a.name;name.dataset.adminColor=color;
+  const badge=document.createElement('span');badge.className='site-author-level';badge.textContent=a.level;
+  const label=a.level==='М'?'Модератор':a.level==='И'?'Индивидуальные права':'Уровень '+a.level;
+  badge.title=label;badge.setAttribute('role','img');badge.setAttribute('aria-label',label);
+  line.append('Автор: ',name,badge);
+  if(current)current.replaceWith(line);else article.querySelector('h3')?.after(line);
+ }
+}
 function useCMS(data){
  renderManualPosts(data.posts||[]);
  if(typeof data.title==="string"&&data.title.trim()){
@@ -351,6 +369,7 @@ async function refreshContent(){
    if(Number.isInteger(data.revision))useCMS(data);
    lastUI=version;
   }
+  if(Number.isInteger(data.revision))renderPostAuthors(data.post_authors);
   $('updated').textContent='Контент обновлён: '+(data.updated||'без даты');
   $('updateStatus').textContent=Number.isInteger(data.revision)?'Данные синхронизированы':'Показана встроенная версия';
  }catch(e){$('updateStatus').textContent='Показана последняя доступная версия';}

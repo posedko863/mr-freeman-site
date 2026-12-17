@@ -32,3 +32,7 @@
 .diary-comment-meta :is(.diary-guest-author,.diary-signed-author){color:#fff}
 .diary-comment-meta .diary-guest-author{text-shadow:none}
 .diary-comment-meta .diary-signed-author{text-shadow:0 0 5px #fff9,0 0 12px #fff5}
+
+.site-author-level{display:inline-flex;align-items:center;justify-content:center;min-width:1.45em;min-height:1.45em;padding:0 .2em;border:1px solid #75bfb0;border-radius:.4em;background:#173832;color:#effffb;font-size:.8em;font-weight:700;line-height:1.15;vertical-align:middle}
+.site-post-author{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem;margin:.25rem 0 .55rem;color:#a9cabd;font-size:.95rem}
+.site-post-author strong{color:#ff9ca8;overflow-wrap:anywhere}
