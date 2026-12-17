@@ -1,0 +1,44 @@
+---
+layout: null
+---
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#080f0a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://verbdiztsyltevzshobd.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Личные сообщения • MR. FREEMAN</title>
+<link rel="stylesheet" href="assets/settings.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="assets/visitor-theme.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="assets/member-chat.css?v={{ site.time | date: '%s' }}">
+<script src="assets/visitor-theme.js?v={{ site.time | date: '%s' }}" data-theme-scope="chat"></script>
+<script defer src="assets/session-vault.js?v={{ site.time | date: '%s' }}"></script>
+<script defer src="assets/member-chat.js?v={{ site.time | date: '%s' }}"></script>
+</head><body><main class="member-messages">
+<nav aria-label="Навигация"><a href="./">Главная</a> · <a href="chat.html">Общий чат</a> · <a href="settings.html#messages-privacy">Приватность</a> · <a href="staff-chat.html">Связь с администрацией</a></nav>
+<h1>Личные сообщения</h1>
+<p>На сайте эту переписку видят только участники диалога. Это не общий чат и не обращение в администрацию.</p>
+<section id="member-guest" hidden aria-label="Гостевой режим">
+ <p>Гостевая переписка доступна в этом браузере и только с теми, кто разрешил сообщения от гостей.</p>
+ <a href="team.html">Войти в аккаунт</a>
+ <button id="member-guest-on" type="button">Продолжить как гость</button>
+ <button id="member-guest-off" type="button" hidden>Забыть гостевой доступ</button>
+</section>
+<p id="member-message-status" role="status" aria-live="polite"></p>
+<section id="member-inbox" hidden><h2>Мои диалоги</h2>
+<form id="member-find"><label for="member-handle">Логин собеседника</label>
+ <div class="member-controls"><input id="member-handle" maxlength="25" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@логин" required>
+ <button type="submit">Открыть</button></div></form>
+<ul id="member-thread-list" class="member-list"></ul></section>
+<section id="member-conversation" hidden>
+ <button id="member-back" type="button">К моим диалогам</button>
+ <h2 id="member-conversation-title" tabindex="-1">Диалог</h2>
+ <button id="member-older" type="button" hidden>Показать более ранние сообщения</button>
+ <ol id="member-message-list" class="member-list" aria-label="Сообщения"></ol>
+ <form id="member-compose" hidden><label for="member-text">Сообщение</label>
+  <textarea id="member-text" maxlength="1000" rows="4" required></textarea>
+  <button id="member-send" type="submit">Отправить</button>
+ </form>
+</section>
+<noscript>Включи JavaScript, чтобы открыть личные сообщения.</noscript>
+</main></body></html>

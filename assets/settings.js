@@ -66,6 +66,7 @@
   window.freemanProfileContact?.(email,"","");
   window.freemanPushProfile?.(push,"","");
   mountEmailNotices("","");
+  window.freemanMemberPrivacy?.(by("member-message-privacy"),"","");
   by("settings-sign").hidden=Boolean(usable);
   by("settings-auth").textContent=usable?"Проверяем вход…":"Войди, чтобы настроить почту и уведомления.";
   if(!usable)return;
@@ -79,6 +80,7 @@
    window.freemanProfileContact?.(email,mode,token);
    window.freemanPushProfile?.(push,mode,token);
    mountEmailNotices(mode,token);
+   window.freemanMemberPrivacy?.(by("member-message-privacy"),mode,token);
    privateBox.hidden=false;
    by("settings-auth").textContent="Почта и уведомления относятся только к твоему аккаунту.";
   }catch{if(n===serial){

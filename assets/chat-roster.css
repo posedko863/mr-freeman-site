@@ -32,3 +32,5 @@
 :root[data-visitor-theme="light"] .chat-roster-nick[data-name-tone="gold"]{--roster-name:#795000}
 :root[data-visitor-theme="light"] .chat-roster-nick[data-name-tone="green"]{--roster-name:#0b6a44}
 :root[data-visitor-theme="light"] .chat-roster-nick[data-name-tone="purple"]{--roster-name:#634092}
+
+.chat-roster-nick{text-decoration:underline;text-underline-offset:.14em}

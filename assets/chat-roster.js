@@ -40,7 +40,7 @@ function draw(data){
  const mark=JSON.stringify(items);
  if(mark!==lastRows){lastRows=mark;list.replaceChildren(...items.map(v=>{
   const item=n("li","","chat-roster-row"),id=n("div","","chat-roster-identity");
-  const nick=n("strong",v.name,"chat-roster-nick");
+  const nick=n("a",v.name,"chat-roster-nick");nick.href="profile.html?u="+encodeURIComponent(v.handle);
   const tones=["owner","member","red","pink","orange","gold","green","purple"];
   nick.dataset.nameTone=tones.includes(v.name_tone)?v.name_tone:v.handle==="mrfreeman"?"owner":"member";
   id.append(nick,n("small","@"+v.handle));
