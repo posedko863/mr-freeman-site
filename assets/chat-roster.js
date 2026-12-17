@@ -18,7 +18,14 @@ let identity=null,timer=null,debounce=null,flight=null,query="",cursor="",histor
 const nums=new Intl.NumberFormat("ru-RU"), every=35000;
 function pick(){try{const o=sessionStorage.getItem("freeman-owner-admin-window-v1"),key="freeman-team-session-v1",t=sessionStorage.getItem(key)||localStorage.getItem(key);if(cap.test(o??""))return {name:"x-moderator-key",token:o};if(cap.test(t??""))return {name:"x-team-token",token:t};}catch{}return null;}
 const same=(a,b)=>a===b||Boolean(a&&b&&a.token===b.token&&a.name===b.name);
-function available(){return !room.hidden&&!document.hidden&&Boolean(pick());}
+function networkUp(){return window.navigator?.onLine!==false;}
+function available(){return !room.hidden&&!document.hidden&&networkUp()&&Boolean(pick());}
+function offlineRoster(){
+ stop();if(row.hidden||room.hidden||!pick())return;
+ open.textContent="Участники · нет подключения";open.setAttribute("aria-label","Список участников: нет подключения");
+ lastRows="";list.replaceChildren();controls.hidden=true;
+ if(dialog.open)status.textContent="Нет подключения. Список обновится, когда связь вернётся.";
+}
 function stop(){clearTimeout(timer);clearTimeout(debounce);timer=debounce=null;if(flight){flight.controller.abort();flight=null;}}
 function clear(){allowed=false;lastSuccess=0;row.hidden=true;open.textContent="Участники чата";if(dialog.open)dialog.close();input.value="";query=cursor=lastRows="";history=[];nextCursor=null;list.replaceChildren();controls.hidden=true;}
 function schedule(ms=every){clearTimeout(timer);timer=available()?setTimeout(()=>{timer=null;void refresh();},ms):null;}
@@ -45,7 +52,7 @@ function draw(data){
 }
 async function refresh(replace=false){
  const auth=pick();if(room.hidden||!auth){stop();clear();identity=null;return;}if(document.hidden){stop();return;}
- if(!same(auth,identity)){stop();clear();identity=auth;}if(flight){if(!replace)return;flight.controller.abort();}
+ if(!same(auth,identity)){stop();clear();identity=auth;}if(!networkUp()){offlineRoster();return;}if(flight){if(!replace)return;flight.controller.abort();}
  clearTimeout(timer);timer=null;
  const controller=new AbortController(),detail=dialog.open,wanted={controller,detail};flight=wanted;
  const body={operation:"chat-roster",active:true,view:detail?"list":"summary"};
@@ -78,6 +85,6 @@ next.onclick=()=>{if(!dialog.open||!nextCursor)return;history.push(cursor);curso
 previous.onclick=()=>{if(!dialog.open||!history.length)return;cursor=history.pop();nextCursor=null;previous.disabled=next.disabled=true;void refresh(true);};
 function visible(){if(room.hidden){stop();clear();identity=null;return;}if(document.hidden){stop();return;}void refresh();}
 new MutationObserver(visible).observe(room,{attributes:true,attributeFilter:["hidden"]});
-document.addEventListener("visibilitychange",visible);for(const name of ["pageshow","storage","freeman-auth-changed","freeman-session-invalidated"])window.addEventListener(name,visible);window.addEventListener("pagehide",stop);
+document.addEventListener("visibilitychange",visible);for(const name of ["pageshow","storage","freeman-auth-changed","freeman-session-invalidated"])window.addEventListener(name,visible);window.addEventListener("pagehide",stop);window.addEventListener("offline",offlineRoster);window.addEventListener("online",visible);window.addEventListener("freeman-server-restored",visible);
 Promise.resolve(window.FreemanSessionVault?.ready).then(visible,visible);
 })();
