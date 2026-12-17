@@ -243,7 +243,43 @@ function makeVerification(getChallenge,initialScope){
 }
 // Resume the owner only in this browser tab; never put the owner credential in localStorage.
 let previousOwner="";try{previousOwner=sessionStorage.getItem(ownerAdminSession)||"";}catch{}
-if(/^[a-f0-9]{64}$/.test(previousOwner)){
+function getPublicLogout(){
+ const url=new URL(location.href), nonce=url.searchParams.get("logout");
+ if(!/^[0-9a-f-]{36}$/.test(nonce||""))return null;
+ try{
+  const key="freeman-owner-logout-intent-v1",intent=JSON.parse(sessionStorage.getItem(key)||"null");
+  if(intent?.nonce!==nonce || !Number.isFinite(intent.at)||intent.at>Date.now()||Date.now()-intent.at>60000)return null;
+  sessionStorage.removeItem(key);
+  url.searchParams.delete("logout");history.replaceState(null,"",url);
+  const target=new URL("./",location.href),v=url.searchParams.get("v");
+  if(/^\d+$/.test(v||""))target.searchParams.set("v",v);
+  if(/^#[a-z][a-z0-9-]{0,50}$/i.test(intent.hash||""))target.hash=intent.hash;
+  return target.href;
+ }catch{return null;}
+}
+const publicLogout=getPublicLogout();
+if(publicLogout&&/^[a-f0-9]{64}$/.test(previousOwner)){
+ const login=by("login"),status=document.createElement("p");
+ status.setAttribute("role","status");login.before(status);login.hidden=true;
+ const finish=async()=>{
+  status.textContent="Завершаю сеанс…";token=previousOwner;
+  try{const r=await api({action:"logout"},"POST");if(r.ok!==true)throw Error();}
+  catch(e){
+   if(e.status!==401){
+    status.textContent="Не удалось выйти. ";
+    const retry=document.createElement("button");retry.type="button";retry.textContent="Повторить выход";
+    retry.onclick=()=>void finish();status.append(retry);return;
+   }
+  }
+  try{
+   sessionStorage.removeItem(ownerAdminSession);
+   sessionStorage.removeItem("freeman-owner-comment-session-v1");
+   sessionStorage.setItem("freeman-logout-notice-v1","1");
+  }catch{}
+  location.replace(publicLogout);
+ };
+ void finish();
+}else if(/^[a-f0-9]{64}$/.test(previousOwner)){
  const login=by("login"),button=by("login-button"),status=document.createElement("p");
  status.setAttribute("role","status");login.before(status);login.hidden=true;button.disabled=true;
  const restore=async()=>{
