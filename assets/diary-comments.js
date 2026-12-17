@@ -130,18 +130,114 @@
     const textLabel=element("label","Комментарий");
     const body=element("textarea");body.rows=3;body.minLength=3;body.maxLength=500;body.required=true;
     textLabel.append(body);
+    const suggestions=element("div");suggestions.className="diary-mention-suggestions";suggestions.hidden=true;
+    suggestions.id="mention-suggestions-"+entry;suggestions.setAttribute("role","group");suggestions.setAttribute("aria-label","Кого упомянуть");
+    body.setAttribute("aria-controls",suggestions.id);
+    const mentionHint=element("p","Введи @, чтобы упомянуть участника обсуждения.");
+    mentionHint.className="diary-comment-help";mentionHint.id="mention-hint-"+entry;body.setAttribute("aria-describedby",mentionHint.id);
+    let mentions=new Map(), highlightedTarget=null, highlightTimer=null;
     const botLabel=element("label","Оставьте пустым");botLabel.hidden=true;
     const bot=element("input");bot.autocomplete="off";bot.tabIndex=-1;botLabel.append(bot);
     const help=element("p","До 500 символов. Комментарии сразу видны всем. Не указывайте телефон, почту или другие личные данные.");
     help.className="diary-comment-help";
     const button=element("button","Опубликовать");button.type="submit";
     const status=element("p");status.setAttribute("role","status");
-    form.append(profileLine,textLabel,botLabel,help,verification.area,button,status);showProfile();
+    form.append(profileLine,textLabel,mentionHint,suggestions,botLabel,help,verification.area,button,status);showProfile();
     composer.append(composeTitle,form);panel.append(title,readStatus,list,minePanel,deleteStatus,composer);article.append(panel);
     function dirty(){form.toggleAttribute("data-comment-draft",Boolean(body.value.trim()||button.disabled));}
     const draftKey="freeman-comment-draft:"+entry;
     try{const draft=JSON.parse(sessionStorage.getItem(draftKey)||"null");if(draft){body.value=String(draft.body||"").slice(0,500);composer.open=Boolean(body.value);dirty();}}catch{}
     form.addEventListener("input",()=>{dirty();try{if(body.value)sessionStorage.setItem(draftKey,JSON.stringify({body:body.value}));else sessionStorage.removeItem(draftKey);}catch{}});
+    function mentionSlug(value){
+      return value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu,"-").replace(/^-+|-+$/g,"").slice(0,32);
+    }
+    function buildMentionIndex(rows){
+      const people=new Map(), counts=new Map();
+      for(const row of rows){
+        if(row.verified!==true||typeof row.nickname!=="string"||!row.nickname.trim()||!/^(?:owner|[0-9a-f]{12})$/.test(row.mention_key||"")||people.has(row.mention_key))continue;
+        const slug=row.mention_key==="owner"?"mrfreeman":mentionSlug(row.nickname)||"участник";
+        people.set(row.mention_key,{key:row.mention_key,slug,name:row.nickname});
+        counts.set(slug,(counts.get(slug)||0)+1);
+      }
+      const index=new Map();
+      for(const person of people.values()){
+        if(person.key==="owner"||counts.get(person.slug)===1)index.set(person.slug,person);
+        // Keep suffixed mentions resolvable if another author with the same name disappears.
+        if(person.key!=="owner")index.set(person.slug+"-"+person.key,person);
+      }
+      return index;
+    }
+    function hideSuggestions(){
+      suggestions.hidden=true;suggestions.replaceChildren();
+    }
+    function mentionContext(){
+      if(body.selectionStart!==body.selectionEnd)return null;
+      const end=body.selectionStart;
+      const match=/(?:^|[^\p{L}\p{N}_.@-])@([\p{L}\p{N}_-]{0,45})$/u.exec(body.value.slice(0,end));
+      if(!match)return null;
+      const query=match[1].toLowerCase(),start=end-match[1].length-1;
+      const following=/^[\p{L}\p{N}_-]*/u.exec(body.value.slice(end))[0];
+      return {query,start,end:end+following.length};
+    }
+    function showSuggestions(){
+      const context=mentionContext();
+      if(!composer.open||document.activeElement!==body||!context){hideSuggestions();return;}
+      const buttons=[],seen=new Set();
+      for(const [alias,person] of mentions){
+        if(seen.has(person.key)||(!alias.startsWith(context.query)&&!person.name.toLowerCase().includes(context.query)))continue;
+        const added="@"+alias+" ";
+        if(body.value.length-(context.end-context.start)+added.length>500)continue;
+        seen.add(person.key);
+        const option=element("button",person.name+" · @"+alias);option.type="button";
+        option.addEventListener("pointerdown",event=>event.preventDefault());
+        option.onclick=()=>{
+          body.setRangeText(added,context.start,context.end,"end");
+          hideSuggestions();body.focus();body.dispatchEvent(new Event("input",{bubbles:true}));
+        };
+        buttons.push(option);if(buttons.length===6)break;
+      }
+      suggestions.replaceChildren(...buttons);suggestions.hidden=!buttons.length;
+    }
+    body.addEventListener("input",showSuggestions);
+    body.addEventListener("click",showSuggestions);
+    body.addEventListener("keydown",event=>{
+      if(suggestions.hidden)return;
+      if(event.key==="Escape"){event.preventDefault();hideSuggestions();}
+      if(event.key==="ArrowDown"){event.preventDefault();suggestions.querySelector("button")?.focus();}
+    });
+    suggestions.addEventListener("keydown",event=>{
+      const current=document.activeElement;
+      if(event.key==="Escape"){event.preventDefault();hideSuggestions();body.focus();}
+      else if(event.key==="ArrowDown"||event.key==="ArrowUp"){
+        event.preventDefault();
+        const next=event.key==="ArrowDown"?current?.nextElementSibling:current?.previousElementSibling;
+        (next||body).focus();
+      }
+    });
+    form.addEventListener("focusout",()=>queueMicrotask(()=>{
+      if(document.activeElement!==body&&!suggestions.contains(document.activeElement))hideSuggestions();
+    }));
+    function mentionContent(value){
+      const p=element("p"),text=String(value??"");
+      let previous=0;
+      for(const m of text.matchAll(/(^|[^\p{L}\p{N}_.@-])@([\p{L}\p{N}_-]{1,45})(?![\p{L}\p{N}_-])/gu)){
+        const person=mentions.get(m[2].toLowerCase());if(!person)continue;
+        const offset=m.index+m[1].length;
+        p.append(text.slice(previous,offset));
+        const link=element("button","@"+m[2]);link.type="button";link.className="diary-mention-link";
+        link.setAttribute("aria-label","Перейти к комментарию: "+person.name);
+        link.onclick=()=>{
+          const target=[...list.children].find(el=>el.dataset.mentionKey===person.key);
+          if(!target)return;
+          if(highlightedTarget)highlightedTarget.classList.remove("diary-mention-target");
+          highlightedTarget=target;target.classList.add("diary-mention-target");
+          target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:"nearest"});
+          clearTimeout(highlightTimer);highlightTimer=setTimeout(()=>target.classList.remove("diary-mention-target"),1800);
+        };
+        p.append(link);previous=m.index+m[0].length;
+      }
+      p.append(text.slice(previous));return p;
+    }
     const deleting=new Set();
     function renderComment(row){
       const li=element("li"),meta=element("div");meta.className="diary-comment-meta";
@@ -159,7 +255,8 @@
       }
       const time=postedAt(row.created_at);if(time)meta.append(time);
       if(row.hidden===true)meta.append(element("span","Скрыт"));
-      li.append(meta,element("p",row.body));
+      if(row.verified===true&&/^(?:owner|[0-9a-f]{12})$/.test(row.mention_key||""))li.dataset.mentionKey=row.mention_key;
+      li.append(meta,mentionContent(row.body));
       if(typeof row.own_id==="string"&&idPattern.test(row.own_id)&&(ownerKey()||teamSession())){
         const id=row.own_id;
         li.dataset.ownCommentId=id;
@@ -214,7 +311,9 @@
         if(!response.ok)throw new Error("Unavailable");
         const data=await response.json();
         if(!Array.isArray(data.comments))throw new Error("Invalid data");
+        mentions=buildMentionIndex(data.comments);
         list.replaceChildren(...data.comments.map(renderComment));
+        if(!suggestions.hidden||document.activeElement===body)showSuggestions();
         failed=false;
         readStatus.textContent=data.comments.length?"":"Пока нет комментариев. Можешь оставить первый.";
       }catch{failed=true;readStatus.textContent="Не удалось обновить комментарии. Открой форму, чтобы попробовать снова.";}
@@ -225,7 +324,7 @@
     composeTitle.addEventListener("pointerdown",()=>{if(!composer.open)verification.prefetch();});
     composeTitle.addEventListener("keydown",event=>{if(!composer.open&&(event.key==="Enter"||event.key===" "))verification.prefetch();});
     body.addEventListener("input",()=>{if(composer.open&&!verification.has())void verification.load();});
-    composer.addEventListener("toggle",()=>{if(!composer.open)return;void loadProfile();if(failed)void loadComments();else start();if(!verification.has())void verification.load();});
+    composer.addEventListener("toggle",()=>{if(!composer.open){hideSuggestions();return;}void loadProfile();if(failed)void loadComments();else start();if(!verification.has())void verification.load();});
     if(composer.open){start();void loadProfile();void verification.load();}
     else if(near){waiting.set(panel,start);near.observe(panel);}
     else if(document.readyState==="complete")start();
@@ -252,7 +351,7 @@
         if(response.status!==201&&response.status!==202)throw new Error("Unavailable");
         sent=true;minePanel.hidden=!ownerKey()&&!teamSession();
         if(minePanel.open)void loadMine();
-        form.reset();try{sessionStorage.removeItem(draftKey);}catch{}
+        form.reset();hideSuggestions();try{sessionStorage.removeItem(draftKey);}catch{}
         if(response.status===201){status.textContent="Комментарий опубликован.";await loadComments(true);}
         else{status.textContent="Комментарий сохранён, но пока не опубликован.";}
       }catch{status.textContent="Подтверждение не пришло. Текст сохранён в форме; можно нажать «Опубликовать» ещё раз.";}
