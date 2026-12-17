@@ -43,6 +43,33 @@ window.makeFreemanEditor=({getToken,authLost})=>{
     node.append(check("Показывать на сайте",row,"visible"),input("Заголовок",row,"title",{max:160}),input("Дата (ДД.ММ.ГГГГ)",row,"date",{max:10}),input("Текст записи",row,"text",{area:true,max:6000}),input("Слово или фраза для выделения",row,"highlight",{max:70}));
     if(n>0)node.append(btn("Поднять выше",()=>{[d.diary[n-1],d.diary[n]]=[d.diary[n],d.diary[n-1]];renderDiary(row.comment_id);mark();}));
     if(n+1<d.diary.length)node.append(btn("Опустить ниже",()=>{[d.diary[n+1],d.diary[n]]=[d.diary[n],d.diary[n+1]];renderDiary(row.comment_id);mark();}));
+    const pending=(state.schedule||[]).find(x=>x.entry===row.comment_id);
+    const clock=el("input");clock.type="datetime-local";clock.step="60";
+    function wallStamp(date){
+     const pad=n=>String(n).padStart(2,"0");
+     return date.getFullYear()+"-"+pad(date.getMonth()+1)+"-"+pad(date.getDate())+"T"+pad(date.getHours())+":"+pad(date.getMinutes());
+    }
+    const scheduled=pending?.status==="queued";
+    if(scheduled)clock.value=wallStamp(new Date(pending.publish_at));
+    const whenLabel=el("label","Дата и время публикации (как на твоём устройстве)");whenLabel.append(clock);
+    node.append(whenLabel);
+    if(scheduled)node.append(el("p","Запланировано: "+new Date(pending.publish_at).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})+". Выйдет версия записи на момент планирования."));
+    else if(pending?.status==="published")node.append(el("p","Данная запись уже выходила по расписанию."));
+    const scheduleButton=btn(scheduled?"Изменить расписание":"Запланировать",()=>{
+      const when=new Date(clock.value);
+      if(!clock.value||!Number.isFinite(when.getTime())||when.getTime()<=Date.now()){
+       status.textContent="Выбери будущие дату и время.";clock.focus();return;
+      }
+      if(wallStamp(when)!==clock.value){status.textContent="В этом часовом поясе такого времени нет. Выбери другое.";clock.focus();return;}
+      if(confirm("Опубликовать только эту версию записи "+when.toLocaleString("ru-RU")+"?"))void write("schedule",{entry:row.comment_id,publish_at:when.toISOString()});
+    });
+    node.append(scheduleButton);
+    if(scheduled)node.append(btn("Отменить расписание",()=>{if(confirm("Отменить запланированную публикацию этой записи?"))void write("unschedule",{entry:row.comment_id});}));
+    const remove=btn("Убрать запись",()=>{
+     if(confirm("Убрать запись из черновика? Она исчезнет с сайта после публикации изменений. Комментарии не удаляются.")){
+      d.diary.splice(n,1);renderDiary();mark();
+     }
+    });remove.className="danger";node.append(remove);
    }
    if(d.diary.length<60)diaryRows.append(btn("Новая запись",()=>{
     let id;do{id="diary-"+(10000000+(crypto.getRandomValues(new Uint32Array(1))[0]%85000000));}while(d.diary.some(x=>x.comment_id===id));
@@ -77,22 +104,23 @@ window.makeFreemanEditor=({getToken,authLost})=>{
   catch(e){if(id!==generation)return;if(e.status===401)authLost();else status.textContent="Не удалось загрузить редактор. Попробуй ещё раз.";}
   finally{if(id===generation){working=false;buttons();}}
  }
- async function write(action){
+ async function write(action, extra={}){
   if(!getToken()||!state||working)return;
   if(action==="publish"&&!confirm("Опубликовать изменения для всех посетителей?"))return;
   if(action==="rollback"&&!confirm("Вернуть предыдущую публичную версию? Черновик останется."))return;
   working=true;buttons();status.textContent="Сохраняю…";const id=++generation;
   try{
-   const result=await api(action,{version:state.version,content:action==="rollback"?undefined:draft()});if(id!==generation||!getToken())return;
-   if(action==="rollback"&&dirty){state.version=result.version;state.revision=result.revision;state.can_rollback=result.can_rollback;state.unpublished=result.unpublished;}
+   const result=await api(action,{version:state.version,content:action==="rollback"||action==="unschedule"?undefined:draft(),...extra});if(id!==generation||!getToken())return;
+   if((action==="rollback"||action==="unschedule")&&dirty){state.version=result.version;state.revision=result.revision;state.can_rollback=result.can_rollback;state.unpublished=result.unpublished;state.schedule=result.schedule;}
    else{state=result;dirty=false;}
-   const msg={draft:"Черновик сохранён. Сайт не изменился.",publish:"Изменения опубликованы. Открытая страница обновится примерно за минуту.",rollback:"Предыдущая публичная версия возвращена."};
+   if(action==="schedule"||action==="unschedule"){redraw();const all=fields.querySelectorAll("summary");for(const summary of all)if(summary.textContent==="Дневник")summary.parentElement.open=true;}
+   const msg={draft:"Черновик сохранён. Сайт не изменился.",publish:"Изменения опубликованы. Запланированные записи выйдут отдельно в своё время.",rollback:"Предыдущая публичная версия возвращена.",schedule:"Запись запланирована. До выбранного времени она не опубликуется.",unschedule:"Расписание отменено."};
    status.textContent=msg[action];
   }catch(e){
    if(id!==generation)return;
    if(e.status===401)authLost();
    else if(e.status===409)status.textContent="Версия изменилась в другой вкладке. Скопируй свои правки и загрузи редактор заново.";
-   else if(e.status===400)status.textContent=e.field==="link"?"Проверь ссылки: нужен HTTPS и адрес ВК или TikTok в соответствующем поле.":e.field==="date"?"Проверь дату записи: ДД.ММ.ГГГГ.":"Заполни заголовки и тексты новых карточек и записей.";
+   else if(e.status===400)status.textContent=e.field==="link"?"Проверь ссылки: нужен HTTPS и адрес ВК или TikTok в соответствующем поле.":e.field==="date"?"Проверь дату записи: ДД.ММ.ГГГГ.":e.field==="schedule"?"Выбери дату и время в будущем, не дальше чем на год.":"Заполни заголовки и тексты новых карточек и записей.";
    else status.textContent="Сохранить не удалось. Правки остались в редакторе.";
   }finally{if(id===generation){working=false;buttons();}}
  }

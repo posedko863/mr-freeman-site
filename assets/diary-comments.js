@@ -19,6 +19,7 @@
     const getHeaders={apikey:config.dataset.publishableKey};
     const panel=element("section");panel.className="diary-comments";panel.setAttribute("aria-labelledby","comments-title-"+entry);
     const title=element("h4","Комментарии");title.id="comments-title-"+entry;
+    const verification=makeVerification(async()=>{const r=await request(url+"&action=challenge",{headers:getHeaders,credentials:"omit",cache:"no-store"});if(!r.ok)throw Error();return r.json();});
     const composer=element("details");composer.className="diary-comments-form";
     const composeTitle=element("summary","Написать комментарий");
     const readStatus=element("p");readStatus.setAttribute("role","status");
@@ -36,7 +37,7 @@
     help.className="diary-comment-help";
     const button=element("button","Опубликовать");button.type="submit";
     const status=element("p");status.setAttribute("role","status");
-    form.append(nameLabel,textLabel,botLabel,help,button,status);
+    form.append(nameLabel,textLabel,botLabel,help,verification.area,button,status);
     composer.append(composeTitle,form);panel.append(title,readStatus,list,composer);article.append(panel);
     function dirty(){form.toggleAttribute("data-comment-draft",Boolean(name.value.trim()||body.value.trim()||button.disabled));}
     const draftKey="freeman-comment-draft:"+entry;
@@ -61,15 +62,19 @@
       }catch{failed=true;readStatus.textContent="Не удалось обновить комментарии. Открой форму, чтобы попробовать снова.";}
       finally{viewing=false;if(refreshAgain){refreshAgain=false;void loadComments();}}
     }
-    composer.addEventListener("toggle",()=>{if(composer.open&&failed)void loadComments();});
+    composer.addEventListener("toggle",()=>{if(!composer.open)return;if(failed)void loadComments();if(!verification.has())void verification.load();});
+    if(composer.open)void verification.load();
     void loadComments();
     form.addEventListener("submit",async event=>{
       event.preventDefault();
       if(button.disabled)return;
       if(!name.value.trim()||body.value.trim().length<3){status.textContent="Укажи имя и напиши хотя бы три символа.";return;}
+      const proof=verification.answer();
+      if(!proof){status.textContent="Ответь на короткий пример перед публикацией.";if(!verification.has())void verification.load();else verification.focus();return;}
       button.disabled=true;dirty();status.textContent="Отправляем…";
       try{
-        const response=await request(url,{method:"POST",headers:{...getHeaders,"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({nickname:name.value.trim(),body:body.value.trim(),website:bot.value})});
+        const response=await request(url,{method:"POST",headers:{...getHeaders,"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({nickname:name.value.trim(),body:body.value.trim(),website:bot.value,verification:proof})});
+        if(response.status===422){status.textContent="Ответ не подошёл или время истекло. Реши новый пример.";return;}
         if(response.status===429){status.textContent="Слишком много сообщений. Попробуй через несколько минут.";return;}
         if(response.status===400||response.status===413){status.textContent="Проверь имя и длину комментария: от 3 до 500 символов.";return;}
         if(response.status!==201&&response.status!==202)throw new Error("Unavailable");
@@ -77,10 +82,34 @@
         if(response.status===201){status.textContent="Комментарий опубликован.";await loadComments(true);}
         else{status.textContent="Комментарий сохранён, но пока не опубликован.";}
       }catch{status.textContent="Подтверждение не пришло. Текст сохранён в форме; можно нажать «Опубликовать» ещё раз.";}
-      finally{button.disabled=false;dirty();}
+      finally{button.disabled=false;dirty();if(composer.open)void verification.load();else verification.reset();}
     });
   }
   const mount=()=>root.querySelectorAll("[data-diary-id]").forEach(add);
   new MutationObserver(mount).observe(root,{childList:true});
   mount();
+
+function makeVerification(getChallenge){
+ const area=document.createElement("div"), label=document.createElement("label"), prompt=document.createElement("span");
+ const input=document.createElement("input"), refresh=document.createElement("button");
+ const message=document.createElement("p");message.setAttribute("role","status");
+ input.type="text";input.inputMode="numeric";input.autocomplete="off";input.maxLength=2;input.required=true;input.pattern="[0-9]{1,2}";input.disabled=true;
+ prompt.textContent="Проверка: реши короткий пример";
+ refresh.type="button";refresh.className="secondary";refresh.textContent="Другой пример";
+ label.append(prompt,input);area.append(label,refresh,message);
+ let nonce="", until=0, generation=0;
+ async function load(){
+  const run=++generation;nonce="";until=0;input.value="";input.disabled=true;refresh.disabled=true;
+  message.textContent="Загружаю проверку…";
+  try{
+   const v=await getChallenge();
+   if(run!==generation)return;
+   if(!/^[a-f0-9]{48}$/.test(v.nonce||"")||typeof v.question!=="string")throw Error();
+   nonce=v.nonce;until=Date.now()+255000;prompt.textContent=v.question;input.disabled=false;message.textContent="";
+  }catch{if(run===generation)message.textContent="Проверка не загрузилась. Нажми «Другой пример».";}
+  finally{if(run===generation)refresh.disabled=false;}
+ }
+ refresh.onclick=()=>void load();
+ return {area,load,answer(){return nonce&&Date.now()<until&&/^[0-9]{1,2}$/.test(input.value.trim())?{nonce,answer:input.value.trim()}:null;},has(){return Boolean(nonce)&&Date.now()<until;},focus(){if(!input.disabled)input.focus();},reset(){generation++;nonce="";until=0;input.value="";input.disabled=true;refresh.disabled=false;message.textContent="";}};
+}
 })();

@@ -16,12 +16,15 @@ async function api(params={}, method="GET", data){
  if(!res.ok){const e=new Error("Request failed");e.status=res.status;throw e;}
  return res.json();
 }
+const verification=makeVerification(()=>api({action:"challenge",mode:setup?"setup":"login"}));
+form.insertBefore(verification.area,by("login-button"));
+void verification.load();
 function loginMode(on){
  setup=on;by("login-title").textContent=on?"Первый вход":"Вход";
  by("setup-label").hidden=!on;by("setup-help").hidden=!on;
  code.required=on;code.value="";pass.autocomplete=on?"new-password":"current-password";
  by("login-button").textContent=on?"Задать пароль и войти":"Войти";
- by("setup-mode").textContent=on?"Назад ко входу":"Первый вход";loginStatus.textContent="";
+ by("setup-mode").textContent=on?"Назад ко входу":"Первый вход";loginStatus.textContent="";void verification.load();
 }
 by("setup-mode").onclick=()=>loginMode(!setup);
 function lock(message){
@@ -65,8 +68,11 @@ async function load(append=false){
 select.onchange=()=>load();more.onclick=()=>load(true);
 form.addEventListener("submit",async e=>{
  e.preventDefault();const button=by("login-button");if(button.disabled)return;
+ const proof=verification.answer();
+ if(!proof){loginStatus.textContent="Ответь на короткий пример перед входом.";if(!verification.has())void verification.load();else verification.focus();return;}
  button.disabled=true;loginStatus.textContent="Проверяю…";
- const mode=setup?"setup":"login", input={login:loginName.value,password:pass.value};
+ const mode=setup?"setup":"login", input={login:loginName.value,password:pass.value,verification:proof};
+ let keepPassword=false;
  if(setup)input.code=code.value;
  try{
   const auth=await api({action:mode},"POST",input);token=auth.token;
@@ -76,8 +82,33 @@ form.addEventListener("submit",async e=>{
   select.replaceChildren(...entries.map(entry=>{const opt=eld("option",titles.get(entry)||"Запись №"+entry.slice(6));opt.value=entry;return opt;}));
   by("login").hidden=true;by("admin-tabs").hidden=false;showTab("content");
  }catch(err){
-  token="";loginStatus.textContent=err.status===401?(setup?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
- }finally{pass.value="";code.value="";button.disabled=false;}
+  keepPassword=err.status===422;
+  token="";loginStatus.textContent=keepPassword?"Ответ не подошёл или время истекло. Реши новый пример.":err.status===401?(setup?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
+ }finally{if(!keepPassword){pass.value="";code.value="";}button.disabled=false;if(token)verification.reset();else void verification.load();}
 });
 by("logout").onclick=()=>{const p=api({action:"logout"},"POST");lock("Ты вышел.");void p.catch(()=>{});};
+
+function makeVerification(getChallenge){
+ const area=document.createElement("div"), label=document.createElement("label"), prompt=document.createElement("span");
+ const input=document.createElement("input"), refresh=document.createElement("button");
+ const message=document.createElement("p");message.setAttribute("role","status");
+ input.type="text";input.inputMode="numeric";input.autocomplete="off";input.maxLength=2;input.required=true;input.pattern="[0-9]{1,2}";input.disabled=true;
+ prompt.textContent="Проверка: реши короткий пример";
+ refresh.type="button";refresh.className="secondary";refresh.textContent="Другой пример";
+ label.append(prompt,input);area.append(label,refresh,message);
+ let nonce="", until=0, generation=0;
+ async function load(){
+  const run=++generation;nonce="";until=0;input.value="";input.disabled=true;refresh.disabled=true;
+  message.textContent="Загружаю проверку…";
+  try{
+   const v=await getChallenge();
+   if(run!==generation)return;
+   if(!/^[a-f0-9]{48}$/.test(v.nonce||"")||typeof v.question!=="string")throw Error();
+   nonce=v.nonce;until=Date.now()+255000;prompt.textContent=v.question;input.disabled=false;message.textContent="";
+  }catch{if(run===generation)message.textContent="Проверка не загрузилась. Нажми «Другой пример».";}
+  finally{if(run===generation)refresh.disabled=false;}
+ }
+ refresh.onclick=()=>void load();
+ return {area,load,answer(){return nonce&&Date.now()<until&&/^[0-9]{1,2}$/.test(input.value.trim())?{nonce,answer:input.value.trim()}:null;},has(){return Boolean(nonce)&&Date.now()<until;},focus(){if(!input.disabled)input.focus();},reset(){generation++;nonce="";until=0;input.value="";input.disabled=true;refresh.disabled=false;message.textContent="";}};
+}
 })();
