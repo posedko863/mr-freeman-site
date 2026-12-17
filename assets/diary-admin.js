@@ -26,15 +26,25 @@ const confirmPass=by("reset-confirm");
 const passwordTools=window.FreemanPasswords?.mount(by("login-button"),pass,confirmPass);
 const editor=window.makeFreemanEditor({getToken:()=>token,authLost:()=>lock("Сеанс закончился. Войди снова.")});
 const team=window.makeFreemanTeamOwner?.({getToken:()=>token,authLost:message=>lock(message||"Сеанс закончился. Войди снова.")});
+const archive=window.makeFreemanOwnerArchive?.({getToken:()=>token,authLost:()=>lock("Сеанс закончился. Войди снова.")});
 function showTab(tab){
+ if(!token)return;
+ if(tab!=="archive"&&location.hash==="#archive"){
+  const u=new URL(location.href);u.hash="";history.replaceState(history.state,"",u.href);
+ }
+ const arch=by("owner-archive");if(arch)arch.hidden=tab!=="archive";
  by("site-editor").hidden=tab!=="content";by("moderation").hidden=tab!=="comments";
  const panel=by("owner-team");if(panel)panel.hidden=tab!=="team";
- for(const key of ["content","comments","team"])by("tab-"+key)?.setAttribute("aria-pressed",String(tab===key));
- if(tab==="content")void editor.open();else if(tab==="team")team?.open();else if(select.value)void load();
+ for(const key of ["content","comments","team","archive"])by("tab-"+key)?.setAttribute("aria-pressed",String(tab===key));
+ if(tab==="content")void editor.open();else if(tab==="team")team?.open();else if(tab==="archive")archive?.open();else if(select.value)void load();
+ if(tab!=="archive")archive?.clear();
  if(tab!=="team")team?.clear();
 }
 by("tab-content").onclick=()=>showTab("content");by("tab-comments").onclick=()=>showTab("comments");
 if(by("tab-team"))by("tab-team").onclick=()=>showTab("team");
+if(by("tab-archive"))by("tab-archive").onclick=()=>{
+ const u=new URL(location.href);u.hash="archive";history.replaceState(history.state,"",u.href);showTab("archive");
+};
 const eld=(tag,value)=>{const el=document.createElement(tag);if(value)el.textContent=value;return el;};
 async function api(params={}, method="GET", data){
  const headers={apikey:key}; if(token)headers["x-moderator-key"]=token;
@@ -100,7 +110,7 @@ function lock(message,session=token){
  if(session)void vault?.clear("owner",session);
  try{sessionStorage.removeItem(ownerAdminSession);sessionStorage.removeItem("freeman-owner-comment-session-v1");}catch{}
  token="";generation++;list.replaceChildren();select.replaceChildren();next=null;more.hidden=true;
- editor.clear();team?.clear();if(by("owner-team"))by("owner-team").hidden=true;by("site-editor").hidden=true;by("admin-tabs").hidden=true;by("moderation").hidden=true;by("login").hidden=false;closeRecovery();loginMode("login");
+ editor.clear();team?.clear();archive?.clear();if(by("owner-archive"))by("owner-archive").hidden=true;if(by("owner-team"))by("owner-team").hidden=true;by("site-editor").hidden=true;by("admin-tabs").hidden=true;by("moderation").hidden=true;by("login").hidden=false;closeRecovery();loginMode("login");
  loginStatus.textContent=message||"";
 }
 function showError(e){
@@ -158,7 +168,7 @@ async function showOwner(current,newLogin=false){
  bindOwnerDevice(current);
  let prior="";try{prior=sessionStorage.getItem("freeman-owner-comment-session-v1")||"";}catch{}
  if(newLogin||!/^[a-f0-9]{64}$/.test(prior))void startOwnerCommentSession(current).catch(()=>{});
- by("login").hidden=true;by("admin-tabs").hidden=false;showTab("content");
+ by("login").hidden=true;by("admin-tabs").hidden=false;showTab(location.hash==="#archive"?"archive":"content");
  verification.reset();
 }
 form.addEventListener("submit",async e=>{
