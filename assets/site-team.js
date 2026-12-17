@@ -60,6 +60,7 @@ async function request(action,opts={}){
  const r=await fetch(endpoint+"?"+q,{credentials:"omit",cache:"no-store",headers:h,method:opts.data?"POST":"GET",body:opts.data?JSON.stringify(opts.data):undefined,signal:AbortSignal.timeout(18000)});
  const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error),{status:r.status});return j;
 }
+const emailStatusLabel=value=>({verified:"Подтверждена",added:"Добавлена, не подтверждена",none:"Нет почты"})[value]||"";
 function statsSection({label,fetchStats,changeNetwork,showMine=true,showAccounts=false}){
  const box=create("details");box.className="team-stats";
  const state=create("p");state.setAttribute("role","status");const body=create("div");
@@ -72,6 +73,7 @@ function statsSection({label,fetchStats,changeNetwork,showMine=true,showAccounts
   const add=(key,value)=>{metrics.append(create("dt",key),create("dd",String(value)));};
   if(item.registered_at)add("Регистрация",date(item.registered_at));
   if(item.last_login_at)add("Последний вход",date(item.last_login_at));
+  if(other&&emailStatusLabel(item.email_status))add("Почта",emailStatusLabel(item.email_status));
   add("Комментарии",item.comments??0);
   if(Number.isInteger(item.drafts))add("Черновики",item.drafts);
   if(Number.isInteger(item.published))add("Публикации",item.published);
@@ -189,6 +191,7 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
      terminate.classList.add("danger");card.append(terminate);
     }
     card.append(create("p",(a.signed_in===true?"Вошёл · ":"Вне сеанса · ")+"Последний вход: "+date(a.last_login_at)+" · Заявка: "+date(a.registered_at)));
+    if(emailStatusLabel(a.email_status))card.append(create("p","Почта: "+emailStatusLabel(a.email_status)));
     card.append(create("p","Права: "+roleLabel(a)+(a.pending_role?" · При следующем входе: "+roleLabel(a,true):"")));
     const appearance=create("details");appearance.className="team-appearance";
     appearance.append(create("summary","Имя и цвет администратора"));
