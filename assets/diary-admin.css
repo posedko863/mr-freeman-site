@@ -24,3 +24,28 @@ textarea{display:block;width:100%;min-height:100px;resize:vertical;padding:.55re
 .team-appearance{margin:.8rem 0;padding:.65rem .8rem;border:1px solid #35514b;border-radius:.65rem}
 .team-appearance summary{cursor:pointer;color:#aaf4df;font-weight:700}
 
+
+/* Cosmetic preferences only. Public pages don't load this stylesheet. */
+.admin-topline{display:flex;align-items:baseline;flex-wrap:wrap;gap:.4rem 1rem}
+.admin-topline>a,.admin-topline summary{display:inline-flex;align-items:center;min-height:44px}
+#admin-appearance{flex:1 1 13rem;min-width:0}
+#admin-appearance summary{margin-left:auto;display:table;padding:.55rem .75rem;cursor:pointer;border:1px solid var(--admin-border,#375343);border-radius:.65rem;font-weight:650;color:var(--admin-accent,#9af7d7)}
+#admin-appearance summary::before{content:"+ ";margin-right:.2rem}
+#admin-appearance[open] summary::before{content:"− "}
+.admin-appearance-fields{padding:.75rem;margin-top:.45rem;border:1px solid var(--admin-border,#375343);border-radius:.75rem;background:var(--admin-panel,#14211a)}
+@media(max-width:420px){#admin-appearance{flex-basis:10rem}}
+
+:root[data-admin-theme="indigo"]{--admin-bg:#111221;--admin-panel:#1d2035;--admin-field:#131629;--admin-border:#474568;--admin-input-border:#827ca9;--admin-accent:#d8ceff;--admin-button:#443975;--admin-secondary:#292447;--admin-outline:#deceff;--admin-meta:#c7c3e1}
+:root[data-admin-theme="amber"]{--admin-bg:#16110c;--admin-panel:#261c14;--admin-field:#1c1510;--admin-border:#635038;--admin-input-border:#a38a63;--admin-accent:#ffd997;--admin-button:#67451e;--admin-secondary:#3b2a17;--admin-outline:#ffe4ae;--admin-meta:#dfc8ab}
+:root:is([data-admin-theme="indigo"],[data-admin-theme="amber"]){background:var(--admin-bg)}
+:root:is([data-admin-theme="indigo"],[data-admin-theme="amber"]) :is(.panel,.team-appearance){background:var(--admin-panel);border-color:var(--admin-border)}
+:root:is([data-admin-theme="indigo"],[data-admin-theme="amber"]) :is(input,select,textarea){background:var(--admin-field);border-color:var(--admin-input-border);accent-color:var(--admin-accent)}
+:root:is([data-admin-theme="indigo"],[data-admin-theme="amber"]) button:not(.danger){background:var(--admin-button);border-color:var(--admin-input-border)}
+:root:is([data-admin-theme="indigo"],[data-admin-theme="amber"]) button.secondary:not(.danger):not([aria-pressed="true"]){background:var(--admin-secondary)}
+:root:is([data-admin-theme="indigo"],[data-admin-theme="amber"]) :is(a:not(.owner-login-link),summary,#editor-status){color:var(--admin-accent)}
+:root:is([data-admin-theme="indigo"],[data-admin-theme="amber"]) .meta{color:var(--admin-meta)}
+:root:is([data-admin-theme="indigo"],[data-admin-theme="amber"]) :focus-visible{outline-color:var(--admin-outline)}
+:root[data-admin-density="compact"] main{padding-top:12px}
+:root[data-admin-density="compact"] :is(.panel,.team-appearance){padding:clamp(10px,3vw,16px);margin-top:.65rem}
+:root[data-admin-density="compact"] label{margin:.44rem 0}
+:root[data-admin-density="compact"] #editor-fields details{margin-top:.5rem}
