@@ -51,3 +51,32 @@ textarea{display:block;width:100%;padding:.55rem .7rem;background:#0b1710;color:
 @media (forced-colors:active){
   .chat-message .nick{text-shadow:none}
 }
+
+/* The conversation uses the viewport; only the message list scrolls. */
+body:has(#chat-room:not([hidden])){display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:220px}
+body:has(#chat-room:not([hidden])) .site-chat-top{flex:none;padding:.25rem clamp(.65rem,2vw,1.5rem)}
+body:has(#chat-room:not([hidden])) .site-chat-top img{width:32px;height:32px}
+main:has(#chat-room:not([hidden])){display:flex;flex:1;flex-direction:column;min-height:0;width:100%;max-width:none;margin:0;padding:0}
+main:has(#chat-room:not([hidden]))>.eyebrow,main:has(#chat-room:not([hidden]))>.chat-intro{display:none}
+main:has(#chat-room:not([hidden]))>h1{font-size:1.2rem;line-height:1.2;margin:.45rem clamp(.65rem,2vw,1.5rem) .1rem}
+#chat-status:empty,#chat-action:empty{display:none}
+#chat-status,#chat-action{margin:.2rem clamp(.65rem,2vw,1.5rem);font-size:.87rem}
+#chat-room{flex:1;display:flex;flex-direction:column;min-height:0;position:relative;border:0;border-radius:0;margin:0;padding:0;background:transparent}
+.chat-room-bar{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:0 clamp(.65rem,2vw,1.5rem);min-width:0}
+#chat-account-label{font-size:.83rem;line-height:1.25;overflow-wrap:anywhere;margin:.2rem 0}
+.chat-tools{position:relative;font-size:.82rem;flex:none}
+.chat-tools>summary{min-height:36px;display:list-item;align-content:center;color:#c3f3d9;cursor:pointer}
+.chat-tools>div{position:absolute;z-index:2;inset-inline-end:0;min-width:min(16rem,85vw);padding:.5rem .65rem;border:1px solid var(--border);border-radius:.55rem;background:#15291d}
+.chat-tools p{margin:.15rem 0 .4rem}
+#chat-messages{flex:1;min-height:0;max-height:none;margin:0;padding:.25rem clamp(.65rem,2vw,1.5rem);background:var(--panel);overscroll-behavior:contain}
+#chat-empty{position:absolute;inset:.5rem auto auto clamp(.65rem,2vw,1.5rem);top:3rem;pointer-events:none;margin:0}
+#chat-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.18rem .5rem;padding:.4rem clamp(.65rem,2vw,1.5rem) max(.4rem,env(safe-area-inset-bottom))}
+#chat-form label[for="chat-text"]{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;margin:0}
+#chat-text{grid-column:1;grid-row:1;resize:none;line-height:1.25;min-height:44px;padding:.38rem .55rem}
+.chat-compose{grid-column:2;grid-row:1;justify-content:end;margin:0}
+#chat-counter{position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+#chat-suggestions{grid-column:1/-1;padding:.15rem 0;max-height:25dvh;overflow:auto}
+button.nick{font:inherit;font-weight:850;display:inline-block;min-height:36px;max-width:100%;overflow-wrap:anywhere;text-align:start;border:0;border-radius:.2rem;background-color:transparent;padding:.08rem 0;text-decoration:underline;text-decoration-color:currentColor;text-decoration-thickness:1px;text-underline-offset:.17em}
+.chat-message .nick-actions{margin:.15rem 0}
+@media(pointer:coarse){button.nick{min-height:42px}}
+@media(max-height:420px){#chat-account-label{font-size:.75rem}.site-chat-top img{display:none}#chat-text{height:44px}}

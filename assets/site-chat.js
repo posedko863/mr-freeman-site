@@ -202,12 +202,31 @@
    }
   }catch{if(sameEditor())info.textContent="Не удалось загрузить права этого аккаунта.";}
  }
- function buildMenu(row,remembered){
+ function closeNickMenu(menu,returnFocus=false){
+  const trigger=list.querySelector('.nick[aria-controls="'+menu.id+'"]');
+  menu.hidden=true;trigger?.setAttribute("aria-expanded","false");
+  if(returnFocus)trigger?.focus({preventScroll:true});
+ }
+ function mentionPerson(handle,menu){
+  if(!valid||!canSend)return;
+  const start=text.selectionStart,end=text.selectionEnd;
+  const before=text.value.slice(0,start),after=text.value.slice(end);
+  const value=(before&&!/\s$/.test(before)?" ":"")+"@"+handle+(!after||!/^\s/.test(after)?" ":"");
+  if(before.length+value.length+after.length>600){
+   action.textContent="Нет места для упоминания: сообщение может содержать до 600 символов.";return;
+  }
+  closeNickMenu(menu);text.focus({preventScroll:true});text.setRangeText(value,start,end,"end");clearMentions();count();
+ }
+ function buildMenu(row,me,remembered){
   const canRights=auth?.mode==="owner"&&row.kind!=="owner"&&/^[a-z0-9][a-z0-9_]{2,23}$/.test(row.handle)&&row.handle!=="mrfreeman";
-  if(!row.can_mute&&!row.can_ban&&!row.can_remove&&!canRights)return null;
-  const details=el("details");details.className="moderation compact-menu";details.open=Boolean(remembered);
-  const summary=el("summary","⋯ Действия");summary.setAttribute("aria-label","Действия для "+row.name);
+  const canMention=Boolean(row.handle&&row.handle.toLowerCase()!==me.handle.toLowerCase());
+  const canModerate=row.can_mute||row.can_ban||row.can_remove||canRights;
+  if(!canMention&&!canModerate)return null;
+  const details=el("div");details.className="moderation nick-actions compact-menu";details.id="nick-actions-"+row.id;details.hidden=!remembered;
   const content=el("div");content.className="compact-menu-content";
+  if(canMention){const mention=mini("Упомянуть",()=>mentionPerson(row.handle,details));mention.dataset.chatMention="";content.append(mention);}
+  details.append(content);
+  if(!canModerate)return details;
   const command=el("select");command.dataset.duration="command";command.setAttribute("aria-label","Действие");
   command.append(option("","Выбрать действие"));
   if(row.can_mute)command.append(option("mute","Мут"));
@@ -237,13 +256,13 @@
     const howLong=duration?.options[duration.selectedIndex]?.textContent;
     if(window.confirm(title+" для @"+(row.handle||row.name)+(howLong?" на "+howLong:"")+"?")){
      void post("moderate",{command:kind==="hide"?"remove":kind,id:row.id,minutes:d});
-     details.open=false;
+     closeNickMenu(details,true);
     }
    });
    if(kind==="ban"||kind==="remove")apply.classList.add("danger");
    extras.append(apply);
   }
-  command.onchange=reveal;content.append(command,extras);details.append(summary,content);
+  command.onchange=reveal;content.append(command,extras);
   if(remembered?.command&&Array.from(command.options).some(o=>o.value===remembered.command)){
    command.value=remembered.command;
    // Do not refetch protected profile details automatically after a redraw.
@@ -254,20 +273,29 @@
  function messageElement(row,me,remembered){
   const li=el("li");li.className="chat-message";li.dataset.messageId=row.id;
   const meta=el("div");meta.className="meta";
-  const nick=el("strong",row.name);nick.className="nick";nick.dataset.kind=row.kind;if(row.kind==="admin"&&row.color)nick.dataset.color=row.color;meta.append(nick);
+  const menu=buildMenu(row,me,remembered);
+  const nick=el(menu?"button":"strong",row.name);nick.className="nick";nick.dataset.kind=row.kind;if(row.kind==="admin"&&row.color)nick.dataset.color=row.color;meta.append(nick);
+  if(menu){
+   nick.type="button";nick.setAttribute("aria-controls",menu.id);nick.setAttribute("aria-expanded",String(!menu.hidden));
+   nick.onclick=()=>{
+    if(!menu.hidden){closeNickMenu(menu);return;}
+    for(const other of list.querySelectorAll(".nick-actions:not([hidden])"))closeNickMenu(other);
+    menu.hidden=false;nick.setAttribute("aria-expanded","true");
+    menu.querySelector("[data-chat-mention]")?.toggleAttribute("disabled",!canSend);
+   };
+  }
   if(row.kind==="admin"&&row.level){const level=el("span",row.level);level.className="level";level.title=row.level==="М"?"Модератор":row.level==="И"?"Индивидуальные права":"Уровень "+row.level;level.setAttribute("aria-label",level.title);meta.append(level);}
   if(row.handle){const handle=el("span","@"+row.handle);handle.className="handle";meta.append(handle);}
   if(row.handle.toLowerCase()===me.handle.toLowerCase()&&row.handle){const own=el("span","Вы");own.className="own";meta.append(own);}
   const date=timeLabel(row.created_at);if(date){const stamp=el("time",date);stamp.dateTime=String(row.created_at);meta.append(stamp);}
-  const paragraph=el("p");appendMessageText(paragraph,row.text);li.append(meta,paragraph);
-  const menu=buildMenu(row,remembered);if(menu)li.prepend(menu);
+  const paragraph=el("p");appendMessageText(paragraph,row.text);li.append(meta,paragraph);if(menu)li.append(menu);
   return li;
  }
  function reconcile(rows,me){
   const ids=new Set(rows.map(row=>row.id)), focused=document.activeElement;
   const oldFocus=focused&&list.contains(focused)?focused:null;
   const focusId=oldFocus?.closest("[data-message-id]")?.dataset.messageId;
-  const open=Boolean(list.querySelector("details[open]"));
+  const open=Boolean(list.querySelector(".nick-actions:not([hidden])"));
   const readingOrEditing=open||Boolean(oldFocus)||focused===text||!suggestions.hidden;
   const nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<45;
   const stick=followNext||!list.childElementCount||(!readingOrEditing&&nearBottom);
@@ -291,13 +319,13 @@
    const stamp=JSON.stringify([row,me.handle]), old=renderedRows.get(row.id);
    let element=old?.el;
    if(!old||old.stamp!==stamp){
-    const details=element?.querySelector("details[open]");
+    const details=element?.querySelector(".nick-actions:not([hidden])");
     const remembered=details?Object.fromEntries(Array.from(details.querySelectorAll("select"),x=>[x.dataset.duration,x.value])):null;
     const updated=messageElement(row,me,remembered);
     if(focusId===row.id&&oldFocus){
      const mode=oldFocus.dataset.duration;
      if(mode)restoreFocus=Array.from(updated.querySelectorAll("select[data-duration]")).find(x=>x.dataset.duration===mode)||null;
-     else if(oldFocus.tagName==="SUMMARY")restoreFocus=updated.querySelector("summary");
+     else if(oldFocus.matches("button.nick"))restoreFocus=updated.querySelector("button.nick");
     }
     if(element){
      element.replaceWith(updated);
@@ -331,6 +359,7 @@
   by("chat-signin").hidden=true;by("chat-unavailable").hidden=true;by("chat-room").hidden=false;
   status.textContent="";
   if(!canSend){const until=timeLabel(payload.muted_until);action.textContent=until?"Отправка сообщений ограничена до "+until+".":"Сейчас можно читать чат, но нельзя отправлять сообщения.";}
+  for(const mention of list.querySelectorAll(".nick-actions:not([hidden]) [data-chat-mention]"))mention.disabled=!canSend;
   controls();if(!suggestions.hidden)updateMentions();
  }
  function schedule(delay=liveOnline?watchdogRefresh:disconnectedRefresh){
@@ -373,6 +402,15 @@
  form.addEventListener("submit",event=>{event.preventDefault();const value=text.value.trim();if(value&&value.length<=600)void post("send",{text:value});});
  text.addEventListener("input",()=>{count();updateMentions();});text.addEventListener("click",updateMentions);
  text.addEventListener("keyup",event=>{if(event.key==="Escape")clearMentions();else if(event.key==="ArrowLeft"||event.key==="ArrowRight")updateMentions();});
+ document.addEventListener("click",event=>{
+  if(!(event.target instanceof Element)||event.target.closest(".nick-actions,button.nick"))return;
+  for(const menu of list.querySelectorAll(".nick-actions:not([hidden])"))closeNickMenu(menu);
+ });
+ list.addEventListener("keydown",event=>{
+  if(event.key!=="Escape")return;
+  const menu=list.querySelector(".nick-actions:not([hidden])");
+  if(menu){event.preventDefault();closeNickMenu(menu,true);}
+ });
  refresh.onclick=requestRefresh;
  by("chat-retry").onclick=()=>{blocked=false;blockedUntil=0;requestRefresh();startLive();};
  document.addEventListener("visibilitychange",()=>{if(document.hidden){stop();fetching?.controller.abort();}else if(auth&&canContinue(auth)){if(blocked)schedule();else requestRefresh();}});
