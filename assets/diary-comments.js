@@ -1,8 +1,14 @@
 (() => {
   if(location.origin!=="https://posedko863.github.io")return;
-  const root=document.getElementById("diaryEntries");
+  const roots=["diaryEntries","site-manual-posts","photo-comment-slot"].map(id=>document.getElementById(id)).filter(Boolean);
+  const entryPattern=/^(?:diary-[1-9][0-9]{0,7}|photo-(?:[1-9]|1[012])|(?:post|photo)-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
+  function entryFromLocation(){
+    const params=new URLSearchParams(location.search),fromHash=location.hash.slice(1);
+    const entry=location.hash==="#gallery"?params.get("photo"):fromHash;
+    return entryPattern.test(entry||"")&&(location.hash!=="#gallery"||entry.startsWith("photo-"))?entry:"";
+  }
   const config=document.getElementById("online-count");
-  if(!root||!config?.dataset.publishableKey)return;
+  if(!roots.length||!config?.dataset.publishableKey)return;
   const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/diary-comments";
   function element(tag,text){ const el=document.createElement(tag);if(text)el.textContent=text;return el; }
   const commentDate=new Intl.DateTimeFormat("ru-RU",{
@@ -76,14 +82,14 @@
   },{rootMargin:"180px 0px"}):null;
   function add(article){
     const entry=article.dataset.diaryId;
-    if(!/^diary-[1-9][0-9]{0,7}$/.test(entry||"")||article.querySelector(".diary-comments"))return;
+    if(!entryPattern.test(entry||"")||article.querySelector(".diary-comments"))return;
     const url=endpoint+"?entry="+encodeURIComponent(entry);
     const getHeaders={apikey:config.dataset.publishableKey};
     const storeKey="freeman-comment-owner-v1:"+entry;
     const tokenPattern=/^[0-9a-f]{64}$/;
     const idPattern=/^[1-9][0-9]{0,17}$/;
     const focusRaw=new URLSearchParams(location.search).get("comment");
-    const focus=location.hash==="#"+entry&&idPattern.test(focusRaw||"")?focusRaw:"";
+    const focus=entryFromLocation()===entry&&idPattern.test(focusRaw||"")?focusRaw:"";
     let focused=false;
     let selfKey="";
     function ownerKey(create=false){
@@ -99,7 +105,7 @@
       return {...getHeaders,...(value?{"x-comment-owner":value}:{}),...authHeader(session)};
     }
     const panel=element("section");panel.className="diary-comments";panel.setAttribute("aria-labelledby","comments-title-"+entry);
-    const title=element("h4","Комментарии");title.id="comments-title-"+entry;
+    const title=element("h4",entry.startsWith("photo-")?"Комментарии к фото":"Комментарии");title.id="comments-title-"+entry;
     const verification=makeVerification(async()=>{const r=await request(url+"&action=challenge",{headers:getHeaders,credentials:"omit",cache:"no-store"});if(!r.ok)throw Error();return r.json();},entry);
     const composer=element("details");composer.className="diary-comments-form";
     const composeTitle=element("summary","Написать комментарий");
@@ -440,7 +446,7 @@
           focused=true;
           const target=list.querySelector('[data-public-comment="'+focus+'"]');
           if(target)requestAnimationFrame(()=>{
-            if(!target.isConnected||location.hash!=="#"+entry)return;
+            if(!target.isConnected||entryFromLocation()!==entry)return;
             target.classList.add("diary-mention-target");target.tabIndex=-1;
             target.focus({preventScroll:true});target.scrollIntoView({block:"center"});
           });
@@ -494,6 +500,7 @@
         if(response.status===401||response.status===403){profileToken=null;status.textContent="Сеанс закончился. Текст сохранён; войди ещё раз.";void loadProfile();return;}
         if(response.status===422){status.textContent="Ответ не подошёл или время истекло. Введи цифры с новой картинки.";return;}
         if(response.status===429){status.textContent="Слишком много сообщений. Попробуй через несколько минут.";return;}
+        if(response.status===404){status.textContent="Публикация больше недоступна. Текст комментария сохранён.";return;}
         if(response.status===400||response.status===413){status.textContent="Проверь длину комментария: от 3 до 500 символов.";return;}
         if(response.status===503&&fromAccount){
           const restricted=await discussion?.guard();
@@ -511,8 +518,8 @@
   }
   let resumed=false;
   function returnToComment(){
-    if(resumed||!/^#diary-[1-9][0-9]{0,7}$/.test(location.hash))return;
-    const target=document.getElementById(location.hash.slice(1));
+    const entry=entryFromLocation();if(resumed||!entry)return;
+    const target=document.getElementById(entry);
     const form=target?.querySelector(".diary-comments-form");
     if(!form)return;
     resumed=true;if(new URLSearchParams(location.search).has("comment"))return;
@@ -522,9 +529,9 @@
     for(const el of waiting.keys())if(!el.isConnected){near?.unobserve(el);waiting.delete(el);}
     for(const el of livePanels.keys())if(!el.isConnected){liveViewport?.unobserve(el);livePanels.delete(el);}
     if(liveRunning&&!livePanels.size){liveRunning=false;live?.stop();commentsOnline=false;scheduleComments();}
-    root.querySelectorAll("[data-diary-id]").forEach(add);returnToComment();
+    for(const root of roots)root.querySelectorAll("[data-diary-id]").forEach(add);returnToComment();
   };
-  new MutationObserver(mount).observe(root,{childList:true});
+  const watch=new MutationObserver(mount);for(const root of roots)watch.observe(root,{childList:true});
   mount();
 
 

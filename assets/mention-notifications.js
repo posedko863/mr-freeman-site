@@ -35,13 +35,13 @@
         if(!r.ok)throw Error();
         const {notifications}=await r.json();if(!current()||seq!==run)return;
         if(!Array.isArray(notifications))throw Error();
-        const rows=notifications.filter(x=>id.test(x.id)&&/^diary-[1-9][0-9]{0,7}$/.test(x.entry)&&typeof x.sender==="string");
+        const rows=notifications.filter(x=>id.test(x.id)&&/^(?:diary-[1-9][0-9]{0,7}|photo-(?:[1-9]|1[012])|(?:post|photo)-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.test(x.entry)&&typeof x.sender==="string");
         const unread=rows.filter(x=>!x.read_at).length;
         summary.textContent="Уведомления"+(unread?" ("+unread+")":"");
         status.textContent=rows.length?"":"Пока никто тебя не упоминал.";
         list.replaceChildren(...rows.map(x=>{
           const li=node("li"),link=node("a",x.sender+" · Упоминание в комментарии");
-          const url=new URL("./",location.href);url.searchParams.set("comment",x.id);url.hash=x.entry;link.href=url.href;
+          const url=new URL("./",location.href);url.searchParams.set("comment",x.id);if(x.entry.startsWith("photo-"))url.searchParams.set("photo",x.entry);url.hash=x.entry.startsWith("photo-")?"gallery":x.entry;link.href=url.href;
           const t=new Date(x.created_at);const stamp=node("small",(x.read_at?"":"Новое · ")+(Number.isFinite(t.valueOf())?date.format(t):""));
           li.append(link,stamp);
           if(!x.read_at){

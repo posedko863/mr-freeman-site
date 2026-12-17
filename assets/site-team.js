@@ -573,7 +573,8 @@ if(Number.isSafeInteger(sourceBuild)&&sourceBuild>0)ownerPage.searchParams.set("
 if(ownerLink)ownerLink.href=ownerPage.href;
 const reservedOwner=()=>($("team-login")?.value||"").trim().toLowerCase()==="mrfreeman";
 const nextComment=new URLSearchParams(location.search).get("comment")||"";
-const commentReturn=/^diary-[1-9][0-9]{0,7}$/.test(nextComment)?nextComment:"";
+const commentReturn=/^(?:diary-[1-9][0-9]{0,7}|photo-(?:[1-9]|1[012])|(?:post|photo)-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.test(nextComment)?nextComment:"";
+const returnCommentURL=commentReturn.startsWith("photo-")?"./?photo="+encodeURIComponent(commentReturn)+"#gallery":"./#"+commentReturn;
 const accessKey="freeman-team-session-v1";
 let mode=helperMode||commentReturn?"login":"register",nonce="",token="",operation=0,proofRun=0;
 function readSession(storage){
@@ -597,7 +598,7 @@ if(!token&&!helperMode&&!commentReturn){
  }}catch{}
 }
 if(commentReturn){
- const back=$("team-comment-return");back.href="./#"+commentReturn;back.hidden=false;
+ const back=$("team-comment-return");back.href=returnCommentURL;back.hidden=false;
 }
 const message=(e,fallback)=>e.status===403&&e.message==="network_blocked"?"Вход из этой сети временно заблокирован.":e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?"Логин или пароль не подошли, либо доступ закрыт.":e.status===409&&e.message==="session_active"?"У этого аккаунта уже есть активный сеанс. Выйди из него на первом устройстве или дождись его окончания.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422&&e.message==="reset_code"?"Код сброса не подошёл, истёк или больше не действует. Попроси у Сергея новый код.":e.status===422?"Проверка не прошла. Введи цифры с новой картинки.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
 async function challenge(){
@@ -674,7 +675,7 @@ async function dashboard({openAdmin=false}={}){
   renderedRights=effectiveRightsSignature(account);
   const retained=sessionRetained(session);
   if(helperMode&&rights.size===0){leaveRestrictedPanel();return;}
-  if(commentReturn&&retained){location.replace("./#"+commentReturn);return;}
+  if(commentReturn&&retained){location.replace(returnCommentURL);return;}
   if(openAdmin&&!helperMode&&rights.size>0&&retained){location.replace(helperPage.href);return;}
   if(status.textContent==="Проверяю сохранённый вход…")status.textContent="";
   $("team-sign").hidden=true;work.hidden=false;area.replaceChildren();area.hidden=false;$("team-profile").textContent=(adminNameRole(account)&&account.admin_name||account.name)+" · @"+account.login;

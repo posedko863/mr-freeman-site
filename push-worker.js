@@ -9,8 +9,12 @@ function safeTarget(source){
   const commonChat=new URL("chat.html",home);
   if(url.pathname===commonChat.pathname&&!url.search&&!url.hash)return commonChat.href;
   if(url.pathname!==home.pathname)return home.href;
-  if(!/^[1-9][0-9]{0,17}$/.test(url.searchParams.get("comment")||"")||!/^#diary-[1-9][0-9]{0,7}$/.test(url.hash))return home.href;
-  return home.href+"?comment="+encodeURIComponent(url.searchParams.get("comment"))+url.hash;
+  const comment=url.searchParams.get("comment")||"";
+  if(!/^[1-9][0-9]{0,17}$/.test(comment))return home.href;
+  const entry=url.hash==="#gallery"?url.searchParams.get("photo")||"":url.hash.slice(1);
+  if(!/^(?:diary-[1-9][0-9]{0,7}|photo-(?:[1-9]|1[012])|(?:post|photo)-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.test(entry)||(url.hash==="#gallery"&&!entry.startsWith("photo-")))return home.href;
+  if(entry.startsWith("photo-"))return home.href+"?photo="+encodeURIComponent(entry)+"&comment="+comment+"#gallery";
+  return home.href+"?comment="+comment+"#"+entry;
 }
 const offlineCache="freeman-offline-v1";
 const offlineURL=new URL("offline.html",home);
