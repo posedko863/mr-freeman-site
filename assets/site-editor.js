@@ -25,7 +25,7 @@ async function photoData(file){
   return {jpeg:encode(1600,750000),thumb:encode(420,100000)};
  }finally{URL.revokeObjectURL(url);}
 }
-const sections={"about":"Обо мне","life":"Моя жизнь","gallery":"Фото","diary":"Дневник","vk-posts":"Посты","music":"Музыка","irkutsk":"Иркутск","goals":"Цели","contact":"Контакты","site-stats":"Статистика","emblem-video":"Видеоэмблема"};
+const sections={"about":"Обо мне","life":"Моя жизнь","gallery":"Фото","diary":"Дневник","vk-posts":"Посты","music":"Музыка","irkutsk":"Иркутск","goals":"Цели","contact":"Контакты","site-stats":"Статистика"};
 const el=(tag,text)=>{const x=document.createElement(tag);if(text)x.textContent=text;return x;};
 const btn=(text,fn)=>{const x=el("button",text);x.type="button";x.className="secondary";x.onclick=fn;return x;};
 window.makeFreemanEditor=({getToken,authLost})=>{
