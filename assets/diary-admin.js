@@ -17,7 +17,7 @@ async function api(params={}, method="GET", data){
  if(!res.ok){const e=new Error("Request failed");e.status=res.status;throw e;}
  return res.json();
 }
-const verification=makeVerification(()=>api({action:"challenge",mode:loginStep}));
+const verification=makeVerification(mode=>api({action:"challenge",mode}),loginStep);
 form.insertBefore(verification.area,by("login-button"));
 void verification.load();
 function loginMode(mode){
@@ -31,10 +31,15 @@ function loginMode(mode){
  by("login-button").textContent=setup?"Задать пароль и войти":reset?"Сохранить новый пароль":"Войти";
  by("setup-mode").hidden=reset;by("reset-mode").hidden=setup;
  by("setup-mode").textContent=setup?"Назад ко входу":"Первый вход";by("reset-mode").textContent=reset?"Назад ко входу":"Забыл пароль";
- loginStatus.textContent="";void verification.load();
+ loginStatus.textContent="";void verification.load(mode);
 }
 by("setup-mode").onclick=()=>loginMode(loginStep==="setup"?"login":"setup");
 by("reset-mode").onclick=()=>loginMode(loginStep==="reset"?"login":"reset");
+for(const [id,mode] of [["setup-mode","setup"],["reset-mode","reset"]]){
+ const prepare=()=>verification.prefetch(loginStep===mode?"login":mode);
+ by(id).addEventListener("pointerdown",prepare);
+ by(id).addEventListener("focus",prepare);
+}
 function closeRecovery(){
  recoveryEpoch++;by("recovery-panel").hidden=true;by("recovery-password").value="";by("recovery-value").value="";
  by("recovery-result").hidden=true;by("recovery-copy").hidden=true;by("recovery-status").textContent="";by("recovery-generate").disabled=false;
@@ -108,6 +113,7 @@ form.addEventListener("submit",async e=>{
  const proof=verification.answer();
  if(!proof){loginStatus.textContent="Ответь на короткий пример перед входом.";if(!verification.has())void verification.load();else verification.focus();return;}
  button.disabled=true;loginStatus.textContent="Проверяю…";
+ verification.consume();
  const mode=loginStep, input={login:loginName.value,password:pass.value,verification:proof};
  let keepPassword=false;
  if(mode!=="login")input.code=code.value;
@@ -123,31 +129,51 @@ form.addEventListener("submit",async e=>{
  }catch(err){
   keepPassword=err.status===422;
   token="";loginStatus.textContent=keepPassword?"Ответ не подошёл или время истекло. Реши новый пример.":err.status===401?(mode==="reset"?"Код восстановления неверный или уже использован.":mode==="setup"?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
- }finally{if(!keepPassword){pass.value="";code.value="";confirmPass.value="";}button.disabled=false;if(token)verification.reset();else void verification.load();}
+ }finally{if(!keepPassword){pass.value="";code.value="";confirmPass.value="";}button.disabled=false;if(token)verification.reset();else void verification.load(loginStep);}
 });
 by("logout").onclick=()=>{const p=api({action:"logout"},"POST");lock("Ты вышел.");void p.catch(()=>{});};
 
-function makeVerification(getChallenge){
+function makeVerification(getChallenge,initialScope){
  const area=document.createElement("div"), label=document.createElement("label"), prompt=document.createElement("span");
  const input=document.createElement("input"), refresh=document.createElement("button");
  const message=document.createElement("p");message.setAttribute("role","status");
  input.type="text";input.inputMode="numeric";input.autocomplete="off";input.maxLength=2;input.required=true;input.pattern="[0-9]{1,2}";input.disabled=true;
- prompt.textContent="Проверка: реши короткий пример";
+ area.hidden=true;prompt.textContent="Проверка: реши короткий пример";
  refresh.type="button";refresh.className="secondary";refresh.textContent="Другой пример";
  label.append(prompt,input);area.append(label,refresh,message);
- let nonce="", until=0, generation=0;
- async function load(){
-  const run=++generation;nonce="";until=0;input.value="";input.disabled=true;refresh.disabled=true;
+ let active=initialScope, shown=null, renderEpoch=0, liveEpoch=0;
+ const ready=new Map(),pending=new Map();
+ function get(scope,force=false){
+  const last=ready.get(scope);
+  if(!force&&last&&Date.now()<last.until)return Promise.resolve(last);
+  if(pending.has(scope))return pending.get(scope);
+  ready.delete(scope);const epoch=liveEpoch,start=Date.now();
+  const p=Promise.resolve().then(()=>getChallenge(scope)).then(v=>{
+   if(!/^[a-f0-9]{48}$/.test(v?.nonce||"")||typeof v.question!=="string")throw Error("Invalid verification");
+   const state={nonce:v.nonce,question:v.question,until:start+255000};
+   if(liveEpoch===epoch)ready.set(scope,state);return state;
+  }).finally(()=>{if(pending.get(scope)===p)pending.delete(scope);});
+  pending.set(scope,p);return p;
+ }
+ async function load(scope=active,force=false){
+  if(!force&&!area.hidden&&scope===active&&refresh.disabled)return;
+  area.hidden=false;
+  const last=ready.get(scope);
+  if(!force&&scope===active&&shown&&last===shown&&Date.now()<shown.until)return;
+  const run=++renderEpoch;active=scope;shown=null;input.value="";input.disabled=true;refresh.disabled=true;
   message.textContent="Загружаю проверку…";
   try{
-   const v=await getChallenge();
-   if(run!==generation)return;
-   if(!/^[a-f0-9]{48}$/.test(v.nonce||"")||typeof v.question!=="string")throw Error();
-   nonce=v.nonce;until=Date.now()+255000;prompt.textContent=v.question;input.disabled=false;message.textContent="";
-  }catch{if(run===generation)message.textContent="Проверка не загрузилась. Нажми «Другой пример».";}
-  finally{if(run===generation)refresh.disabled=false;}
+   const v=await get(scope,force);if(run!==renderEpoch)return;
+   shown=v;prompt.textContent=v.question;input.disabled=false;message.textContent="";
+  }catch{if(run===renderEpoch)message.textContent="Проверка не загрузилась. Нажми «Другой пример».";}
+  finally{if(run===renderEpoch)refresh.disabled=false;}
  }
- refresh.onclick=()=>void load();
- return {area,load,answer(){return nonce&&Date.now()<until&&/^[0-9]{1,2}$/.test(input.value.trim())?{nonce,answer:input.value.trim()}:null;},has(){return Boolean(nonce)&&Date.now()<until;},focus(){if(!input.disabled)input.focus();},reset(){generation++;nonce="";until=0;input.value="";input.disabled=true;refresh.disabled=false;message.textContent="";}};
+ refresh.onclick=()=>void load(active,true);
+ return {area,load,prefetch(scope=active){void get(scope).catch(()=>{});},
+  answer(){return shown&&Date.now()<shown.until&&/^[0-9]{1,2}$/.test(input.value.trim())?{nonce:shown.nonce,answer:input.value.trim()}:null;},
+  has(){return Boolean(shown&&Date.now()<shown.until);},focus(){if(!input.disabled)input.focus();},
+  consume(){ready.delete(active);shown=null;},
+  reset(){renderEpoch++;liveEpoch++;ready.clear();pending.clear();shown=null;input.value="";input.disabled=true;refresh.disabled=false;message.textContent="";area.hidden=true;}
+ };
 }
 })();

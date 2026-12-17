@@ -25,12 +25,12 @@ async function photoData(file){
   return {jpeg:encode(1600,750000),thumb:encode(420,100000)};
  }finally{URL.revokeObjectURL(url);}
 }
-const sections={"about":"Обо мне","life":"Моя жизнь","gallery":"Фото","diary":"Дневник","vk-posts":"Посты ВК","music":"Музыка","irkutsk":"Иркутск","goals":"Цели","contact":"Контакты","site-stats":"Статистика","emblem-video":"Видеоэмблема"};
+const sections={"about":"Обо мне","life":"Моя жизнь","gallery":"Фото","diary":"Дневник","vk-posts":"Посты","music":"Музыка","irkutsk":"Иркутск","goals":"Цели","contact":"Контакты","site-stats":"Статистика","emblem-video":"Видеоэмблема"};
 const el=(tag,text)=>{const x=document.createElement(tag);if(text)x.textContent=text;return x;};
 const btn=(text,fn)=>{const x=el("button",text);x.type="button";x.className="secondary";x.onclick=fn;return x;};
 window.makeFreemanEditor=({getToken,authLost})=>{
  const fields=by("editor-fields"),status=by("editor-status"),actions=by("editor-actions"),get=by("editor-fetch"),save=by("editor-save"),publish=by("editor-publish"),rollback=by("editor-rollback");
- let state=null,working=false,dirty=false,generation=0;
+ let state=null,working=false,dirty=false,generation=0,wantPosts=false;
  const previews=new Map();
  const restorePanel=by("restore-panel"), restoreFile=by("restore-file"), restoreVersion=by("restore-version"), restorePreview=by("restore-preview"), restoreApply=by("restore-apply"), restoreStatus=by("restore-status");
  let restoreRun=0,restoreBusy=false,restorePlan=null;
@@ -64,7 +64,7 @@ window.makeFreemanEditor=({getToken,authLost})=>{
    if(run!==restoreRun||!getToken())return;
    const includes=selectedMedia(content).filter(id=>media.has(id)).length;
    restorePlan={content,media,version};restoreApply.hidden=false;
-   restoreStatus.textContent="В черновике будет записей: "+summary.posts+" (добавится "+summary.addedPosts+", уйдёт "+summary.removedPosts+"). Фото в галерее: "+summary.photos+" (добавится "+summary.addedPhotos+", уйдёт "+summary.removedPhotos+"). Файлов загруженных фото в архиве: "+includes+". Рабочий сайт пока не изменится.";
+   restoreStatus.textContent="В черновике будет записей: "+summary.posts+" (добавится "+summary.addedPosts+", уйдёт "+summary.removedPosts+"). Фото в галерее: "+summary.photos+" (добавится "+summary.addedPhotos+", уйдёт "+summary.removedPhotos+"). Файлов загруженных фото в архиве: "+includes+". Ручных постов: "+(summary.manualPosts||0)+". Рабочий сайт пока не изменится.";
   }catch(e){
    if(run!==restoreRun)return;
    if(e.status===401)authLost();
@@ -172,6 +172,11 @@ window.makeFreemanEditor=({getToken,authLost})=>{
  function check(label,obj,key){const l=el("label"),x=el("input");x.type="checkbox";x.checked=obj[key]===true;x.onchange=()=>{obj[key]=x.checked;mark();};l.append(x,document.createTextNode(label));return l;}
  function group(name,open=false){const d=el("details");d.open=open;d.append(el("summary",name));fields.append(d);return d;}
  function box(parent,label){const f=el("fieldset");if(label)f.append(el("legend",label));parent.append(f);return f;}
+ function showPosts(){
+  const posts=by("editor-posts");
+  if(posts){wantPosts=false;posts.open=true;posts.scrollIntoView({block:"start"});}
+ }
+ by("tab-posts").onclick=()=>{if(!getToken())return;wantPosts=true;by("tab-content").click();showPosts();};
  function redraw(){
   fields.replaceChildren();if(!state)return;
   const d=draft(),main=group("Главная и обо мне",true);
@@ -228,6 +233,27 @@ window.makeFreemanEditor=({getToken,authLost})=>{
     d.diary.push({comment_id:id,title:"",date,text:"",highlight:"",visible:true});renderDiary(id);mark();
    }));
   }renderDiary();
+  const postEditor=group("Посты на сайте"),postList=el("div");postEditor.id="editor-posts";
+  postEditor.append(el("p","Эти посты публикуются только на сайте, отдельно от ленты ВКонтакте и дневника."),postList);
+  if(!Array.isArray(d.posts))d.posts=[];
+  function renderPosts(openId){
+   postList.replaceChildren();
+   for(const [n,post] of d.posts.entries()){
+    const row=el("details");row.open=post.id===openId;row.append(el("summary",post.title||"Новый пост"));postList.append(row);
+    row.append(check("Показывать на сайте после публикации",post,"visible"),
+      input("Заголовок поста",post,"title",{max:160}),input("Дата (ДД.ММ.ГГГГ)",post,"date",{max:10}),
+      input("Текст поста",post,"text",{area:true,max:4000}),input("Ссылка HTTPS (необязательно)",post,"link",{type:"url",max:600}));
+    if(n>0)row.append(btn("Поднять выше",()=>{[d.posts[n-1],d.posts[n]]=[d.posts[n],d.posts[n-1]];renderPosts(post.id);mark();}));
+    if(n+1<d.posts.length)row.append(btn("Опустить ниже",()=>{[d.posts[n+1],d.posts[n]]=[d.posts[n],d.posts[n+1]];renderPosts(post.id);mark();}));
+    const remove=btn("Убрать пост",()=>{if(confirm("Убрать пост из черновика? На сайте он исчезнет только после публикации изменений.")){d.posts.splice(n,1);renderPosts();mark();}});
+    remove.className="danger";row.append(remove);
+   }
+   if(d.posts.length<50)postList.append(btn("Добавить пост",()=>{
+    const id="post-"+crypto.randomUUID();
+    const date=new Intl.DateTimeFormat("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric"}).format(new Date());
+    d.posts.unshift({id,date,title:"",text:"",link:"",visible:true});renderPosts(id);mark();
+   }));
+  }renderPosts();
   const gallery=group("Галерея: фото, подписи и порядок"),photos=el("div");
   const launchStatus=el("p");launchStatus.setAttribute("role","status");
   const picker=el("input");picker.type="file";picker.accept="image/jpeg,image/png,image/webp";
@@ -292,7 +318,7 @@ window.makeFreemanEditor=({getToken,authLost})=>{
    });
    showPreviews();
   }renderPhotos();
-  actions.hidden=false;buttons();
+  actions.hidden=false;buttons();if(wantPosts)showPosts();
  }
  async function api(action, payload){
   const auth=getToken(),opts={headers:{apikey:key,"x-moderator-key":auth},credentials:"omit",cache:"no-store"};
@@ -324,12 +350,12 @@ window.makeFreemanEditor=({getToken,authLost})=>{
    if(id!==generation)return;
    if(e.status===401)authLost();
    else if(e.status===409)status.textContent="Версия изменилась в другой вкладке. Скопируй свои правки и загрузи редактор заново.";
-   else if(e.status===400)status.textContent=e.field==="link"?"Проверь ссылки: нужен HTTPS и адрес ВК или TikTok в соответствующем поле.":e.field==="gallery"?"Не удалось найти добавленное фото. Загрузи его заново.":e.field==="date"?"Проверь дату записи: ДД.ММ.ГГГГ.":e.field==="schedule"?"Выбери дату и время в будущем, не дальше чем на год.":"Заполни заголовки и тексты новых карточек и записей.";
+   else if(e.status===400)status.textContent=e.field==="post_link"?"Укажи ссылку на пост, которая начинается с https://, или оставь поле пустым.":e.field==="link"?"Проверь ссылки: нужен HTTPS и адрес ВК или TikTok в соответствующем поле.":e.field==="gallery"?"Не удалось найти добавленное фото. Загрузи его заново.":e.field==="date"?"Проверь дату записи: ДД.ММ.ГГГГ.":e.field==="schedule"?"Выбери дату и время в будущем, не дальше чем на год.":"Заполни заголовки и тексты новых карточек и записей.";
    else status.textContent="Сохранить не удалось. Правки остались в редакторе.";
   }finally{if(id===generation){working=false;buttons();}}
  }
  get.onclick=()=>load(true);save.onclick=()=>write("draft");publish.onclick=()=>write("publish");rollback.onclick=()=>write("rollback");
  window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue="";}});
- return {open:()=>load(),clear:()=>{generation++;clearBackup();clearRestore(true);state=null;dirty=false;working=false;for(const path of previews.values())URL.revokeObjectURL(path);previews.clear();fields.replaceChildren();actions.hidden=true;status.textContent="";buttons();}};
+ return {open:()=>load(),clear:()=>{generation++;wantPosts=false;clearBackup();clearRestore(true);state=null;dirty=false;working=false;for(const path of previews.values())URL.revokeObjectURL(path);previews.clear();fields.replaceChildren();actions.hidden=true;status.textContent="";buttons();}};
 };
 })();

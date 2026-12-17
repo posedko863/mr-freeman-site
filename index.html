@@ -90,6 +90,8 @@ animation:quickNeonSweep 6s ease-in-out infinite}
 
 .lazy-map{display:grid;place-items:center;width:100%;height:clamp(245px,55vw,330px);border-radius:12px;background:#101c25}
 .lazy-map iframe{width:100%;height:100%;border:0;border-radius:inherit}.lazy-map button{font:inherit;min-height:44px;padding:.6rem 1rem;border:1px solid #68baca;border-radius:10px;color:#eaffff;background:#144354;cursor:pointer}
+
+#site-manual-posts{display:grid;gap:12px;margin:0 0 14px}.site-post time{color:#a6faff;font-size:.88rem}.site-post h3{margin:.2rem 0}.site-post p{white-space:pre-wrap;overflow-wrap:anywhere}
 </style><meta name="site-build" content="{{ site.time | date: '%s' }}"><script>(() => {
   const loaded = Number(document.querySelector('meta[name="site-build"]')?.content);
   const marker = '__site_fresh', stateKey = 'freeman-page-autorefresh-v2';
@@ -171,7 +173,7 @@ animation:quickNeonSweep 6s ease-in-out infinite}
 <p class="diary-static-text">{{ safe_text }}</p>
 </article>
 {% else %}<p>Здесь будут мои новые истории и мысли.</p>{% endfor %}
-</div><blockquote class="quote">Я не следую чужому сценарию. Я пишу свою историю.</blockquote></section><section id="vk-posts" aria-labelledby="vk-posts-title"><h2 id="vk-posts-title">Посты <span class="accent">из ВКонтакте</span></h2><div class="card"><p id="vk-feed-status" role="status">Проверяем, есть ли новые публикации…</p><noscript><p>Посты можно открыть по ссылке на страницу ВК.</p></noscript><a class="vk-link" href="https://vk.com/sposedko" target="_blank" rel="noopener noreferrer">Открыть страницу ВК ↗</a></div><div id="vk-feed-list"></div></section><section id="music"><h2>Моя <span class="accent">музыка</span></h2><div class="card"><h3 id="trackTitle">Неоновая ночь</h3><p class="music-note" id="track-note">Оригинальный электронный инструментал · 21 сек.</p><audio controls preload="none" aria-labelledby="trackTitle" style="display:block;width:100%;max-width:480px;margin:12px 0 16px"><source src="assets/neon-night.mp3" type="audio/mpeg"><a href="assets/neon-night.mp3">Открыть MP3</a></audio><a id="cms-playlist" class="vk-link" href="https://vk.ru/audio?z=audio_playlist548800817_17/64fb7e3a1fc2d063f4" target="_blank" rel="noopener noreferrer">Слушать мой плейлист в VK ↗</a></div></section><section id="site-stats"><h2>Статистика <span class="accent">сайта</span></h2><div class="card"><h3>Всего просмотров</h3><p><output id="view-count" aria-live="polite">Подключаемся…</output><span id="view-count-status" class="music-note" style="display:block"></span></p><p class="music-note">Счётчик считает открытия с момента перехода на Supabase. Повторные открытия могут учитываться.</p><noscript><p class="music-note">Для счётчика просмотров нужен JavaScript.</p></noscript></div><div class="card" style="margin-top:12px"><h3>Сейчас на сайте</h3><p><output id="online-count" aria-live="polite" data-realtime-url="https://verbdiztsyltevzshobd.supabase.co/realtime/v1" data-publishable-key="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb" style="font-size:2rem;font-weight:800;color:#7de8ff">Недоступно</output></p><p class="music-note">Активные вкладки, а не уникальные люди. Число меняется без перезагрузки. В счётчик передаётся только признак открытой активной вкладки; соединение обслуживает <a href="https://supabase.com/privacy" rel="noopener noreferrer" referrerpolicy="no-referrer">Supabase</a>.</p></div></section><section id="goals"><h2>Мои <span class="accent">цели</span></h2><div class="card" id="goalsText">{{ site.data.content.goals | escape }}</div></section>
+</div><blockquote class="quote">Я не следую чужому сценарию. Я пишу свою историю.</blockquote></section><section id="vk-posts" aria-labelledby="vk-posts-title"><h2 id="vk-posts-title">Мои <span class="accent">посты</span></h2><div id="site-manual-posts" aria-label="Посты автора" hidden></div><div class="card"><h3>Из ВКонтакте</h3><p id="vk-feed-status" role="status">Проверяем, есть ли новые публикации…</p><noscript><p>Посты можно открыть по ссылке на страницу ВК.</p></noscript><a id="cms-vk-feed-link" class="vk-link" href="https://vk.com/sposedko" target="_blank" rel="noopener noreferrer">Открыть страницу ВК ↗</a></div><div id="vk-feed-list"></div></section><section id="music"><h2>Моя <span class="accent">музыка</span></h2><div class="card"><h3 id="trackTitle">Неоновая ночь</h3><p class="music-note" id="track-note">Оригинальный электронный инструментал · 21 сек.</p><audio controls preload="none" aria-labelledby="trackTitle" style="display:block;width:100%;max-width:480px;margin:12px 0 16px"><source src="assets/neon-night.mp3" type="audio/mpeg"><a href="assets/neon-night.mp3">Открыть MP3</a></audio><a id="cms-playlist" class="vk-link" href="https://vk.ru/audio?z=audio_playlist548800817_17/64fb7e3a1fc2d063f4" target="_blank" rel="noopener noreferrer">Слушать мой плейлист в VK ↗</a></div></section><section id="site-stats"><h2>Статистика <span class="accent">сайта</span></h2><div class="card"><h3>Всего просмотров</h3><p><output id="view-count" aria-live="polite">Подключаемся…</output><span id="view-count-status" class="music-note" style="display:block"></span></p><p class="music-note">Счётчик считает открытия с момента перехода на Supabase. Повторные открытия могут учитываться.</p><noscript><p class="music-note">Для счётчика просмотров нужен JavaScript.</p></noscript></div><div class="card" style="margin-top:12px"><h3>Сейчас на сайте</h3><p><output id="online-count" aria-live="polite" data-realtime-url="https://verbdiztsyltevzshobd.supabase.co/realtime/v1" data-publishable-key="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb" style="font-size:2rem;font-weight:800;color:#7de8ff">Недоступно</output></p><p class="music-note">Активные вкладки, а не уникальные люди. Число меняется без перезагрузки. В счётчик передаётся только признак открытой активной вкладки; соединение обслуживает <a href="https://supabase.com/privacy" rel="noopener noreferrer" referrerpolicy="no-referrer">Supabase</a>.</p></div></section><section id="goals"><h2>Мои <span class="accent">цели</span></h2><div class="card" id="goalsText">{{ site.data.content.goals | escape }}</div></section>
 <section id="contact"><h2>Связаться <span class="accent">со мной</span></h2><a id="cms-vk" class="vk-link" href="https://vk.com/sposedko" target="_blank" rel="noopener noreferrer" aria-label="Открыть мой ВКонтакте"><span class="social-icon social-icon--vk" aria-hidden="true"><img src="assets/social-vk.svg" alt="" width="28" height="28" decoding="async"></span>Мой ВКонтакте ↗</a> <a id="cms-tiktok" class="vk-link" href="https://www.tiktok.com/@mr_freeman869" target="_blank" rel="noopener noreferrer"><span class="social-icon social-icon--tiktok" aria-hidden="true"><img src="assets/social-tiktok.png" alt="" width="28" height="28" decoding="async"></span>Мой TikTok ↗</a></section></main>
 <footer>© <span id="year"></span> <span id="site-footer-title">Жизнь от Mr. Freeman</span> · <span id="updated">Данные сайта</span></footer>
 <script>
@@ -188,14 +190,29 @@ function setContact(id,value,domains){const el=$(id);if(!el||typeof value!=="str
  if(!value){el.hidden=true;return;}
  try{const u=new URL(value);if(u.protocol!=="https:"||!domains.includes(u.hostname)||u.username||u.password||u.port)return;el.href=u.href;el.hidden=false;}catch{}
 }
+function renderManualPosts(posts){
+ const list=$('site-manual-posts');if(!list||!Array.isArray(posts))return;
+ list.replaceChildren(...posts.filter(p=>p&&typeof p.title==='string'&&typeof p.text==='string').map(p=>{
+  const article=document.createElement('article');article.className='card site-post';
+  if(typeof p.id==='string'&&/^post-[0-9a-f-]{36}$/.test(p.id))article.id=p.id;
+  const title=document.createElement('h3');title.textContent=p.title;
+  const date=document.createElement('time');date.textContent=p.date||'';
+  const body=document.createElement('p');body.textContent=p.text;
+  article.append(date,title,body);
+  if(p.link)try{const url=new URL(p.link);if(url.protocol==='https:'&&!url.username&&!url.password&&!url.port){const a=document.createElement('a');a.className='vk-link';a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Открыть ссылку ↗';article.append(a);}}catch{}
+  return article;
+ }));
+ list.hidden=!list.children.length;
+}
 function useCMS(data){
+ renderManualPosts(data.posts||[]);
  if(typeof data.title==="string"&&data.title.trim()){
   if(data.title!=="Жизнь от Mr. Freeman"||$('site-heading').textContent!==data.title)$('site-heading').textContent=data.title;
   document.title=data.title;safeText('site-footer-title',data.title);
  }
  safeText('trackTitle',data.trackTitle);if(typeof data.trackNote==="string")$('track-note').textContent=data.trackNote;
  const vk=["vk.com","www.vk.com","vk.ru","www.vk.ru"];
- setContact('cms-vk',data.vk,vk);setContact('cms-playlist',data.vkPlaylistUrl,vk);
+ setContact('cms-vk',data.vk,vk);setContact('cms-vk-feed-link',data.vk,vk);setContact('cms-playlist',data.vkPlaylistUrl,vk);
  setContact('cms-tiktok',data.tiktok,["tiktok.com","www.tiktok.com"]);
  if(data.sections&&typeof data.sections==="object"){
   for(const id of ["about","life","gallery","diary","vk-posts","music","irkutsk","goals","contact","site-stats","emblem-video"]){
