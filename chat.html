@@ -1,0 +1,48 @@
+---
+layout: null
+---
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#080f0a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://verbdiztsyltevzshobd.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Общий чат • MR. FREEMAN</title>
+<link rel="stylesheet" href="assets/site-chat.css?v={{ site.time | date: '%s' }}">
+<link rel="preconnect" href="https://verbdiztsyltevzshobd.supabase.co" crossorigin>
+<script defer src="assets/session-vault.js?v={{ site.time | date: '%s' }}"></script>
+<script defer src="assets/session-clock.js?v={{ site.time | date: '%s' }}"></script>
+<script defer src="assets/site-chat.js?v={{ site.time | date: '%s' }}"></script>
+</head>
+<body>
+<header class="site-chat-top"><a href="./" aria-label="На главную MR. FREEMAN"><img src="assets/emblem.webp" width="42" height="42" alt=""><span>MR. FREEMAN</span></a><a id="chat-account" href="team.html">Мой аккаунт</a></header>
+<main>
+<p class="eyebrow">Личный сайт</p><h1>Общий чат</h1>
+<p class="chat-intro">Место для общения тех, кто вошёл в аккаунт.</p>
+<p id="chat-status" role="status">Проверяем вход…</p>
+<section id="chat-signin" class="panel" hidden aria-labelledby="chat-signin-title">
+<h2 id="chat-signin-title">Войди в аккаунт</h2><p>Сообщения видны только после входа. После входа открой «Чат» с главной.</p>
+<div class="links"><a class="button" href="team.html">Мой аккаунт</a><a class="button secondary" href="admin.html?mode=owner">Вход владельца</a></div>
+</section>
+<section id="chat-unavailable" class="panel" hidden aria-labelledby="chat-unavailable-title">
+<h2 id="chat-unavailable-title">Чат пока недоступен</h2><p id="chat-unavailable-reason"></p><button type="button" id="chat-retry">Проверить ещё раз</button>
+</section>
+<section id="chat-room" class="panel" hidden aria-labelledby="chat-room-title">
+<div class="bar"><h2 id="chat-room-title">Сообщения</h2><button type="button" class="secondary" id="chat-refresh">Обновить</button></div>
+<p id="chat-account-label" class="muted"></p><p id="chat-session-clock" class="muted" hidden></p>
+<ol id="chat-messages" tabindex="0" aria-label="Последние сообщения"></ol><p id="chat-empty" hidden>Здесь пока тихо. Можно написать первым.</p>
+<form id="chat-form" autocomplete="off">
+<label for="chat-text">Сообщение</label>
+<textarea id="chat-text" rows="3" minlength="1" maxlength="600" required aria-describedby="chat-counter" placeholder="Напиши сообщение. Для упоминания начни с @." disabled></textarea>
+<div id="chat-suggestions" class="suggestions" role="group" aria-label="Варианты упоминания" hidden></div>
+<div class="bar chat-compose"><span id="chat-counter">0 / 600</span><button id="chat-send" type="submit" disabled>Отправить</button></div>
+</form>
+<p id="chat-action" role="status"></p>
+</section>
+<noscript><p>Для работы чата включи JavaScript.</p></noscript>
+</main>
+</body>
+</html>
