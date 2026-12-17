@@ -283,6 +283,11 @@ const form=$("team-form"),work=$("team-work"),status=$("team-status"),area=$("te
 const passwordTools=window.FreemanPasswords?.mount($("team-refresh-challenge"),$("team-password"),$("team-new-confirm"));
 const ownerLink=$("team-owner-login"),ownerTip=$("team-owner-tip");
 const ownerPage=new URL("admin.html",location.href);
+ownerPage.searchParams.set("mode","owner");
+const helperPage=new URL("admin.html",location.href);
+helperPage.searchParams.set("mode","helper");
+if(Number.isSafeInteger(sourceBuild)&&sourceBuild>0)helperPage.searchParams.set("v",String(sourceBuild));
+if($("team-open-admin"))$("team-open-admin").href=helperPage.href;
 if(Number.isSafeInteger(sourceBuild)&&sourceBuild>0)ownerPage.searchParams.set("v",String(sourceBuild));
 if(ownerLink)ownerLink.href=ownerPage.href;
 const reservedOwner=()=>($("team-login")?.value||"").trim().toLowerCase()==="mrfreeman";
@@ -376,6 +381,7 @@ async function dashboard(){
   applyNameStyle($("team-profile"),adminNameRole(account),account.admin_color);
 
   const rights=new Set(permissions(account));
+  if($("team-admin-shortcut"))$("team-admin-shortcut").hidden=helperMode||rights.size===0;
   $("team-role").textContent=(account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roleLabel(account)+"."))+(account.pending_role?(" Новые права: "+roleLabel(account,true)+". Для активации нужен одноразовый код от Сергея."):"");
   $("team-activate").hidden=!account.pending_role;
   if(rights.has("draft")||rights.has("publish")){

@@ -32,6 +32,13 @@
   }
   function draw(mode) {
     if (exit) exit.hidden = !mode;
+    const brand=document.querySelector("a.brand-admin");
+    if(brand){
+      const panel=new URL("admin.html",location.href);
+      if(mode==="team")panel.searchParams.set("mode","helper");
+      if(/^\d+$/.test(version||""))panel.searchParams.set("v",version);
+      brand.href=panel.href;
+    }
     for (const a of links) {
       const url = new URL(mode === "owner" ? "admin.html" : "team.html", location.href);
       if (/^\d+$/.test(version || "")) url.searchParams.set("v", version);

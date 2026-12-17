@@ -1,5 +1,17 @@
 (()=>{"use strict";
-if(new URLSearchParams(location.search).get("mode")==="helper")return;
+const requested=new URL(location.href);
+const requestedMode=requested.searchParams.get("mode");
+if(requestedMode==="helper")return;
+function hasStoredSession(storage,key){
+ try{return /^[a-f0-9]{64}$/.test(window[storage].getItem(key)||"");}catch{return false;}
+}
+// A reader/administrator already signed in uses the same team session, never the owner's.
+if(!requestedMode&&!requested.searchParams.has("logout")&&!hasStoredSession("sessionStorage","freeman-owner-admin-window-v1")&&
+ (hasStoredSession("sessionStorage","freeman-team-session-v1")||hasStoredSession("localStorage","freeman-team-session-v1"))){
+ document.getElementById("owner-workspace").hidden=true;
+ requested.searchParams.set("mode","helper");
+ location.replace(requested.href);return;
+}
 const by=id=>document.getElementById(id);
 const form=by("login-form"), loginName=by("login-name"), pass=by("password"), code=by("setup-code"), loginStatus=by("login-status"), select=by("entries"), list=by("rows"), result=by("result"), more=by("more");
 const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/diary-moderation";
