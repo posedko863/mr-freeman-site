@@ -3,7 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-permissions: {}
+permissions:
+  actions: read
 concurrency:
   group: live-site-health-${{ github.ref }}
   cancel-in-progress: true
@@ -15,19 +16,26 @@ jobs:
     steps:
       - name: Дождаться публикации и проверить сайт
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'PY'
           import json, os, re, time
           from concurrent.futures import ThreadPoolExecutor
           from urllib.parse import urlencode
+          from urllib.error import HTTPError
           from urllib.request import Request, urlopen
 
           site = 'https://posedko863.github.io/mr-freeman-site/'
           api = 'https://api.github.com/repos/posedko863/mr-freeman-site/actions/runs'
           sha = os.environ['GITHUB_SHA']
           run_query = urlencode({'head_sha': sha, 'branch': 'main', 'per_page': 20})
-          def get(url):
-              with urlopen(Request(url, headers={'User-Agent':'mr-freeman-site-health'}), timeout=10) as r:
+          def get(url, *, actions_api=False):
+              headers = {'User-Agent': 'mr-freeman-site-health'}
+              if actions_api:
+                  headers.update({'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                                  'Accept': 'application/vnd.github+json'})
+              with urlopen(Request(url, headers=headers), timeout=10) as r:
                   return r.read(), r.headers.get_content_type()
 
           def check():
@@ -59,19 +67,39 @@ jobs:
           end = time.monotonic() + 240
           reason = 'GitHub Pages ещё не опубликовал этот коммит'
           while time.monotonic() < end:
+              delay = 12
+              phase = 'GitHub Actions API'
               try:
-                  runs = json.loads(get(api + '?' + run_query)[0])['workflow_runs']
+                  runs = json.loads(get(api + '?' + run_query, actions_api=True)[0])['workflow_runs']
                   pages = [r for r in runs if r.get('name') == 'pages build and deployment' and r.get('head_sha') == sha]
                   if pages and pages[0].get('status') == 'completed':
                       if pages[0].get('conclusion') != 'success':
                           raise SystemExit('Публикация GitHub Pages завершилась неудачно: ' + str(pages[0].get('html_url')))
+                      phase = 'GitHub Pages'
                       check()
                       print('Проверка пройдена: главная, 12 миниатюр и оригиналов, HTML и JSON дневника.')
                       break
+              except HTTPError as err:
+                  reason = f'{phase}: HTTP {err.code}'
+                  remaining = err.headers.get('X-RateLimit-Remaining')
+                  retry_after = err.headers.get('Retry-After', '')
+                  limited = err.code == 429 or (err.code == 403 and
+                            (remaining == '0' or retry_after or 'rate limit' in str(err.reason).lower()))
+                  if limited:
+                      reset = err.headers.get('X-RateLimit-Reset', '')
+                      delay = max(60, int(retry_after) if retry_after.isdecimal() else 0,
+                                  max(0, int(reset) - int(time.time()) + 1)
+                                  if remaining == '0' and reset.isdecimal() else 0)
+                      reason += ' — лимит запросов'
+                  elif err.code == 403 and phase == 'GitHub Actions API':
+                      raise SystemExit(reason + ' — нет доступа к проверке публикации')
+                  print(reason, flush=True)
               except Exception as err:
-                  reason = str(err)
+                  reason = f'{phase}: {err}'
                   print('Повтор после задержки: ' + reason, flush=True)
-              time.sleep(12)
+              if time.monotonic() + delay >= end:
+                  break
+              time.sleep(delay)
           else:
               raise SystemExit('Проверка сайта не пройдена: ' + reason)
           PY
