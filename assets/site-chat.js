@@ -14,6 +14,76 @@
  const unreadUI=window.FreemanChatUnread?.create(list);
  const commandButton=by("chat-command-button"),commandMenu=by("chat-command-menu"),commandChoices=by("chat-command-choices"),
  commandEntry=by("chat-command-entry"),commandInput=by("chat-command-text"),commandApply=by("chat-command-apply"),commandHelp=by("chat-command-help"),commandStatus=by("chat-command-status");
+ let editRequest=null,editChecked=0,editStamp="",editMarks=new Set(),editDialog=null;
+ async function editApi(current,query,payload,signal){
+  const headers={apikey,[current.mode==="owner"?"x-moderator-key":"x-team-token"]:current.token};
+  if(payload)headers["Content-Type"]="application/json";
+  return fetch(endpoint+"-edits"+(query?"?"+new URLSearchParams(query):""),{method:payload?"POST":"GET",headers,signal,
+   body:payload?JSON.stringify(payload):undefined,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
+ }
+ function paintEditMarks(){
+  for(const [id,{el:row}] of renderedRows){
+   const badge=row.querySelector("[data-chat-edited]");
+   if(badge)badge.hidden=!editMarks.has(id);
+  }
+ }
+ function clearEditState(){
+  editRequest?.abort();editRequest=null;editChecked=0;editStamp="";editMarks.clear();editDialog?.close();
+ }
+ function readEditMarks(rows){
+  const texts=rows.filter(r=>!r.voice&&!r.deleted_by_author).slice(-50),ids=texts.map(r=>r.id).filter(replyId),current=auth;
+  if(!ids.length||!current||document.hidden)return;
+  const key=JSON.stringify(texts.map(r=>[r.id,r.text]));
+  if(key===editStamp&&(editRequest||Date.now()-editChecked<15000))return;
+  editRequest?.abort();const c=new AbortController();editRequest=c;editStamp=key;
+  const timer=setTimeout(()=>c.abort(),5000);
+  void (async()=>{
+   try{
+    const r=await editApi(current,{ids:ids.join(",")},null,c.signal);
+    if(!r.ok)return;
+    const data=await r.json();if(c.signal.aborted||!same(auth,current)||!Array.isArray(data.edits))return;
+    const allowed=new Set(ids);editMarks=new Set(data.edits.filter(id=>allowed.has(id)));
+    editChecked=Date.now();paintEditMarks();
+   }catch{}finally{clearTimeout(timer);if(editRequest===c)editRequest=null;}
+  })();
+ }
+ function showEditor(row,trigger){
+  const current=auth;
+  if(!current||!valid||!canSend||!canContinue(current)||editDialog||row.voice||row.deleted_by_author||!row.can_delete_own)return;
+  const dialog=el("dialog");dialog.className="chat-edit-dialog";dialog.setAttribute("aria-labelledby","chat-edit-title");
+  if(typeof dialog.showModal!=="function"){action.textContent="Для редактирования открой чат в современном браузере.";return;}
+  const title=el("h2","Редактировать сообщение");title.id="chat-edit-title";
+  const input=el("textarea");input.value=row.text;input.maxLength=600;input.rows=4;input.setAttribute("aria-label","Текст сообщения");
+  const result=el("p");result.className="chat-edit-feedback";result.setAttribute("role","status");
+  const buttons=el("div");buttons.className="chat-delete-actions";
+  let busy=false,changed=false,controller=null;
+  const cancel=mini("Отмена",()=>dialog.close());
+  const save=mini("Сохранить",async()=>{
+   const value=input.value.replace(/\r\n?/g,"\n").trim();
+   if(busy||!value||value===row.text||!canContinue(current))return;
+   busy=true;input.disabled=true;save.disabled=true;result.textContent="Сохраняем…";controller=new AbortController();
+   const timeout=setTimeout(()=>controller.abort(),8000);
+   try{
+    const response=await editApi(current,null,{id:row.id,before:row.text,text:value},controller.signal);
+    if(!dialog.open||!canContinue(current))return;
+    if(response.ok){
+     const data=await response.json().catch(()=>({}));
+     if(!dialog.open||!same(auth,current))return;
+     if(data.edited===true){editMarks.add(row.id);paintEditMarks();}
+     editRequest?.abort();editRequest=null;editChecked=0;changed=true;dialog.close();return;
+    }
+    if(response.status===401){gate("Сеанс закончился. Войди снова.",true);return;}
+    result.textContent=response.status===409?"Сообщение уже изменилось. Закрой окно и открой его заново.":response.status===404?"Это сообщение больше нельзя редактировать.":response.status===403?"Сейчас редактирование недоступно.":response.status===422?"Проверь текст: он не должен быть пустым или начинаться с команды.":"Не удалось сохранить. Попробуй ещё раз.";
+    if(response.status===409||response.status===404)requestRefresh();
+   }catch{if(dialog.open)result.textContent="Не удалось подтвердить сохранение. Обнови чат перед повтором.";}
+   finally{clearTimeout(timeout);busy=false;if(dialog.open){input.disabled=false;validate();}}
+  });
+  function validate(){const v=input.value.trim();save.disabled=busy||!v||v===row.text||[...v].length>600;}
+  input.addEventListener("input",validate);
+  buttons.append(cancel,save);dialog.append(title,input,result,buttons);document.body.append(dialog);editDialog=dialog;validate();
+  dialog.addEventListener("close",()=>{controller?.abort();editDialog=null;dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});if(changed&&same(auth,current))requestRefresh();},{once:true});
+  try{dialog.showModal();input.focus();input.setSelectionRange(input.value.length,input.value.length);}catch{editDialog=null;dialog.remove();action.textContent="Не удалось открыть редактирование.";}
+ }
  let staffCommands=[],chosenCommand="";
  function closeCommands(restoreFocus=false,discard=false){
   commandMenu.hidden=true;commandButton.setAttribute("aria-expanded","false");
@@ -233,8 +303,8 @@
   if(fetching||posting){refreshPending=true;return;}
   refreshPending=false;void load();
  }
- function clearMessages(){unreadUI?.reset();clearReplies();voiceUI?.cleanup();showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];mentionNames.clear();action.textContent="";clearMentions();valid=false;canSend=false;}
- function controls(){if(!valid||!canSend)stopTyping();send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;for(const b of list.querySelectorAll("[data-chat-reply]"))b.disabled=!valid||!canSend||posting;voiceUI?.sync();}
+ function clearMessages(){clearEditState();unreadUI?.reset();clearReplies();voiceUI?.cleanup();showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];mentionNames.clear();action.textContent="";clearMentions();valid=false;canSend=false;}
+ function controls(){if(!valid||!canSend)stopTyping();send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;for(const b of list.querySelectorAll("[data-chat-reply],[data-chat-edit]"))b.disabled=!valid||!canSend||posting;voiceUI?.sync();}
  function gate(reason="",revoke=false){
   document.getElementById("chat-delete-dialog")?.close();
   const old=auth;
@@ -462,6 +532,13 @@
   if(row.handle){li.dataset.presenceHandle=row.handle.toLowerCase();const badge=el("span","В сети");badge.className="presence-badge";badge.hidden=true;meta.append(badge);}
   if(row.handle.toLowerCase()===me.handle.toLowerCase()&&row.handle){const own=el("span","Вы");own.className="own";meta.append(own);}
   const date=timeLabel(row.created_at);if(date){const stamp=el("time",date);stamp.dateTime=String(row.created_at);meta.append(stamp);}
+  if(!row.deleted_by_author&&!row.voice){
+   const badge=el("small","Изменено");badge.dataset.chatEdited="";badge.hidden=!editMarks.has(row.id);meta.append(badge);
+   if(row.can_delete_own&&row.handle&&row.handle.toLowerCase()===me.handle.toLowerCase()){
+    const change=mini("Изменить",()=>showEditor(row,change));change.dataset.chatEdit="";
+    change.setAttribute("aria-label","Изменить своё сообщение");change.disabled=!valid||!canSend||posting;meta.append(change);
+   }
+  }
   if(row.can_delete_own&&row.handle&&row.handle.toLowerCase()===me.handle.toLowerCase()){
    const erase=mini("Удалить",async()=>{
     const current=auth;if(!current||posting||!valid||!canContinue(current)||!erase.isConnected)return;
@@ -520,6 +597,7 @@
      if(mode)restoreFocus=Array.from(updated.querySelectorAll("[data-duration]:not([hidden])")).find(x=>x.dataset.duration===mode)||null;
      else if(oldFocus.matches("button.nick"))restoreFocus=updated.querySelector("button.nick");
      else if(oldFocus.matches("[data-chat-reply]"))restoreFocus=updated.querySelector("[data-chat-reply]");
+     else if(oldFocus.matches("[data-chat-edit]"))restoreFocus=updated.querySelector("[data-chat-edit]");
      else if(oldFocus.matches("[data-delete-own]"))restoreFocus=updated.querySelector("[data-delete-own], .chat-author-deleted");
     }
     if(element){
@@ -551,7 +629,7 @@
    const target=renderedRows.get(linkedMessage).el;linkedMessage=null;
    target.classList.add("freeman-linked-message");target.scrollIntoView({block:"center"});
   }
-  drawReplyLinks();readReplyLinks(rows);
+  drawReplyLinks();readReplyLinks(rows);paintEditMarks();readEditMarks(rows);
   unreadUI?.draw(auth?"freeman-chat-read-v1:"+auth.mode+":"+me.handle.toLowerCase():"",rows,{preferLink});
   if(!suggestions.hidden)updateMentions();
  }
