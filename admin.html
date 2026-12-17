@@ -23,6 +23,12 @@ layout: null
 <label id="recovery-result" hidden>Одноразовый код<input id="recovery-value" type="text" readonly autocomplete="off" spellcheck="false"></label>
 <button id="recovery-copy" class="secondary" type="button" hidden>Скопировать код</button><p id="recovery-status" role="status" aria-live="polite"></p></form></section>
 <section id="site-editor" class="panel" hidden><h2>Содержимое сайта</h2><p>Черновик виден только тебе. На сайте изменения появятся после публикации.</p>
+<details id="backup-panel"><summary>Резервные копии</summary>
+<p>Сохраняются тексты, черновики, комментарии и расписание. Пароли, ключи и файлы фотографий не входят.</p>
+<label>Копия<select id="backup-date"><option value="">Свежая, на сейчас</option></select></label>
+<button id="backup-prepare" class="secondary" type="button">Подготовить бэкап</button>
+<p id="backup-status" role="status" aria-live="polite"></p>
+<p><a id="backup-download" hidden download>Скачать файл</a></p></details>
 <p id="editor-status" role="status" aria-live="polite"></p><button id="editor-fetch" type="button" class="secondary">Загрузить редактор</button><div id="editor-fields"></div>
 <div id="editor-actions" class="editor-actions" hidden><button id="editor-save" type="button" class="secondary">Сохранить черновик</button><button id="editor-publish" type="button">Опубликовать</button><button id="editor-rollback" type="button" class="secondary">Вернуть прошлую версию</button></div></section>
 <section id="moderation" class="panel" hidden><h2>Комментарии</h2>

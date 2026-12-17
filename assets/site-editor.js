@@ -32,6 +32,56 @@ window.makeFreemanEditor=({getToken,authLost})=>{
  const fields=by("editor-fields"),status=by("editor-status"),actions=by("editor-actions"),get=by("editor-fetch"),save=by("editor-save"),publish=by("editor-publish"),rollback=by("editor-rollback");
  let state=null,working=false,dirty=false,generation=0;
  const previews=new Map();
+ const backupPanel=by("backup-panel"),backupDate=by("backup-date"),backupPrepare=by("backup-prepare"),backupStatus=by("backup-status"),backupDownload=by("backup-download");
+ let backupURL="",backupSeq=0,backupReady=false,backupBusy=false;
+ function forgetDownload(){
+  if(backupURL)URL.revokeObjectURL(backupURL);
+  backupURL="";backupDownload.removeAttribute("href");backupDownload.hidden=true;
+ }
+ async function loadBackup(action,date){
+  const q=new URLSearchParams({action});if(date)q.set("date",date);
+  const res=await fetch(endpoint+"?"+q.toString(),{headers:{apikey:key,"x-moderator-key":getToken()},cache:"no-store",credentials:"omit"});
+  if(!res.ok){const e=Error("Backup unavailable");e.status=res.status;throw e;}return res.json();
+ }
+ async function backupChoices(){
+  if(!getToken()||backupReady)return;
+  const run=backupSeq;
+  try{
+   const {copies}=await loadBackup("backup-list");
+   if(run!==backupSeq||!getToken())return;
+   const current=backupDate.value;
+   for(const opt of Array.from(backupDate.options).slice(1))opt.remove();
+   for(const item of copies){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(item.date||""))continue;
+    const opt=el("option",item.date.split("-").reverse().join("."));opt.value=item.date;backupDate.append(opt);
+   }
+   if(current)backupDate.value=current;
+   backupReady=true;
+  }catch(e){if(run!==backupSeq)return;if(e.status===401)authLost();else backupStatus.textContent="Список сохранённых копий недоступен. Можно подготовить свежую.";}
+ }
+ backupPanel.addEventListener("toggle",()=>{if(backupPanel.open)void backupChoices();else{forgetDownload();backupStatus.textContent="";}});
+ backupDate.onchange=()=>{forgetDownload();backupStatus.textContent="";};
+ backupPrepare.onclick=async ()=>{
+  if(!getToken()||backupBusy)return;
+  forgetDownload();backupBusy=true;backupPrepare.disabled=true;backupStatus.textContent="Готовлю файл…";
+  const run=++backupSeq,date=backupDate.value;backupDate.disabled=true;
+  try{
+   const {snapshot}=await loadBackup("backup-export",date);
+   if(run!==backupSeq||!getToken()||!backupPanel.open)return;
+   if(snapshot?.format!=="mr-freeman-content-backup-v1"||!snapshot.content||!Array.isArray(snapshot.comments))throw Error("Format");
+   const blob=new Blob([JSON.stringify(snapshot,null,2)+"\n"],{type:"application/json"});
+   const filename="mr-freeman-backup-"+(date||String(snapshot.created_at||"").slice(0,10)||"current")+".json";
+   backupURL=URL.createObjectURL(blob);backupDownload.href=backupURL;backupDownload.download=filename;backupDownload.hidden=false;
+   backupStatus.textContent="Копия готова. Нажми «Скачать файл» и сохрани её в надёжном месте.";
+  }catch(e){if(run!==backupSeq)return;if(e.status===401)authLost();else backupStatus.textContent=e.status===404?"Эта копия уже недоступна. Выбери свежую.":"Не удалось подготовить файл. Попробуй ещё раз.";}
+  finally{if(run===backupSeq){backupBusy=false;backupPrepare.disabled=false;backupDate.disabled=false;}}
+ };
+ function clearBackup(){
+  backupSeq++;backupReady=false;backupBusy=false;
+  backupPanel.open=false;forgetDownload();backupStatus.textContent="";
+  backupDate.value="";backupPrepare.disabled=false;backupDate.disabled=false;
+  for(const opt of Array.from(backupDate.options).slice(1))opt.remove();
+ }
  const draft=()=>state.draft;
  function buttons(){
   get.disabled=working;const photoPick=fields.querySelector('input[type="file"]');if(photoPick)photoPick.disabled=working;save.disabled=working||!state||!dirty;
@@ -205,6 +255,6 @@ window.makeFreemanEditor=({getToken,authLost})=>{
  }
  get.onclick=()=>load(true);save.onclick=()=>write("draft");publish.onclick=()=>write("publish");rollback.onclick=()=>write("rollback");
  window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue="";}});
- return {open:()=>load(),clear:()=>{generation++;state=null;dirty=false;working=false;for(const path of previews.values())URL.revokeObjectURL(path);previews.clear();fields.replaceChildren();actions.hidden=true;status.textContent="";buttons();}};
+ return {open:()=>load(),clear:()=>{generation++;clearBackup();state=null;dirty=false;working=false;for(const path of previews.values())URL.revokeObjectURL(path);previews.clear();fields.replaceChildren();actions.hidden=true;status.textContent="";buttons();}};
 };
 })();
