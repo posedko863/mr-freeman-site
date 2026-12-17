@@ -49,3 +49,13 @@
 :root[data-visitor-theme="light"] .fio-document h1.fio-list-title{color:#ab1533;text-shadow:0 0 .4em #ff485364}
 @media(forced-colors:active){.fio-document h1.fio-list-title{text-shadow:none}}
 .fio-document footer .fio-version{text-align:center;margin-top:.45rem}
+
+/* Red shimmer applies only to the document heading, never its green numbering. */
+.fio-document h1.fio-list-title{--fio-title-a:#ff606d;--fio-title-b:#ffc0c4;--fio-title-c:#ff4f61;--fio-title-glow:#ff375872}
+:root[data-visitor-theme="light"] .fio-document h1.fio-list-title{--fio-title-a:#ab1533;--fio-title-b:#c12031;--fio-title-c:#881a2d;--fio-title-glow:#ff485356}
+@supports ((-webkit-background-clip:text) or (background-clip:text)){
+ .fio-document h1.fio-list-title{width:fit-content;max-width:100%;background-image:linear-gradient(105deg,var(--fio-title-a) 15%,var(--fio-title-b) 34%,var(--fio-title-c) 53%,var(--fio-title-a) 72%);background-size:215% 100%;background-position:100% 50%;background-clip:text;-webkit-background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 .29em var(--fio-title-glow));animation:fio-title-shimmer 4.6s ease-in-out 1 both}
+}
+@keyframes fio-title-shimmer{from{background-position:100% 50%}to{background-position:0% 50%}}
+@media(prefers-reduced-motion:reduce){.fio-document h1.fio-list-title{animation:none}}
+@media(forced-colors:active){.fio-document h1.fio-list-title{animation:none;filter:none;color:CanvasText;background:none}}
