@@ -233,7 +233,7 @@
  }
  function messageFrom(data){
   if(!patterns.id.test(data?.id||"")||typeof data?.text!=="string"||typeof data?.name!=="string")return null;
-  return {id:String(data.id),text:data.text.slice(0,600),name:data.name.slice(0,100),handle:patterns.handle.test(data.handle||"")?data.handle:"",kind:["owner","admin","member"].includes(data.kind)?data.kind:"member",level:/^(?:[1-4]|М|И)$/.test(String(data.level))?String(data.level):"",color:palette.has(data.color)?data.color:"",created_at:data.created_at,can_mute:data.can_mute===true,can_ban:data.can_ban===true,can_remove:data.can_remove===true,can_remove_timed:data.can_remove_timed!==false,can_remove_permanent:data.can_remove_permanent===true,can_mute_permanent:data.can_mute_permanent===true};
+  return {id:String(data.id),text:data.text.slice(0,600),name:data.name.slice(0,100),handle:patterns.handle.test(data.handle||"")?data.handle:"",kind:["owner","admin","member"].includes(data.kind)?data.kind:"member",level:/^(?:[1-4]|М|И)$/.test(String(data.level))?String(data.level):"",color:palette.has(data.color)?data.color:"",created_at:data.created_at,deleted_by_author:data.deleted_by_author===true,can_delete_own:data.can_delete_own===true&&data.deleted_by_author!==true,can_mute:data.can_mute===true,can_ban:data.can_ban===true,can_remove:data.can_remove===true,can_remove_timed:data.can_remove_timed!==false,can_remove_permanent:data.can_remove_permanent===true,can_mute_permanent:data.can_mute_permanent===true};
  }
  const siteLevels={
   pending:"0 · Без прав админки",draft:"1 · Автор",draft_moderation:"2 · Редактор",
@@ -429,7 +429,7 @@
  function messageElement(row,me,remembered){
   const li=el("li");li.className="chat-message";li.dataset.messageId=row.id;
   const meta=el("div");meta.className="meta";
-  const menu=buildMenu(row,me,remembered);
+  const menu=row.deleted_by_author?null:buildMenu(row,me,remembered);
   const nick=el(menu?"button":"strong",row.name);nick.className="nick";nick.dataset.kind=row.kind;if(row.kind==="admin"&&row.color)nick.dataset.color=row.color;meta.append(nick);
   if(menu){
    nick.type="button";nick.setAttribute("aria-controls",menu.id);nick.setAttribute("aria-expanded",String(!menu.hidden));
@@ -444,7 +444,19 @@
   if(row.handle){li.dataset.presenceHandle=row.handle.toLowerCase();const badge=el("span","В сети");badge.className="presence-badge";badge.hidden=true;meta.append(badge);}
   if(row.handle.toLowerCase()===me.handle.toLowerCase()&&row.handle){const own=el("span","Вы");own.className="own";meta.append(own);}
   const date=timeLabel(row.created_at);if(date){const stamp=el("time",date);stamp.dateTime=String(row.created_at);meta.append(stamp);}
-  const paragraph=el("p");appendMessageText(paragraph,row.text);li.append(meta,paragraph);if(menu)li.append(menu);
+  if(row.can_delete_own&&row.handle&&row.handle.toLowerCase()===me.handle.toLowerCase()){
+   const erase=mini("Удалить",async()=>{
+    const current=auth;if(!current||posting||!valid||!canContinue(current)||!erase.isConnected)return;
+    if(!window.confirm("Удалить это сообщение для всех? В чате останется пометка «Сообщение удалено автором». Вернуть текст нельзя."))return;
+    erase.disabled=true;
+    try{await post("delete-own",{id:row.id,confirm:true});}finally{if(erase.isConnected)erase.disabled=false;}
+   });
+   erase.dataset.deleteOwn="";erase.setAttribute("aria-label","Удалить своё сообщение");meta.append(erase);
+  }
+  const paragraph=el("p");
+  if(row.deleted_by_author){paragraph.textContent="Сообщение удалено автором";paragraph.className="muted chat-author-deleted";paragraph.tabIndex=-1;}
+  else appendMessageText(paragraph,row.text);
+  li.append(meta,paragraph);if(menu)li.append(menu);
   return li;
  }
  function reconcile(rows,me){
@@ -482,6 +494,7 @@
      const mode=oldFocus.dataset.duration;
      if(mode)restoreFocus=Array.from(updated.querySelectorAll("[data-duration]:not([hidden])")).find(x=>x.dataset.duration===mode)||null;
      else if(oldFocus.matches("button.nick"))restoreFocus=updated.querySelector("button.nick");
+     else if(oldFocus.matches("[data-delete-own]"))restoreFocus=updated.querySelector("[data-delete-own], .chat-author-deleted");
     }
     if(element){
      element.replaceWith(updated);
@@ -575,9 +588,11 @@
    if(showAccessProblem(r.code,r.data))return;
    if(!r.ok){if(r.data?.error==="reason_required"){report.textContent="Нужно указать причину. Если поля нет, обнови страницу.";return;}
    if(r.data?.error==="command_not_message"){report.textContent="Команда не отправлена как сообщение. Обнови страницу, чтобы выполнить её.";return;}
+   if(r.code===404&&operation==="delete-own"){report.textContent="Сообщение уже удалено или недоступно.";return;}
    if(r.code===404&&operation==="moderate"){report.textContent="Подходящий профиль или сообщение не найдено.";return;}
    if(r.code===429)report.textContent="Слишком много запросов. Попробуй чуть позже.";else if(r.code===409)report.textContent="Сообщение или права изменились. Обнови чат.";else if(r.code===422)report.textContent="Проверь текст или выбранный срок.";else report.textContent="Не удалось выполнить действие.";return;}
    if(operation==="send"){if(text.value.trim()===payload.text)text.value="";clearMentions();count();followNext=true;report.textContent="Сообщение отправлено.";}
+   else if(operation==="delete-own")report.textContent="Сообщение удалено для всех.";
    else {if(commandDraft!==null&&text.value===commandDraft){text.value="";clearMentions();count();}report.textContent="Действие выполнено.";}
    return true;
   }catch{if(canContinue(current))report.textContent=operation==="send"?"Не удалось подтвердить отправку. Сначала обнови чат, чтобы не отправить дважды.":"Не удалось подтвердить действие. Обнови чат.";}
