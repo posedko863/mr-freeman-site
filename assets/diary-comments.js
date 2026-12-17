@@ -239,6 +239,7 @@
       button.disabled=true;dirty();status.textContent="Отправляем…";
       try{
         const response=await request(url,{method:"POST",headers:{...(fromAccount?{...getHeaders,...authHeader(session)}:ownerHeaders(true,false)),"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({body:body.value.trim(),website:bot.value,verification:proof})});
+        if(response.status===403&&(await response.clone().json().catch(()=>null))?.error==="network_blocked"){status.textContent="Отправка комментариев из этой сети временно заблокирована.";return;}
         if(response.status===401||response.status===403){profileToken=null;status.textContent="Сеанс закончился. Текст сохранён; войди ещё раз.";void loadProfile();return;}
         if(response.status===422){status.textContent="Ответ не подошёл или время истекло. Введи цифры с новой картинки.";return;}
         if(response.status===429){status.textContent="Слишком много сообщений. Попробуй через несколько минут.";return;}

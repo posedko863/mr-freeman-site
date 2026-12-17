@@ -60,6 +60,57 @@ async function request(action,opts={}){
  const r=await fetch(endpoint+"?"+q,{credentials:"omit",cache:"no-store",headers:h,method:opts.data?"POST":"GET",body:opts.data?JSON.stringify(opts.data):undefined,signal:AbortSignal.timeout(18000)});
  const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error),{status:r.status});return j;
 }
+function statsSection({label,fetchStats,changeNetwork,showMine=true,showAccounts=false}){
+ const box=create("details");box.className="team-stats";
+ const state=create("p");state.setAttribute("role","status");const body=create("div");
+ const refresh=button("Обновить статистику",()=>void load());
+ box.append(create("summary",label),state,body,refresh);
+ let busy=false,revision=0;
+ function row(item,other=false){
+  const card=create(other?"article":"div");if(other){card.className="team-stats-row";card.append(create("strong",item.name+" · @"+item.login));}
+  const metrics=create("dl");
+  const add=(key,value)=>{metrics.append(create("dt",key),create("dd",String(value)));};
+  if(item.registered_at)add("Регистрация",date(item.registered_at));
+  if(item.last_login_at)add("Последний вход",date(item.last_login_at));
+  add("Комментарии",item.comments??0);
+  if(Number.isInteger(item.drafts))add("Черновики",item.drafts);
+  if(Number.isInteger(item.published))add("Публикации",item.published);
+  card.append(metrics);
+  if(other&&changeNetwork){
+   if(!item.network_available)card.append(create("p","Нет свежих данных о сети. Они появятся после нового входа."));
+   else if(item.network_blocked)card.append(create("p","Сеть заблокирована до "+date(item.network_until)+"."));
+   if(item.network_available&&(!item.network_blocked||item.can_unblock)){
+    const op=item.network_blocked?"unblock":"block";
+    const toggle=button(op==="block"?"Заблокировать сеть до часа":"Разблокировать сеть",async()=>{
+     if(op==="block"&&!confirm("До часа закрыть вход, регистрацию и комментарии из сети последнего входа @"+item.login+"? Это может затронуть других людей в этой сети."))return;
+     toggle.disabled=true;
+     try{await changeNetwork(item.id,op);await load();state.textContent=op==="block"?"Сеть временно заблокирована.":"Блокировка снята.";}
+     catch(e){const messages={no_network:"Нет свежих данных о сети.",already_blocked:"Сеть уже заблокирована.",same_network:"Нельзя заблокировать свою сеть.",network_blocked:"Действие недоступно из заблокированной сети.",limit:"Достигнут лимит временных блокировок.",denied:"Недостаточно прав для изменения блокировки."};state.textContent=messages[e.message]||"Не удалось изменить блокировку.";}
+     finally{toggle.disabled=false;}
+    });if(op==="block")toggle.classList.add("danger");card.append(toggle);
+   }
+  }
+  return card;
+ }
+ async function load(){
+  if(busy)return;const run=++revision;busy=true;refresh.disabled=true;state.textContent="Загружаю статистику…";
+  try{
+   const data=await fetchStats();
+   if(!box.isConnected||run!==revision)return;
+   body.replaceChildren();
+   if(showMine&&data.mine){if(showAccounts)body.append(create("h3","Твой аккаунт"));body.append(row(data.mine));}
+   if(showAccounts){
+    const accounts=Array.isArray(data.accounts)?data.accounts:[];
+    if(!accounts.length)body.append(create("p","В списке пока нет аккаунтов."));
+    else for(const account of accounts)body.append(row(account,true));
+   }
+   state.textContent="";
+  }catch(e){if(box.isConnected&&run===revision)state.textContent=e.status===403?"Эта статистика доступна только владельцу и старшему администратору.":"Не удалось загрузить статистику. Попробуй ещё раз.";}
+  finally{if(run===revision){busy=false;refresh.disabled=false;}}
+ }
+ box.resetStats=()=>{revision++;busy=false;refresh.disabled=false;box.open=false;body.replaceChildren();state.textContent="";};
+ box.addEventListener("toggle",()=>{if(box.open)void load();});return box;
+}
 window.makeFreemanTeamOwner=({getToken,authLost})=>{
  const list=$("owner-team-list"),draft=$("owner-team-drafts"),status=$("owner-team-status"),code=$("owner-team-code");
  const count=create("p");count.setAttribute("role","status");
@@ -98,7 +149,10 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
   finally{terminateAll.disabled=false;includeOwner.disabled=false;includeOwner.checked=false;}
  });
  terminateAll.classList.add("danger");sessionPanel.append(includeLabel,terminateAll,sessionStatus);
- list.before(count,filterLine,note,noMatch,sessionPanel,levels);
+ const ownerStats=statsSection({label:"Статистика аккаунтов",showAccounts:true,
+  fetchStats:()=>request("owner-account-stats",{owner:getToken()}),
+  changeNetwork:(id,operation)=>request("owner-network-block",{owner:getToken(),data:{id,operation}})});
+ list.before(count,filterLine,note,noMatch,sessionPanel,ownerStats,levels);
  let generation=0;
  function applyFilter(){
   let shown=0;
@@ -107,7 +161,7 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
  }
  filter.onchange=applyFilter;
  function clearCode(){code.hidden=true;code.value="";}
- function clear(){generation++;list.replaceChildren();draft.replaceChildren();filter.checked=false;filter.disabled=true;count.textContent="";noMatch.hidden=true;clearCode();status.textContent="";sessionStatus.textContent="";includeOwner.checked=false;}
+ function clear(){generation++;list.replaceChildren();draft.replaceChildren();filter.checked=false;filter.disabled=true;count.textContent="";noMatch.hidden=true;clearCode();status.textContent="";sessionStatus.textContent="";includeOwner.checked=false;ownerStats.resetStats();}
  function error(e){if(e.status===401)authLost();else status.textContent="Действие не удалось. Обнови список и попробуй ещё раз.";}
  const load=async(keepCode=false)=>{
   const token=getToken();if(!token)return;const g=++generation;if(!keepCode)clearCode();status.textContent="Загружаю…";
@@ -327,7 +381,7 @@ if(!token&&!helperMode&&!commentReturn){
 if(commentReturn){
  const back=$("team-comment-return");back.href="./#"+commentReturn;back.hidden=false;
 }
-const message=(e,fallback)=>e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?"Логин или пароль не подошли, либо доступ закрыт.":e.status===409&&e.message==="session_active"?"У этого аккаунта уже есть активный сеанс. Выйди из него на первом устройстве или дождись его окончания.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422&&e.message==="reset_code"?"Код сброса не подошёл, истёк или больше не действует. Попроси у Сергея новый код.":e.status===422?"Проверка не прошла. Введи цифры с новой картинки.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
+const message=(e,fallback)=>e.status===403&&e.message==="network_blocked"?"Вход из этой сети временно заблокирован.":e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?"Логин или пароль не подошли, либо доступ закрыт.":e.status===409&&e.message==="session_active"?"У этого аккаунта уже есть активный сеанс. Выйди из него на первом устройстве или дождись его окончания.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422&&e.message==="reset_code"?"Код сброса не подошёл, истёк или больше не действует. Попроси у Сергея новый код.":e.status===422?"Проверка не прошла. Введи цифры с новой картинки.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
 async function challenge(){
  const k=++proofRun;nonce="";$("team-answer").value="";$("team-enter").disabled=true;$("team-challenge").textContent="Загружаем проверку…";
  try{const a=await request("challenge",{query:{stage:mode==="reset"?"login":mode}});if(k!==proofRun)return;if(!/^[0-9a-f]{48}$/.test(a.nonce||"")||typeof a.question!=="string")throw Error();
@@ -397,6 +451,12 @@ async function dashboard({openAdmin=false}={}){
    const clean=new URL(location.href);clean.searchParams.delete("panel");history.replaceState(null,"",clean);
   }
   if($("team-admin-shortcut"))$("team-admin-shortcut").hidden=helperMode||rights.size===0;
+  area.append(statsSection({label:"Моя статистика",fetchStats:()=>request("account-stats",{team:session})}));
+  if(helperMode&&Object.keys(choices).every(right=>rights.has(right))){
+   area.append(statsSection({label:"Статистика аккаунтов",showMine:false,showAccounts:true,
+    fetchStats:()=>request("member-stats",{team:session}),
+    changeNetwork:(id,operation)=>request("network-block",{team:session,data:{id,operation}})}));
+  }
   $("team-role").textContent=(account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roleLabel(account)+"."))+(account.pending_role?(" Новые права: "+roleLabel(account,true)+". Выйди и войди снова, чтобы применить их. Код не нужен."):"");
   if(rights.has("draft")||rights.has("publish")){
    const title=create("input"),body=create("textarea"),heading=create("h3","Мои черновики");title.maxLength=160;body.maxLength=4000;body.rows=4;let editing=null;
