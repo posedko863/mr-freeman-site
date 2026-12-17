@@ -3,3 +3,4 @@
 textarea{display:block;width:100%;min-height:100px;resize:vertical;padding:.55rem .65rem;background:#0f1914;border:1px solid #678f7d;border-radius:9px;color:inherit;font:inherit;font-size:max(16px,1em)}
 #editor-fields input[type="checkbox"]{display:inline-block;width:20px;min-height:20px;margin:0 .6rem 0 0;vertical-align:middle}#editor-fields fieldset{border:1px solid #375343;margin:.75rem 0;padding:.65rem;border-radius:10px;min-width:0}
 .editor-actions{display:flex;gap:.3rem;flex-wrap:wrap;margin-top:1rem}.bar [aria-pressed="true"]{background:#215841}#editor-status{color:#b5f6df}
+.admin-gallery-thumb{display:block;width:84px;height:84px;object-fit:cover;border-radius:8px;background:#0f1914}#editor-fields input[type=file]{padding:.5rem;max-width:100%}

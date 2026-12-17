@@ -202,15 +202,28 @@ function useCMS(data){
   }
  }
  if(Array.isArray(data.gallery)&&!$('viewer').open){
-  const photoGrid=document.querySelector('#gallery .photos');
+  const grid=document.querySelector('#gallery .photos'), wanted=new Set(data.gallery.map(p=>String(p.id)));
+  for(const fig of grid.querySelectorAll('[data-uploaded]'))if(!wanted.has(fig.dataset.uploaded))fig.remove();
   for(const p of data.gallery){
-   if(!p||!Number.isInteger(p.id)||p.id<1||p.id>12)continue;
-   const fig=photoGrid.querySelector('[data-photo="'+p.id+'"]')?.closest('figure');
-   if(!fig)continue;
-   fig.hidden=p.visible===false;if(typeof p.caption==="string")fig.querySelector('figcaption').textContent=p.caption;
-   photoGrid.append(fig);
+   if(!p)continue;
+   const id=String(p.id),built=Number.isInteger(p.id)&&p.id>=1&&p.id<=12,added=isMediaId(id);
+   if(!built&&!added)continue;
+   let figure=grid.querySelector('[data-photo="'+id+'"]')?.closest('figure');
+   if(!figure&&added){
+    figure=document.createElement('figure');figure.className='gallery-card';figure.dataset.uploaded=id;
+    const b=document.createElement('button');b.className='photo';b.type='button';b.dataset.photo=id;
+    const img=document.createElement('img');img.loading='lazy';img.decoding='async';img.src=pictureURL(id,true);img.alt='Фото из альбома';
+    b.append(img);figure.append(b,document.createElement('figcaption'));
+   }
+   if(!figure)continue;
+   figure.hidden=p.visible===false;
+   if(typeof p.caption==="string"){
+    figure.querySelector('figcaption').textContent=p.caption;
+    if(added){const label=p.caption.trim()||'Фото из альбома';figure.querySelector('img').alt=label;figure.querySelector('button').setAttribute('aria-label','Открыть фото: '+label);}
+   }
+   grid.append(figure);
   }
-  const n=photoGrid.querySelectorAll('figure:not([hidden])').length;
+  const n=grid.querySelectorAll('figure:not([hidden])').length;
   $('gallery-note').textContent=n?'Личный фотоальбом · фото: '+n:'В альбоме пока нет фотографий.';
  }
 }
@@ -241,11 +254,14 @@ async function refreshContent(){
 let diaryVersion;function renderExtras(data){if(Array.isArray(data.diary)){const v=JSON.stringify(data.diary);if(v===diaryVersion||document.querySelector('.diary-comments-form[open], [data-comment-draft]'))return;diaryVersion=v;if(!data.diary.length){const p=document.createElement('p');p.textContent='Здесь пока нет опубликованных записей.';$('diaryEntries').replaceChildren(p);return;}$('diaryEntries').replaceChildren(...data.diary.map(e=>{const a=document.createElement('article');a.className='diary-entry';if(/^diary-[1-9][0-9]{0,7}$/.test(e.comment_id||''))a.dataset.diaryId=e.comment_id;const t=document.createElement('time');t.textContent=e.date||'';const h=document.createElement('h3');h.textContent=e.title||'';a.append(t,h);let emphasis=typeof e.highlight==='string'?e.highlight:'';for(const part of String(e.text||'').split(/\n\s*\n/)){const p=document.createElement('p');const pos=emphasis?part.indexOf(emphasis):-1;if(pos>=0){const strong=document.createElement('strong');strong.textContent=emphasis;p.append(part.slice(0,pos),strong,part.slice(pos+emphasis.length));emphasis='';}else{p.textContent=part;}a.append(p);}return a}))}}
 refreshContent();setInterval(refreshContent,60000);document.addEventListener('visibilitychange',refreshContent);window.addEventListener('online',refreshContent);
 
-const viewer=$('viewer');let current=1;
-function visiblePhotos(){return Array.from(document.querySelectorAll('#gallery figure:not([hidden]) [data-photo]'),b=>Number(b.dataset.photo));}
-function showPhoto(n){const all=visiblePhotos();if(!all.length)return;current=all.includes(n)?n:all[0];$('fullPhoto').src='assets/gallery/'+String(current).padStart(2,'0')+'.webp';$('fullPhoto').alt=document.querySelector('[data-photo="'+current+'"] img')?.alt||'Фотография из альбома';$('counter').textContent=(all.indexOf(current)+1)+' / '+all.length;const caption=$('viewerCaption');caption.textContent=document.querySelector('[data-photo="'+current+'"]')?.closest('figure')?.querySelector('figcaption')?.textContent||'';caption.hidden=!caption.textContent;if(!viewer.open)viewer.showModal();}
+const viewer=$('viewer');let current="1";
+const photoHost="https://verbdiztsyltevzshobd.supabase.co/functions/v1/gallery-media";
+function isMediaId(id){return /^photo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);}
+function pictureURL(id,small){return isMediaId(id)?photoHost+"?action=image&id="+encodeURIComponent(id.slice(6))+(small?"&size=small":""):"assets/"+(small?"thumbs":"gallery")+"/"+String(id).padStart(2,"0")+".webp";}
+function visiblePhotos(){return Array.from(document.querySelectorAll('#gallery figure:not([hidden]) [data-photo]'),b=>b.dataset.photo);}
+function showPhoto(n){const all=visiblePhotos();if(!all.length)return;current=all.includes(n)?n:all[0];$('fullPhoto').src=pictureURL(current,false);$('fullPhoto').alt=document.querySelector('[data-photo="'+current+'"] img')?.alt||'Фотография из альбома';$('counter').textContent=(all.indexOf(current)+1)+' / '+all.length;const caption=$('viewerCaption');caption.textContent=document.querySelector('[data-photo="'+current+'"]')?.closest('figure')?.querySelector('figcaption')?.textContent||'';caption.hidden=!caption.textContent;if(!viewer.open)viewer.showModal();}
 function movePhoto(d){const all=visiblePhotos();if(all.length)showPhoto(all[(all.length+all.indexOf(current)+d)%all.length]);}
-document.querySelectorAll('[data-photo]').forEach(b=>b.addEventListener('click',()=>showPhoto(Number(b.dataset.photo))));$('prev').onclick=()=>movePhoto(-1);$('next').onclick=()=>movePhoto(1);$('closeViewer').onclick=()=>viewer.close();viewer.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')movePhoto(-1);if(e.key==='ArrowRight')movePhoto(1)});
+$('gallery').addEventListener('click',event=>{const b=event.target.closest?.('button[data-photo]');if(b)showPhoto(b.dataset.photo);});$('prev').onclick=()=>movePhoto(-1);$('next').onclick=()=>movePhoto(1);$('closeViewer').onclick=()=>viewer.close();viewer.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')movePhoto(-1);if(e.key==='ArrowRight')movePhoto(1)});
 </script><script>(() => {
  const button=document.getElementById("shareSite"), status=document.getElementById("shareStatus"), field=document.getElementById("shareLink");
  if(!button||!status||!field)return;
