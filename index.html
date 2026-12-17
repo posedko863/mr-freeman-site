@@ -75,28 +75,66 @@ animation:quickNeonSweep 6s ease-in-out infinite}
 .social-icon--tiktok{--icon-glow:#25f4ee;--icon-flare:#fe2c55;animation-delay:-1.5s}
 @keyframes socialIconGlow{0%,100%{box-shadow:0 0 5px var(--icon-glow),0 0 2px var(--icon-flare)}50%{box-shadow:0 0 3px var(--icon-glow),0 0 12px var(--icon-flare)}}
 @media(prefers-reduced-motion:reduce){.social-icon,.social-icon--tiktok{animation:none}}
-</style><script>(() => {
-  // Keep the public URL stable; only skip a cached copy when GitHub Pages has a newer build.
-  const current = new URL(location.href);
-  const marker = '__site_fresh';
-  const stamp = Number(current.searchParams.get(marker));
-  if (stamp && Math.abs(Date.now() - stamp) < 30000) return;
-  const loaded = Date.parse(document.lastModified);
-  if (!Number.isFinite(loaded)) return;
-  const probe = new URL(location.pathname, location.origin);
-  probe.searchParams.set('__version_check', String(Date.now()));
-  const timeout = new AbortController();
-  const stop = setTimeout(() => timeout.abort(), 4500);
-  fetch(probe, {method:'HEAD', cache:'no-store', credentials:'same-origin', signal:timeout.signal})
-    .then(response => {
-      const last = response.ok && response.headers.get('Last-Modified');
-      const available = last ? Date.parse(last) : NaN;
-      if (!Number.isFinite(available) || available <= loaded) return;
-      current.searchParams.set(marker, String(Date.now()));
-      location.replace(current.href);
-    })
-    .catch(() => {})
-    .finally(() => clearTimeout(stop));
+</style><meta name="site-build" content="{{ site.time | date: '%s' }}"><script>(() => {
+  const loaded = Number(document.querySelector('meta[name="site-build"]')?.content);
+  const marker = '__site_fresh', stateKey = 'freeman-page-autorefresh-v2';
+  const url = new URL(location.href);
+  const stamp = Number(url.searchParams.get(marker));
+  const restarted = stamp > 0 && Math.abs(Date.now() - stamp) < 120000;
+  window.freemanAutoRefresh = restarted;
+  let previous;
+  try { previous = JSON.parse(sessionStorage.getItem(stateKey)); } catch {}
+  if (restarted && previous?.stamp === stamp && previous.path === url.pathname &&
+      previous.hash === url.hash && Number.isFinite(previous.y)) {
+    window.addEventListener('pageshow', () => requestAnimationFrame(() => window.scrollTo(0, previous.y)), {once:true});
+  }
+  if (url.searchParams.has(marker)) {
+    url.searchParams.delete(marker);
+    try { history.replaceState(history.state, '', url.href); } catch {}
+  }
+  if (!Number.isSafeInteger(loaded) || loaded <= 0) return;
+  let available = loaded, checking = false, navigating = false, lastChecked = 0;
+  const blocksReload = () => document.hidden ||
+    Boolean(document.querySelector('dialog[open],#site-qr[open],#shareLink:not([hidden])') ||
+      document.activeElement?.matches('input,textarea,select,[contenteditable="true"],#shareSite') ||
+      Array.from(document.querySelectorAll('audio,video')).some(media => !media.paused && !media.ended));
+  function apply() {
+    if (navigating || available <= loaded || blocksReload()) return;
+    const now = Date.now();
+    if (restarted && now - stamp < 120000) return;
+    if (previous?.build === available && previous.path === location.pathname && now - previous.stamp < 120000) return;
+    const next = new URL(location.href);
+    next.searchParams.set(marker, String(now));
+    try { sessionStorage.setItem(stateKey, JSON.stringify({stamp:now,build:available,path:next.pathname,hash:next.hash,y:window.scrollY})); } catch {}
+    navigating = true;
+    location.replace(next.href);
+  }
+  async function check() {
+    if (document.hidden || navigating) return;
+    apply();
+    if (available > loaded || checking || Date.now() - lastChecked < 8000) return;
+    checking = true;
+    lastChecked = Date.now();
+    const target = new URL('version.json', document.baseURI);
+    target.searchParams.set('v', String(lastChecked));
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4500);
+    try {
+      const response = await fetch(target, {cache:'no-store', credentials:'same-origin', signal:controller.signal});
+      if (!response.ok) return;
+      const build = Number((await response.json()).build);
+      if (Number.isSafeInteger(build) && build > loaded) available = build;
+      apply();
+    } catch {} finally {
+      checking = false;
+      clearTimeout(timeout);
+    }
+  }
+  document.addEventListener('visibilitychange', check);
+  window.addEventListener('online', check);
+  for (const event of ['pause','ended','close','toggle','focusout']) document.addEventListener(event, () => setTimeout(apply, 0), true);
+  check();
+  setInterval(check, 60000);
 })();</script>
 </head>
 <body>

@@ -29,7 +29,9 @@
   }
   async function update() {
     try {
-      const total = await fetchTotal('POST').catch(() => fetchTotal('GET'));
+      const total = window.freemanAutoRefresh
+        ? await fetchTotal('GET')
+        : await fetchTotal('POST').catch(() => fetchTotal('GET'));
       render(total);
       try { localStorage.setItem(cacheKey, total); } catch {}
     } catch {
