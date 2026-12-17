@@ -98,7 +98,7 @@ jobs:
                   reason = f'{phase}: {err}'
                   print('Повтор после задержки: ' + reason, flush=True)
               if time.monotonic() + delay >= end:
-                  break
+                  raise SystemExit('Проверка сайта не пройдена: ' + reason)
               time.sleep(delay)
           else:
               raise SystemExit('Проверка сайта не пройдена: ' + reason)
