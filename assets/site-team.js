@@ -78,7 +78,27 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
   "Отдельно: модератор управляет только видимостью комментариев.",
   "Удаление комментариев доступно на уровне 4 или после ручного назначения. Управление аккаунтами, правами и материалами владельца остаётся у владельца."
  ])levelsList.append(create("li",item));
- levels.append(levelsList);list.before(count,filterLine,note,noMatch,levels);
+ levels.append(levelsList);
+ const sessionPanel=create("details");sessionPanel.className="team-session-controls";
+ sessionPanel.append(create("summary","Управление сеансами"),create("p","Можно завершить вход одного аккаунта или всех. Аккаунты и права останутся прежними, войти заново можно сразу."));
+ const includeOwner=create("input");includeOwner.type="checkbox";
+ const includeLabel=create("label","Включая мой сеанс");includeLabel.className="team-right-label";includeLabel.prepend(includeOwner);
+ const sessionStatus=create("p");sessionStatus.setAttribute("role","status");
+ const terminateAll=button("Завершить все сеансы",async()=>{
+  const token=getToken(),include=includeOwner.checked;
+  if(!token||terminateAll.disabled||!confirm(include?"Завершить все сеансы, включая твой? Придётся войти заново.":"Завершить сеансы всех пользователей, кроме твоего?"))return;
+  terminateAll.disabled=true;includeOwner.disabled=true;sessionStatus.textContent="Завершаю сеансы…";
+  try{
+   const result=await request("owner-revoke-all",{owner:token,data:{includeOwner:include}});
+   if(getToken()!==token)return;
+   if(result.ownerEnded===true){authLost("Все сеансы завершены, включая твой. Войди заново.");return;}
+   await load(true);
+   if(getToken()===token)sessionStatus.textContent="Завершено сеансов пользователей: "+result.ended+". Твой вход сохранён.";
+  }catch(e){if(getToken()===token){if(e.status===401)authLost();else sessionStatus.textContent="Не удалось завершить сеансы. Попробуй ещё раз.";}}
+  finally{terminateAll.disabled=false;includeOwner.disabled=false;includeOwner.checked=false;}
+ });
+ terminateAll.classList.add("danger");sessionPanel.append(includeLabel,terminateAll,sessionStatus);
+ list.before(count,filterLine,note,noMatch,sessionPanel,levels);
  let generation=0;
  function applyFilter(){
   let shown=0;
@@ -87,7 +107,7 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
  }
  filter.onchange=applyFilter;
  function clearCode(){code.hidden=true;code.value="";}
- function clear(){generation++;list.replaceChildren();draft.replaceChildren();filter.checked=false;filter.disabled=true;count.textContent="";noMatch.hidden=true;clearCode();status.textContent="";}
+ function clear(){generation++;list.replaceChildren();draft.replaceChildren();filter.checked=false;filter.disabled=true;count.textContent="";noMatch.hidden=true;clearCode();status.textContent="";sessionStatus.textContent="";includeOwner.checked=false;}
  function error(e){if(e.status===401)authLost();else status.textContent="Действие не удалось. Обнови список и попробуй ещё раз.";}
  const load=async(keepCode=false)=>{
   const token=getToken();if(!token)return;const g=++generation;if(!keepCode)clearCode();status.textContent="Загружаю…";
@@ -100,6 +120,20 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
     const card=create("article");card.className="panel";
     const display=create("strong",(a.admin_name||a.name)+" · @"+a.login);applyNameStyle(display,adminNameRole(a),a.admin_color);card.append(display);
     card.dataset.signedIn=String(a.signed_in===true);
+    if(a.signed_in===true){
+     const terminate=button("Завершить сеанс",async()=>{
+      if(terminate.disabled||!confirm("Завершить сеанс @"+a.login+"? Пользователь сможет войти заново."))return;
+      terminate.disabled=true;sessionStatus.textContent="";
+      try{
+       const result=await request("owner-revoke-session",{owner:token,data:{id:a.id}});
+       if(getToken()!==token)return;
+       await load(true);
+       if(getToken()===token)status.textContent=result.ended>0?"Сеанс @"+a.login+" завершён.":"У @"+a.login+" уже нет действующего сеанса.";
+      }catch(e){if(getToken()===token)error(e);}
+      finally{terminate.disabled=false;}
+     });
+     terminate.classList.add("danger");card.append(terminate);
+    }
     card.append(create("p",(a.signed_in===true?"Вошёл · ":"Вне сеанса · ")+"Последний вход: "+date(a.last_login_at)+" · Заявка: "+date(a.registered_at)));
     card.append(create("p","Права: "+roleLabel(a)+(a.pending_role?" · Ожидается активация: "+roleLabel(a,true):"")));
     const appearance=create("details");appearance.className="team-appearance";

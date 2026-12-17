@@ -9,7 +9,7 @@ const ownerAdminSession="freeman-owner-admin-window-v1";
 const confirmPass=by("reset-confirm");
 const passwordTools=window.FreemanPasswords?.mount(by("login-button"),pass,confirmPass);
 const editor=window.makeFreemanEditor({getToken:()=>token,authLost:()=>lock("Сеанс закончился. Войди снова.")});
-const team=window.makeFreemanTeamOwner?.({getToken:()=>token,authLost:()=>lock("Сеанс закончился. Войди снова.")});
+const team=window.makeFreemanTeamOwner?.({getToken:()=>token,authLost:message=>lock(message||"Сеанс закончился. Войди снова.")});
 function showTab(tab){
  by("site-editor").hidden=tab!=="content";by("moderation").hidden=tab!=="comments";
  const panel=by("owner-team");if(panel)panel.hidden=tab!=="team";
