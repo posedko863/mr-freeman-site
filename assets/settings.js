@@ -10,13 +10,14 @@
   if(!mode||!token||!push)return;
   const node=(tag,content)=>{const x=document.createElement(tag);if(content)x.textContent=content;return x;};
   const panel=node("details");panel.id="settings-email-notices";
+  const isOwner=mode==="owner";
   panel.append(node("summary","Уведомления на почту"),
     node("p","Выбери, о чём получать письма, даже когда сайт закрыт. Колокольчик сайта работает отдельно. В письмах будут ссылки, без текста сообщений."));
   const enrol=node("button","Принимаю условия и подключаю обязательные письма");enrol.type="button";enrol.hidden=true;
   const verifyLink=node("a","Открыть «Почту профиля»");verifyLink.href="#settings-email";verifyLink.hidden=true;
   const controls=node("fieldset");controls.hidden=true;controls.append(node("legend","Получать письма о событиях"));
   const boxes={},labels={};
-  for(const [key,label] of [["chat","Мои @упоминания в чате"],["comments","Мои @упоминания в комментариях"],["posts","Новые записи и посты"],["support","Личные обращения ко мне как к администратору"]]){
+  for(const [key,label] of [["chat","Мои @упоминания в чате"],["comments","Мои @упоминания в комментариях"],["posts","Новые записи и посты"],["support",isOwner?"Личные обращения ко мне":"Личные обращения ко мне как к администратору"]]){
    const row=node("p"),name=node("label"),box=node("input");box.type="checkbox";boxes[key]=box;labels[key]=row;if(key==="support")row.hidden=true;
    name.append(box,document.createTextNode(" "+label));row.append(name);controls.append(row);
   }
@@ -40,10 +41,10 @@
     loaded=true;dirty=false;
     controls.hidden=!result.verified;
     labels.support.hidden=result.support_allowed!==true;
-    enrol.hidden=!(result.verified&&result.support_allowed&&!result.staff_enrolled);
+    enrol.hidden=isOwner||!(result.verified&&result.staff_enrollment_available===true&&!result.staff_enrolled);
     verifyLink.hidden=result.verified===true;
-    for(const key in boxes){boxes[key].checked=result[key]===true;boxes[key].disabled=result.staff_enrolled===true&&key!=="posts";}
-    status.textContent=!result.verified?"Подтверди адрес в разделе «Почта профиля» и снова открой этот раздел.":!result.available?"Служба почты временно не отвечает. Выбор сохраняется, но доставка может задержаться.":result.staff_enrolled?"Личные обращения и @упоминания включены для админки. Публикации можно настроить отдельно.":result.support_allowed?"После подключения личные обращения и @упоминания будут приходить на этот адрес. Публикации — по выбору.":data?"Выбор сохранён.":"Письма могут приходить с задержкой. Отказаться можно здесь же.";
+    for(const key in boxes){boxes[key].checked=result[key]===true;boxes[key].disabled=!isOwner&&result.staff_enrolled===true&&key!=="posts";}
+    status.textContent=!result.verified?"Подтверди адрес в разделе «Почта профиля» и снова открой этот раздел.":!result.available?"Служба почты временно не отвечает. Выбор сохраняется, но доставка может задержаться.":isOwner?(data?"Выбор сохранён.":"Любой пункт можно включить или выключить."):result.staff_enrolled?"Личные обращения и @упоминания включены для админки. Публикации можно настроить отдельно.":result.support_allowed?"После подключения личные обращения и @упоминания будут приходить на этот адрес. Публикации — по выбору.":data?"Выбор сохранён.":"Письма могут приходить с задержкой. Отказаться можно здесь же.";
    }catch(e){if(panel.isConnected)status.textContent=e.message==="email_unverified"?"Сначала подтверди адрес в профиле.":"Не удалось связаться с сервером. Попробуй ещё раз.";}
    finally{busy=false;controls.disabled=false;submit.disabled=!loaded||!dirty;}
   }

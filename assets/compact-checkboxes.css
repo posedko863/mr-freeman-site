@@ -1,0 +1,21 @@
+/* Shared checkboxes: preserve native keyboard and disabled behavior. */
+html body input[type="checkbox"]:not([role="switch"]):not([hidden]) {
+  display:inline-block;box-sizing:border-box;inline-size:1.125rem;block-size:1.125rem;
+  width:1.125rem;height:1.125rem;min-width:0;min-height:0;min-block-size:0;
+  padding:0;margin:0 .4rem 0 0;vertical-align:middle;accent-color:#60c999;
+  flex:0 0 auto;
+}
+html body label:has(> input[type="checkbox"]:not([role="switch"]):first-child) {
+  display:inline-flex;align-items:center;gap:.55rem;min-block-size:2.25rem;
+  max-inline-size:100%;cursor:pointer;line-height:1.35;
+}
+html body label:has(> input[type="checkbox"]:not([role="switch"]):first-child) > input[type="checkbox"] { margin:0; }
+html body label:has(> input[type="checkbox"]:disabled) { cursor:default; }
+html body input[type="checkbox"]:focus-visible { outline:2px solid currentColor;outline-offset:3px; }
+#settings-email-notices fieldset { min-inline-size:0;margin-block:.5rem;padding:.35rem .7rem .75rem; }
+#settings-email-notices fieldset p { margin:0; }
+#settings-email-notices fieldset label { inline-size:100%; }
+#settings-email-notices fieldset button { margin-block-start:.55rem; }
+@media (pointer:coarse) {
+  html body label:has(> input[type="checkbox"]:not([role="switch"]):first-child) { min-block-size:44px; }
+}
