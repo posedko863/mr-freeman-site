@@ -6,6 +6,8 @@ layout: null
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://verbdiztsyltevzshobd.supabase.co https://verbdiztsyltevzshobd.functions.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Админ-панель • Mr. Freeman</title><link rel="preconnect" href="https://verbdiztsyltevzshobd.supabase.co" crossorigin><link rel="stylesheet" href="assets/diary-admin.css?v={{ site.time | date: '%s' }}"><script defer src="assets/server-sync.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-backup-archive.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-editor.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/password-tools.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/session-vault.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/session-clock.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/mention-push.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/mention-notifications.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/profile-contact.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-team.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-owner-archive.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/diary-admin.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/admin-appearance.js?v={{ site.time | date: '%s' }}"></script><link rel="stylesheet" href="assets/mention-notifications.css?v={{ site.time | date: '%s' }}"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0a1712"><link rel="apple-touch-icon" href="assets/push-icon-192.png"><script defer src="assets/site-presence.js?v={{ site.time | date: '%s' }}"></script><link rel="stylesheet" href="assets/staff-alerts.css?v={{ site.time | date: '%s' }}"><script defer src="assets/staff-alerts.js?v={{ site.time | date: '%s' }}"></script><link rel="stylesheet" href="assets/notification-center.css?v={{ site.time | date: '%s' }}"><script defer src="assets/notification-center.js?v={{ site.time | date: '%s' }}"></script><link rel="stylesheet" href="assets/server-sync.css?v={{ site.time | date: '%s' }}"><link rel="stylesheet" href="assets/compact-checkboxes.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="assets/team-contacts.css?v={{ site.time | date: '%s' }}">
+<script defer src="assets/team-contacts.js?v={{ site.time | date: '%s' }}"></script>
 </head>
 <body><main>
 <header class="admin-topline" aria-label="Навигация админки">
@@ -50,12 +52,12 @@ layout: null
 <label id="recovery-result" hidden>Одноразовый код<input id="recovery-value" type="text" readonly autocomplete="off" spellcheck="false"></label>
 <button id="recovery-copy" class="secondary" type="button" hidden>Скопировать код</button><p id="recovery-status" role="status" aria-live="polite"></p></form></section>
 <section id="owner-team" class="panel" hidden><h2>Администраторы</h2>
-<p>Регистрация не даёт прав. Ты назначаешь роль. Новые права включаются при следующем входе, без кода. Доступ можно убрать сразу, независимо от того, пользователь вошёл в аккаунт или нет.</p>
+<p>Регистрация не даёт прав. Ты назначаешь роль. Повышенные права включаются после подтверждения почты, принятия условий и повторного входа. Администраторы 3-го и 4-го уровней подтверждают новый вход кодом из письма. Доступ можно убрать сразу, независимо от того, пользователь вошёл в аккаунт или нет.</p>
 <p><a href="team.html">Страница регистрации</a></p>
 <button type="button" id="owner-team-refresh" class="secondary">Обновить список</button>
 <p id="owner-team-status" role="status" aria-live="polite"></p>
 <input aria-label="Одноразовый код сброса пароля" id="owner-team-code" autocomplete="off" readonly hidden>
-<div id="owner-team-list"></div><h3>Посты на проверке</h3><div id="owner-team-drafts"></div>
+<div id="owner-team-list"></div><div id="owner-contact-cards"></div><h3>Посты на проверке</h3><div id="owner-team-drafts"></div>
 </section><section id="site-editor" class="panel" hidden><h2>Содержимое сайта</h2><p>Черновик виден только тебе. На сайте изменения появятся после публикации.</p>
 
 <details id="restore-panel"><summary>Восстановить из бэкапа</summary>

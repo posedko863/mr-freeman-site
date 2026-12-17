@@ -1,7 +1,11 @@
 (()=>{
  "use strict";
- const section=document.getElementById("contact");
- if(!section||location.origin!=="https://posedko863.github.io")return;
+ if(location.origin!=="https://posedko863.github.io")return;
+ const get=id=>document.getElementById(id),onAdmin=location.pathname.endsWith("/admin.html");
+ const helper=onAdmin&&new URLSearchParams(location.search).get("mode")==="helper";
+ const watch=onAdmin?get(helper?"team-work":"owner-team"):null;
+ const section=onAdmin?(helper?watch:get("owner-contact-cards")):get("contact");
+ if(!section||(onAdmin&&!watch))return;
  const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-feedback?team=1";
  const apikey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
  const id=/^(?:owner|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/;
@@ -10,12 +14,19 @@
  const node=(tag,word)=>{const x=document.createElement(tag);if(word)x.textContent=word;return x;};
  const list=node("div"),status=node("p"),block=node("section");
  block.className="card";block.id="team-contacts";status.setAttribute("role","status");
- block.append(node("h3","Команда сайта"),status,list);section.append(block);
+ block.append(node("h3",onAdmin?"Карточки команды":"Команда сайта"),status);
+ if(onAdmin){
+  block.hidden=true;block.dataset.surface="admin";
+  const refresh=node("button","Обновить карточки");refresh.type="button";refresh.className="secondary";refresh.onclick=()=>void sync(true);block.append(refresh);
+  if(!helper){const a=node("a","Общие контакты сайта");a.href="settings.html#feedback";block.append(" ",a);}
+ }
+ block.append(list);section.append(block);
  let last="",generation=0;
  function auth(){
   try{
    const own=sessionStorage.getItem("freeman-owner-admin-window-v1");
-   if(token.test(own||""))return ["x-moderator-key",own];
+   if(!helper&&token.test(own||""))return ["x-moderator-key",own];
+   if(onAdmin&&!helper)return [];
    const team=sessionStorage.getItem("freeman-team-session-v1")||localStorage.getItem("freeman-team-session-v1");
    if(token.test(team||""))return ["x-team-token",team];
   }catch{}
@@ -74,11 +85,20 @@
  }
  async function sync(force=false){
   const credentials=auth(),stamp=credentials.join(":");
+  if(onAdmin&&(watch.hidden||watch.closest("[hidden]")||!credentials.length)){
+   if(last!==null){last=null;generation++;list.replaceChildren();}
+   block.hidden=true;return;
+  }
   if(!force&&stamp===last)return;
   last=stamp;const at=++generation;status.textContent="Загружаем список команды…";
   if(force===false)list.replaceChildren();
   try{
-   const data=await ask(credentials);if(at!==generation)return;
+   const data=await ask(credentials);
+   if(at!==generation||auth().join(":")!==stamp||(onAdmin&&watch.closest("[hidden]")))return;
+   if(onAdmin){
+    block.hidden=data.can_edit!==true;
+    if(block.hidden){list.replaceChildren();return;}
+   }
    const cards=(data.cards||[]).filter(x=>typeof x?.name==="string"&&typeof x?.role==="string");
    list.replaceChildren(...cards.map(x=>makeCard(x,credentials,at)));
    status.textContent=data.can_edit?"Описание видно всем. Скрытие карточки не меняет права аккаунта.":cards.length?"":"Пока нет карточек команды.";
@@ -88,5 +108,11 @@
  window.addEventListener("storage",()=>void sync());
  window.addEventListener("freeman-session-invalidated",()=>void sync());
  window.addEventListener("freeman-server-restored",()=>void sync());
- document.addEventListener("visibilitychange",()=>{if(!document.hidden)void sync();});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)void sync(onAdmin);});
+ if(onAdmin&&typeof MutationObserver==="function"){
+  const changes=new MutationObserver(()=>void sync());
+  changes.observe(watch,{attributes:true,attributeFilter:["hidden"]});
+  const wrapper=get(helper?"admin-helper":"owner-workspace");if(wrapper)changes.observe(wrapper,{attributes:true,attributeFilter:["hidden"]});
+ }
+ window.addEventListener("freeman-vault-ready",()=>void sync());
 })();

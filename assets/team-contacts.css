@@ -27,3 +27,8 @@
 :root[data-visitor-theme="light"] #team-contacts :is(.team-contact-name,.team-contact-role){color:var(--tc-light);text-shadow:0 0 7px color-mix(in srgb,currentColor 24%,transparent)}
 :root[data-visitor-theme="light"] #team-contacts .team-contact-role{background:color-mix(in srgb,currentColor 6%,transparent);box-shadow:none}
 @media(forced-colors:active){#team-contacts :is(.team-contact-name,.team-contact-role){color:CanvasText;text-shadow:none;box-shadow:none}}
+
+#team-contacts[data-surface="admin"]{margin-block:1rem;padding:.85rem;border:1px solid var(--border,#45665a);border-radius:.7rem}
+#team-contacts[data-surface="admin"]>div{margin-top:.7rem}
+#team-contacts[data-surface="admin"] article{padding:.8rem;border:1px solid var(--border,#45665a);border-radius:.65rem}
+#team-contacts[data-surface="admin"][hidden]{display:none!important}
