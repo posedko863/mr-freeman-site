@@ -237,96 +237,8 @@
   if(!patterns.id.test(data?.id||"")||typeof data?.text!=="string"||typeof data?.name!=="string")return null;
   return {id:String(data.id),text:data.text.slice(0,600),name:data.name.slice(0,100),handle:patterns.handle.test(data.handle||"")?data.handle:"",kind:["owner","admin","member"].includes(data.kind)?data.kind:"member",level:/^(?:[1-4]|М|И)$/.test(String(data.level))?String(data.level):"",color:palette.has(data.color)?data.color:"",created_at:data.created_at,deleted_by_author:data.deleted_by_author===true,can_delete_own:data.can_delete_own===true&&data.deleted_by_author!==true,can_mute:data.can_mute===true,can_ban:data.can_ban===true,can_remove:data.can_remove===true,can_remove_timed:data.can_remove_timed!==false,can_remove_permanent:data.can_remove_permanent===true,can_mute_permanent:data.can_mute_permanent===true};
  }
- const siteLevels={
-  pending:"0 · Без прав админки",draft:"1 · Автор",draft_moderation:"2 · Редактор",
-  publish_moderation:"3 · Администратор",senior:"4 · Старший администратор",moderation:"Только модерация"
- };
- const fullSite=["draft","publish","hide","show","delete_comment"];
- const validAccount=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
- const rightsNames={mute:"Мут",hide:"Скрытие на срок",ban:"Бан",remove:"Удаление навсегда"};
- const profileEndpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-live";
- const teamEndpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-team";
  function mini(label,fn){const b=el("button",label);b.type="button";b.className="chat-mini";b.onclick=fn;return b;}
  function option(value,label){const o=el("option",label);o.value=value;return o;}
- const roleName=(role,rights)=>role==="custom"?(Array.isArray(rights)&&fullSite.every(x=>rights.includes(x))?siteLevels.senior:"Индивидуальные"):siteLevels[role]||(role==="blocked"?"Аккаунт заблокирован":"Без уровня");
- function defaultChat(profile){
-  const l=profile.level,rights=Array.isArray(profile.permissions)?profile.permissions:[];
-  if(l==="4")return Object.keys(rightsNames);
-  if(l==="3")return ["mute","hide"];
-  if(l==="2"||l==="М")return ["mute"];
-  if(l==="И")return rights.includes("hide")&&rights.includes("delete_comment")?["mute","hide"]:rights.includes("hide")||rights.includes("delete_comment")?["mute"]:[];
-  return [];
- }
- async function ownerRequest(current,url,body){
-  const headers={apikey,"x-moderator-key":current.token};
-  return (window.freemanServerFetch||fetch)(url,{method:body?"POST":"GET",headers:body?{...headers,"Content-Type":"application/json"}:headers,
-   body:body?JSON.stringify(body):undefined,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)});
- }
- async function showRights(host,row,type){
-  const current=auth;
-  if(!current||current.mode!=="owner"||!canContinue(current))return;
-  const info=el("p","Загружаем права…");info.setAttribute("role","status");host.replaceChildren(info);
-  const sameEditor=()=>host.isConnected&&host.firstChild===info&&same(auth,current);
-  const query=profileEndpoint+"?"+new URLSearchParams({scope:"profile",handle:row.handle});
-  try{
-   const res=await ownerRequest(current,query);
-   if(!sameEditor())return;
-   if(res.status===401){gate("Сеанс владельца закончился. Войди снова.",true);return;}
-   const {account}=await res.json().catch(()=>({}));
-   if(!res.ok||!validAccount.test(account?.id||"")||account.login.toLowerCase()!==row.handle.toLowerCase())throw Error("profile");
-   info.textContent="Уровень сайта: "+roleName(account.role,account.permissions)+(account.pending_role?" · после следующего входа: "+roleName(account.pending_role,account.pending_permissions):"");
-   if(account.role==="blocked"){host.append(el("p","Разблокировать аккаунт можно в разделе «Администраторы»."));return;}
-   if(type==="chat-rights"){
-    const props=Object.keys(rightsNames).filter(right=>right!=="ban"||account.level==="4"), inherited=account.chat_rights===null,
-      activeRights=Array.isArray(account.chat_rights)?account.chat_rights:defaultChat(account);
-    const hint=el("p",inherited?"Права чата наследуются от уровня.":"Для чата заданы индивидуальные права.");
-    const checks=[];
-    const options=el("div");options.className="rights-checks";
-    for(const right of props){
-     const l=el("label"),input=el("input");
-     input.type="checkbox";input.checked=activeRights.includes(right);
-     l.append(input," "+rightsNames[right]);options.append(l);checks.push([right,input]);
-    }
-    const save=mini("Сохранить",()=>void update(checks.filter(([,i])=>i.checked).map(([k])=>k)));
-    const reset=mini("По уровню",()=>void update(null));reset.hidden=inherited;
-    async function update(next){
-     if(save.disabled||!sameEditor()||!window.confirm(next===null?"Вернуть права чата по уровню для @"+row.handle+"?":"Изменить права чата для @"+row.handle+"?"))return;
-     save.disabled=reset.disabled=true;
-     try{
-      const r=await ownerRequest(current,query,{operation:"chat-rights",rights:next});
-      if(!sameEditor())return;
-      if(r.status===401){gate("Сеанс владельца закончился. Войди снова.",true);return;}
-      if(!r.ok)throw Error("save");
-      action.textContent="Права чата обновлены.";
-      void showRights(host,row,type);
-     }catch{if(sameEditor()){hint.textContent="Не удалось сохранить права.";save.disabled=reset.disabled=false;}}
-    }
-    host.append(hint,options,save," ",reset);
-   }else{
-    const label=el("label","Новый уровень"),picker=el("select");picker.setAttribute("aria-label","Новый уровень сайта");
-    picker.append(option("","Выбрать уровень"));
-    for(const [value,name] of Object.entries(siteLevels))picker.append(option(value,name));
-    label.append(picker);
-    const save=mini("Применить",async()=>{
-     const role=picker.value;if(!Object.hasOwn(siteLevels,role)||!sameEditor()||save.disabled||
-       !window.confirm("Назначить @"+row.handle+" права «"+siteLevels[role]+"» на всём сайте?"))return;
-     save.disabled=true;
-     try{
-      const isFull=role==="senior";
-      const r=await ownerRequest(current,teamEndpoint+"?action="+(isFull?"owner-permissions":"owner-role"),
-         isFull?{id:account.id,permissions:fullSite}:{id:account.id,role});
-      if(!sameEditor())return;
-      if(r.status===401){gate("Сеанс владельца закончился. Войди снова.",true);return;}
-      const result=await r.json().catch(()=>({}));
-      if(!r.ok||result.ok!==true)throw Error("save");
-      info.textContent=result.requiresLogin?"Новые права вступят в силу после подтверждения почты и повторного входа. Для уровней 3 и 4 нужен код из письма.":"Уровень изменён.";
-      picker.value="";save.disabled=false;
-     }catch{if(sameEditor()){info.textContent="Не удалось изменить уровень сайта.";save.disabled=false;}}
-    });
-    host.append(label,save);
-   }
-  }catch{if(sameEditor())info.textContent="Не удалось загрузить права этого аккаунта.";}
- }
  function closeNickMenu(menu,returnFocus=false){
   const trigger=list.querySelector('.nick[aria-controls="'+menu.id+'"]');
   menu.hidden=true;trigger?.setAttribute("aria-expanded","false");
@@ -372,8 +284,13 @@
    });
    fields.append(duration,custom,apply);personal.append(summary,fields);content.append(personal);
   }
+  if(canRights){
+   const manage=el("a","Настройка прав");manage.className="chat-mini chat-rights-link";
+   manage.href="admin.html?mode=owner&account="+encodeURIComponent(row.handle)+"#owner-team";
+   manage.target="_blank";manage.rel="noopener";content.append(manage);
+  }
   details.append(content);
-  if(!canModerate)return details;
+  if(!row.can_mute&&!row.can_ban&&!row.can_remove)return details;
   const command=el("select");command.dataset.duration="command";command.setAttribute("aria-label","Действие");
   command.append(option("","Выбрать действие"));
   if(row.can_mute)command.append(option("mute","Мут"));
@@ -381,15 +298,11 @@
   if(row.can_mute)command.append(option("unmute","Снять мут"));
   if(row.can_remove&&row.can_remove_timed!==false)command.append(option("hide","Скрыть сообщение"));
   if(row.can_remove_permanent)command.append(option("remove","Удалить навсегда"));
-  if(canRights)command.append(option("chat-rights","Права чата"),option("site-role","Уровень на сайте"));
   const extras=el("div");extras.className="compact-fields";
   let duration=null,customTime=null;
   function reveal(){
    extras.replaceChildren();duration=null;customTime=null;
    const kind=command.value;
-   if(kind==="chat-rights"||kind==="site-role"){
-    const pane=el("div");pane.className="rights-pane";extras.append(pane);void showRights(pane,row,kind);return;
-   }
    if(!kind)return;
    if(["mute","ban","hide"].includes(kind)){
     duration=el("select");duration.dataset.duration="seconds";duration.setAttribute("aria-label","Срок действия");
@@ -423,8 +336,7 @@
   command.onchange=reveal;content.append(command,extras);
   if(remembered?.command&&Array.from(command.options).some(o=>o.value===remembered.command)){
    command.value=remembered.command;
-   // Do not refetch protected profile details automatically after a redraw.
-   if(!["chat-rights","site-role"].includes(command.value))reveal();else command.value="";
+   reveal();
   }
   return details;
  }

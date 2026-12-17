@@ -11,7 +11,7 @@ function permissions(account,pending=false){
  const role=pending?account.pending_role:account.role,cfg=pending?account.pending_permissions:account.permissions;
  return Array.isArray(cfg)?cfg.filter(k=>Object.hasOwn(choices,k)):(legacy[role]||[]);
 }
-const adminNameRole=a=>permissions(a).some(r=>["publish","hide","show","delete_comment"].includes(r));
+const adminNameRole=a=>["moderation","draft_moderation","publish_moderation","senior"].includes(a.role)||(a.role==="custom"&&permissions(a).some(r=>["publish","hide","show","delete_comment"].includes(r)));
 const palette={red:"Красный",pink:"Розовый",orange:"Оранжевый",gold:"Золотой",green:"Зелёный",purple:"Фиолетовый"};
 const colorKey=color=>Object.hasOwn(palette,color)?color:"red";
 function applyNameStyle(el,active,color){
@@ -178,11 +178,12 @@ function inheritedCommands(account){
  }
  return [];
 }
-function ownerCommandSettings(account,token,isCurrent,authLost){
+function ownerCommandSettings(account,token,isCurrent,authLost,scope="chat"){
  const box=create("details"),body=create("div"),status=create("p");
  box.className="team-custom-rights owner-command-settings";
  status.setAttribute("role","status");
- const handle=account.login;
+ const handle=account.login,isDiscussion=scope==="discussion",column=isDiscussion?"discussion_rights":"chat_rights";
+ const operation=isDiscussion?"discussion-rights":"chat-rights";
  if(!/^[a-z0-9][a-z0-9_]{2,23}$/.test(handle||"")||handle==="mrfreeman"||account.role==="blocked")return null;
  const url=commandEndpoint+"?"+new URLSearchParams({scope:"profile",handle});
  let busy=false,loaded=false;
@@ -191,22 +192,22 @@ function ownerCommandSettings(account,token,isCurrent,authLost){
   const headers={apikey:apiKey,"x-moderator-key":token};
   if(write)headers["Content-Type"]="application/json";
   const response=await (window.freemanServerFetch||fetch)(url,{method:write?"POST":"GET",headers,
-   body:write?JSON.stringify({operation:"chat-rights",rights:next}):undefined,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)});
+   body:write?JSON.stringify({operation,rights:next}):undefined,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)});
   if(response.status===401){if(isCurrent())authLost();return null;}
   if(!response.ok)throw Error("permissions");
   const {account:row}=await response.json();
-  if(row?.login!==handle||row.id!==account.id||(row.chat_rights!==null&&!Array.isArray(row.chat_rights)))throw Error("profile");
+  if(row?.login!==handle||row.id!==account.id||(row[column]!==null&&!Array.isArray(row[column])))throw Error("profile");
   return row;
  }
  const reload=button("Обновить команды",()=>void load());
- box.append(create("summary","Команды чата и дневника"),
-  create("p","Эти настройки действуют отдельно от прав админки. Уровень, защита действий владельца и правила модерации по-прежнему учитываются."),reload,status,body);
+ box.append(create("summary",isDiscussion?"Команды под записями":"Команды общего чата"),
+  create("p","По умолчанию команды зависят от действующего уровня. Индивидуальный выбор здесь не меняет роль, другой раздел или защиту решений владельца."),reload,status,body);
  function setBusy(value){busy=value;reload.disabled=value;box.setAttribute("aria-busy",String(value));}
  function render(row){
   body.replaceChildren();
   if(row.role==="blocked"){body.append(create("p","Аккаунт заблокирован."));return;}
-  const inherited=row.chat_rights===null,active=inherited?inheritedCommands(row):row.chat_rights;
-  body.append(create("p",inherited?"Режим: по уровню.":row.chat_rights.length?"Режим: вручную.":"Режим: все команды отключены."));
+  const inherited=row[column]===null,active=inherited?inheritedCommands(row):row[column];
+  body.append(create("p",inherited?"Режим: по уровню.":row[column].length?"Режим: вручную.":"Режим: все команды отключены."));
   const fields=create("fieldset");fields.append(create("legend","Разрешить команды для @"+handle));
   const inputs=[];
   for(const [key,title] of Object.entries(commandRights)){
@@ -247,6 +248,8 @@ function ownerCommandSettings(account,token,isCurrent,authLost){
 
 window.makeFreemanTeamOwner=({getToken,authLost})=>{
  const list=$("owner-team-list"),draft=$("owner-team-drafts"),status=$("owner-team-status"),code=$("owner-team-code");
+ const requestedLogin=new URLSearchParams(window.location.search).get("account")||"";
+ let visitedAccount=false;
  const count=create("p");count.setAttribute("role","status");
  const filter=create("input");filter.type="checkbox";filter.disabled=true;
  const filterLine=create("label","Только с действующим входом");filterLine.prepend(filter);
@@ -362,8 +365,18 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
      selectCeiling.onchange=()=>{saveCeiling.disabled=!allowedCeilings.includes(selectCeiling.value);};selectCeiling.onchange();
      ceiling.append(labelCeiling,saveCeiling,feedbackCeiling);card.append(ceiling);
     }
-    const commandSettings=ownerCommandSettings(a,token,()=>g===generation&&getToken()===token,authLost);
-    if(commandSettings)card.append(commandSettings);
+    const rightsPane=create("details");rightsPane.className="team-custom-rights";
+    rightsPane.append(create("summary","Настройка команд по разделам"));
+    const current=()=>g===generation&&getToken()===token;
+    const chatSettings=ownerCommandSettings(a,token,current,authLost,"chat"),discussionSettings=ownerCommandSettings(a,token,current,authLost,"discussion");
+    if(chatSettings&&discussionSettings){
+     rightsPane.append(chatSettings,discussionSettings);
+     if(!visitedAccount&&a.login===requestedLogin){
+      visitedAccount=true;rightsPane.open=true;
+      requestAnimationFrame(()=>{if(card.isConnected&&current())card.scrollIntoView({block:"center"});});
+     }
+     card.append(rightsPane);
+    }
     const appearance=create("details");appearance.className="team-appearance";
     appearance.append(create("summary","Имя и цвет администратора"));
     const nameField=create("input");nameField.type="text";nameField.maxLength=32;nameField.value=a.admin_name||"";nameField.placeholder=a.name;

@@ -12,8 +12,23 @@
 .chat-roster-identity small{display:block;color:var(--muted,#b2cbbb);font-size:.8rem}
 .chat-roster-row .chat-roster-state{font-size:.8rem;color:var(--muted,#bad7c7)}
 .chat-roster-row .chat-roster-state[data-online="true"]{color:var(--accent,#82eeb3);font-weight:700}
-.chat-roster-owner{color:#67c5ff;text-shadow:0 0 .45rem #2e94ed7a}
-:root[data-visitor-theme="light"] .chat-roster-owner{color:#075b9d;text-shadow:none}
 @media(max-height:430px){.chat-roster-trigger{font-size:.73rem;min-height:29px;padding:.16rem .45rem}}
 @media(max-width:370px){.chat-roster-row{grid-template-columns:1fr;gap:.12rem}.chat-roster-trigger{min-height:31px}}
 .chat-roster-tools{display:flex;justify-content:flex-start;flex:0 0 auto;margin:0 0 .25rem}.chat-roster-tools[hidden],.chat-roster-navigation[hidden]{display:none}
+
+.chat-roster-nick{color:var(--roster-name,#fff);text-shadow:0 0 .5rem color-mix(in srgb,currentColor 55%,transparent)}
+.chat-roster-nick[data-name-tone="owner"]{--roster-name:#9dd3ff}
+.chat-roster-nick[data-name-tone="red"]{--roster-name:#ff9aa6}
+.chat-roster-nick[data-name-tone="pink"]{--roster-name:#ff9ddc}
+.chat-roster-nick[data-name-tone="orange"]{--roster-name:#ffd092}
+.chat-roster-nick[data-name-tone="gold"]{--roster-name:#ffe690}
+.chat-roster-nick[data-name-tone="green"]{--roster-name:#9dffc0}
+.chat-roster-nick[data-name-tone="purple"]{--roster-name:#deafff}
+:root[data-visitor-theme="light"] .chat-roster-nick{text-shadow:none;--roster-name:#192d23}
+:root[data-visitor-theme="light"] .chat-roster-nick[data-name-tone="owner"]{--roster-name:#075b9d}
+:root[data-visitor-theme="light"] .chat-roster-nick[data-name-tone="red"]{--roster-name:#a01932}
+:root[data-visitor-theme="light"] .chat-roster-nick[data-name-tone="pink"]{--roster-name:#922164}
+:root[data-visitor-theme="light"] .chat-roster-nick[data-name-tone="orange"]{--roster-name:#a13b14}
+:root[data-visitor-theme="light"] .chat-roster-nick[data-name-tone="gold"]{--roster-name:#795000}
+:root[data-visitor-theme="light"] .chat-roster-nick[data-name-tone="green"]{--roster-name:#0b6a44}
+:root[data-visitor-theme="light"] .chat-roster-nick[data-name-tone="purple"]{--roster-name:#634092}

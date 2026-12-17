@@ -127,3 +127,5 @@ button.nick{font:inherit;font-weight:850;display:inline-block;min-height:36px;ma
 .chat-delete-dialog p{font-size:.92rem;color:var(--muted);line-height:1.38;margin:.45rem 0 .7rem}
 .chat-delete-actions{display:flex;justify-content:flex-end;gap:.45rem}
 .chat-delete-actions button.chat-mini{min-height:44px;min-width:54px;justify-content:center}
+
+.chat-rights-link{display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:.17em}
