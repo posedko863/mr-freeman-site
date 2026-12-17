@@ -7,6 +7,7 @@ const key="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
 let loginStep="login",token="",generation=0,next=null,recoveryEpoch=0;
 const ownerAdminSession="freeman-owner-admin-window-v1";
 const confirmPass=by("reset-confirm");
+const passwordTools=window.FreemanPasswords?.mount(by("login-button"),pass,confirmPass);
 const editor=window.makeFreemanEditor({getToken:()=>token,authLost:()=>lock("Сеанс закончился. Войди снова.")});
 const team=window.makeFreemanTeamOwner?.({getToken:()=>token,authLost:()=>lock("Сеанс закончился. Войди снова.")});
 function showTab(tab){
@@ -24,7 +25,7 @@ async function api(params={}, method="GET", data){
  const options={method,headers,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(18000)};
  if(data){headers["Content-Type"]="application/json";options.body=JSON.stringify(data);}
  const res=await fetch(endpoint+"?"+new URLSearchParams(params),options);
- if(!res.ok){const e=new Error("Request failed");e.status=res.status;if(res.status===409)e.code=(await res.json().catch(()=>null))?.error;throw e;}
+ if(!res.ok){const e=new Error("Request failed");e.status=res.status;if(res.status===409||res.status===422)e.code=(await res.json().catch(()=>null))?.error;throw e;}
  return res.json();
 }
 const verification=makeVerification(mode=>api({action:"challenge",mode}),loginStep);
@@ -33,8 +34,10 @@ function loginMode(mode){
  loginStep=mode;const setup=mode==="setup",reset=mode==="reset";
  by("login-title").textContent=setup?"Первый вход":reset?"Восстановление пароля":"Вход";
  by("setup-label").hidden=!(setup||reset);by("setup-label-text").textContent=reset?"Код восстановления":"Одноразовый ключ";by("setup-help").hidden=!(setup||reset);
- by("setup-help").textContent=reset?"Введи сохранённый код и задай новый пароль не короче 12 символов.":"Придумай пароль не короче 12 символов. Ключ используется один раз.";
- by("password-label").textContent=reset?"Новый пароль":"Пароль";
+ by("setup-help").textContent=reset?"Введи сохранённый код и задай новый пароль не короче 16 символов.":"Придумай пароль не короче 16 символов. Ключ используется один раз.";
+ by("password-label").textContent=(setup||reset)?"Новый пароль":"Пароль";
+ pass.minLength=setup||reset?16:12;confirmPass.minLength=16;
+ passwordTools?.set(setup||reset?"new":"off");
  by("reset-confirm-label").hidden=!reset;confirmPass.required=reset;confirmPass.value="";
  code.required=setup||reset;code.value="";pass.value="";pass.autocomplete=setup||reset?"new-password":"current-password";
  by("login-button").textContent=setup?"Задать пароль и войти":reset?"Сохранить новый пароль":"Войти";
@@ -134,6 +137,12 @@ async function showOwner(current,newLogin=false){
 }
 form.addEventListener("submit",async e=>{
  e.preventDefault();const button=by("login-button");if(button.disabled)return;
+ const upgrading=loginStep==="login"&&passwordTools?.mode==="upgrade";
+ const newValue=upgrading?passwordTools.next.value:pass.value;
+ if((upgrading||loginStep!=="login")&&window.FreemanPasswords&&!window.FreemanPasswords.strong(newValue,loginName.value.trim())){
+  loginStatus.textContent=window.FreemanPasswords.hint;return;
+ }
+ if(upgrading&&newValue!==passwordTools.repeat.value){loginStatus.textContent="Новые пароли не совпадают.";return;}
  if(loginStep==="reset"&&pass.value!==confirmPass.value){loginStatus.textContent="Пароли не совпадают.";confirmPass.focus();return;}
  const proof=verification.answer();
  if(!proof){loginStatus.textContent="Введи код с картинки перед входом.";if(!verification.has())void verification.load();else verification.focus();return;}
@@ -141,14 +150,20 @@ form.addEventListener("submit",async e=>{
  verification.consume();
  const mode=loginStep, input={login:loginName.value,password:pass.value,verification:proof};
  let keepPassword=false;
+ if(upgrading){input.newPassword=newValue;input.confirmPassword=passwordTools.repeat.value;}
  if(mode!=="login")input.code=code.value;
  try{
   const auth=await api({action:mode},"POST",input);
   if(mode==="reset"&&auth.reset){loginMode("login");loginStatus.textContent="Пароль изменён. Войди с новым паролем и создай новый код.";return;}
-  await showOwner(auth.token,true);
+  await showOwner(auth.token,true);passwordTools?.set("off");
  }catch(err){
-  keepPassword=err.status===422;
-  token="";loginStatus.textContent=err.status===409&&err.code==="session_active"?"Админ-сеанс уже открыт. Выйди из него на первом устройстве или дождись его окончания.":keepPassword?"Ответ не подошёл или время истекло. Введи цифры с новой картинки.":err.status===401?(mode==="reset"?"Код восстановления неверный или уже использован.":mode==="setup"?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
+  keepPassword=err.status===422||(err.status===409&&err.code==="password_upgrade");
+  token="";
+  if(err.status===409&&err.code==="password_upgrade"){
+   if(passwordTools?.mode!=="upgrade")passwordTools?.set("upgrade");
+   loginStatus.textContent="Старый пароль слишком простой. Задай новый и повтори вход с цифрами с новой картинки.";
+  }else if(err.status===422&&err.code==="weak_password")loginStatus.textContent=window.FreemanPasswords?.hint||"Новый пароль слишком простой.";
+  else loginStatus.textContent=err.status===409&&err.code==="session_active"?"Админ-сеанс уже открыт. Выйди из него на первом устройстве или дождись его окончания.":keepPassword?"Ответ не подошёл или время истекло. Введи цифры с новой картинки.":err.status===401?(mode==="reset"?"Код восстановления неверный или уже использован.":mode==="setup"?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
  }finally{if(!keepPassword){pass.value="";code.value="";confirmPass.value="";}button.disabled=false;if(token)verification.reset();else void verification.load(loginStep);}
 });
 let ownerCommentJob=null;

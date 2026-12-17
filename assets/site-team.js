@@ -250,6 +250,7 @@ const helperMode=Boolean(adminHelper)&&new URLSearchParams(location.search).get(
 if(adminHelper&&!helperMode)return;
 if(helperMode){$("owner-workspace").hidden=true;adminHelper.hidden=false;}
 const form=$("team-form"),work=$("team-work"),status=$("team-status"),area=$("team-roles");
+const passwordTools=window.FreemanPasswords?.mount($("team-refresh-challenge"),$("team-password"),$("team-new-confirm"));
 const ownerLink=$("team-owner-login"),ownerTip=$("team-owner-tip");
 const ownerPage=new URL("admin.html",location.href);
 if(Number.isSafeInteger(sourceBuild)&&sourceBuild>0)ownerPage.searchParams.set("v",String(sourceBuild));
@@ -302,7 +303,10 @@ function renderMode(){
  $("team-reset-code").disabled=$("team-new-confirm").disabled=!reset;
  $("team-forgot").hidden=mode!=="login";
  $("team-password").autocomplete=mode==="login"?"current-password":"new-password";
- $("team-password-label").textContent=reset?"Новый пароль (от 12 символов)":"Пароль (от 12 символов)";
+ $("team-password-label").textContent=mode==="login"?"Пароль":"Новый пароль (от 16 символов)";
+ $("team-password").minLength=mode==="login"?12:16;
+ $("team-new-confirm").minLength=16;
+ passwordTools?.set(mode==="login"?"off":"new");
  $("team-form-title").textContent=register?"Регистрация":reset?"Сброс пароля":"Вход";
  $("team-enter").textContent=register?"Создать аккаунт":reset?"Сменить пароль":"Войти";
  $("team-switch").textContent=register?"У меня уже есть аккаунт":reset?"Вернуться ко входу":"Создать аккаунт";
@@ -410,17 +414,31 @@ form.onsubmit=async e=>{
  if(reservedOwner()){location.assign(ownerPage.href);return;}
  if(!nonce)return;
  const reset=mode==="reset",password=$("team-password").value;
+ const upgrading=mode==="login"&&passwordTools?.mode==="upgrade";
+ const newValue=upgrading?passwordTools.next.value:password;
+ if((upgrading||mode!=="login")&&window.FreemanPasswords&&!window.FreemanPasswords.strong(newValue,$("team-login").value.trim())){
+  status.textContent=window.FreemanPasswords.hint;return;
+ }
+ if(upgrading&&newValue!==passwordTools.repeat.value){status.textContent="Новые пароли не совпадают.";return;}
  if(reset&&password!==$("team-new-confirm").value){status.textContent="Новые пароли не совпадают.";return;}
  const saved=nonce;nonce="";$("team-enter").disabled=true;$("team-switch").disabled=true;$("team-forgot").disabled=true;
  try{
   const data={login:$("team-login").value,password,nonce:saved,answer:$("team-answer").value};
+  if(upgrading){data.newPassword=newValue;data.confirmPassword=passwordTools.repeat.value;}
   if(reset){data.resetCode=$("team-reset-code").value;data.confirmPassword=$("team-new-confirm").value;}
   else if(mode==="register")data.name=$("team-name").value;
   const r=await request(reset?"reset-password":mode,{data});
   saveSession(r.token,$("team-remember")?.getAttribute("aria-pressed")==="true");$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
-  if(reset){mode="login";renderMode();}
-  status.textContent=reset?"Пароль изменён. Другие сеансы завершены.":"";await dashboard();
- }catch(error){status.textContent=message(error,reset?"Не удалось сменить пароль.":"Не удалось войти или создать аккаунт.");void challenge();}
+  mode="login";renderMode();
+  status.textContent=reset?"Пароль изменён. Другие сеансы завершены.":upgrading?"Пароль изменён.":"";await dashboard();
+ }catch(error){
+  if(error.status===409&&error.message==="password_upgrade"){
+   if(passwordTools?.mode!=="upgrade")passwordTools?.set("upgrade");
+   status.textContent="Старый пароль слишком простой. Задай новый и повтори вход с цифрами с новой картинки.";
+  }else if(error.status===422&&error.message==="weak_password")status.textContent=window.FreemanPasswords?.hint||"Новый пароль слишком простой.";
+  else status.textContent=message(error,reset?"Не удалось сменить пароль.":"Не удалось войти или создать аккаунт.");
+  void challenge();
+ }
  finally{$("team-switch").disabled=false;$("team-forgot").disabled=false;}
 };
 window.addEventListener("storage",event=>{

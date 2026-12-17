@@ -49,3 +49,7 @@ textarea{display:block;width:100%;min-height:100px;resize:vertical;padding:.55re
 :root[data-admin-density="compact"] :is(.panel,.team-appearance){padding:clamp(10px,3vw,16px);margin-top:.65rem}
 :root[data-admin-density="compact"] label{margin:.44rem 0}
 :root[data-admin-density="compact"] #editor-fields details{margin-top:.5rem}
+
+.password-tools{min-width:0;margin:.8rem 0;padding:.65rem .8rem;border:1px solid var(--admin-border,#375343);border-radius:.7rem}
+.password-tools legend{padding:0 .35rem;font-weight:700}
+.password-tools [aria-label="Сгенерированный пароль"]{font-family:ui-monospace,monospace}
