@@ -22,7 +22,7 @@
  function when(s){const d=new Date(s);return Number.isFinite(d.getTime())?date.format(d):"";}
  async function req(a,q={},payload=null){
   const headers={apikey,[a.header]:a.token};if(payload)headers["Content-Type"]="application/json";
-  const r=await fetch(endpoint+"?"+new URLSearchParams(q),{method:payload?"POST":"GET",headers,body:payload?JSON.stringify(payload):undefined,cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(9000)});
+  const r=await (window.freemanServerFetch||fetch)(endpoint+"?"+new URLSearchParams(q),{method:payload?"POST":"GET",headers,body:payload?JSON.stringify(payload):undefined,cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(9000)});
   const data=await r.json().catch(()=>null);if(!r.ok||!data)throw Object.assign(Error(data?.error||"unavailable"),{status:r.status});return data;
  }
  function schedule(){clearTimeout(timer);if(current&&!document.hidden)timer=setTimeout(()=>void load(),15000);}
@@ -98,6 +98,10 @@
  older.onclick=()=>{if(previous)void load(true);};
  document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(timer);else if(!same(current,auth()))start();else void load();});
  window.addEventListener("storage",()=>{if(!same(current,auth()))start();});
+ window.addEventListener("freeman-server-restored",()=>{
+  if(document.hidden)return;
+  if(!current||!same(current,auth()))start();else void load();
+ });
  window.addEventListener("freeman-session-invalidated",start);
  await window.FreemanSessionVault?.ready;start();
 })();

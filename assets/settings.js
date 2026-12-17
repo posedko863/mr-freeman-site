@@ -19,7 +19,7 @@
   by("settings-auth").textContent=usable?"Проверяем вход…":"Войди, чтобы настроить почту и уведомления.";
   if(!usable)return;
   try{
-   const r=await fetch(endpoints+"site-team?action=session-clock",{headers:{apikey,[mode==="owner"?"x-moderator-key":"x-team-token"]:token},cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(8000)});
+   const r=await (window.freemanServerFetch||fetch)(endpoints+"site-team?action=session-clock",{headers:{apikey,[mode==="owner"?"x-moderator-key":"x-team-token"]:token},cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(8000)});
    if(n!==serial)return;
    if(r.status===401||r.status===403){by("settings-sign").hidden=false;by("settings-auth").textContent="Сеанс недействителен. Войди снова.";return;}
    if(!r.ok)throw Error("unavailable");
@@ -40,16 +40,16 @@
   if(typeof value!=="string")return;
   try{const u=new URL(value);if(u.protocol==="https:"&&hosts.includes(u.hostname)&&!u.username&&!u.password&&u.pathname.length>1)by(id).href=u.href;}catch{}
  }
- void fetch(endpoints+"site-content",{headers:{apikey},credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(6000)}).then(r=>r.ok?r.json():null).then(d=>{
+ void (window.freemanServerFetch||fetch)(endpoints+"site-content",{headers:{apikey},credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(6000)}).then(r=>r.ok?r.json():null).then(d=>{
   if(d?.content){feedback("feedback-vk",d.content.vk,["vk.com","www.vk.com","vk.ru","www.vk.ru"]);feedback("feedback-tiktok",d.content.tiktok,["tiktok.com","www.tiktok.com"]);}
  }).catch(()=>{});
  await window.FreemanSessionVault?.ready;
  const wake=()=>{if(!document.hidden){retryCount=0;void sync();}};
  window.addEventListener("online",wake);
+ window.addEventListener("freeman-server-restored",wake);
  document.addEventListener("visibilitychange",wake);
  window.addEventListener("pageshow",wake);
  window.addEventListener("storage",()=>void sync());
  window.addEventListener("freeman-session-invalidated",()=>void sync());
  void sync();
 })();
-

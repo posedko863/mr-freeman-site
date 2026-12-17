@@ -50,7 +50,7 @@ async function api(params={}, method="GET", data){
  const headers={apikey:key}; if(token)headers["x-moderator-key"]=token;
  const options={method,headers,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(18000)};
  if(data){headers["Content-Type"]="application/json";options.body=JSON.stringify(data);}
- const res=await fetch(endpoint+"?"+new URLSearchParams(params),options);
+ const res=await (window.freemanServerFetch||fetch)(endpoint+"?"+new URLSearchParams(params),options);
  if(!res.ok){const e=new Error("Request failed");e.status=res.status;if(res.status===409||res.status===422)e.code=(await res.json().catch(()=>null))?.error;throw e;}
  return res.json();
 }
@@ -160,7 +160,7 @@ async function showOwner(current,newLogin=false){
  const {entries}=await api();if(token!==current)return;
  if(!Array.isArray(entries))throw Error("Invalid response");
  let titles=new Map();
- try{const r=await fetch("content.json",{cache:"no-store"});if(r.ok){const d=await r.json();titles=new Map((d.diary||[]).map(x=>[x.comment_id,x.title]));}}catch{}
+ try{const r=await (window.freemanServerFetch||fetch)("content.json",{cache:"no-store"});if(r.ok){const d=await r.json();titles=new Map((d.diary||[]).map(x=>[x.comment_id,x.title]));}}catch{}
  if(token!==current)return;
  select.replaceChildren(...entries.map(entry=>{const opt=eld("option",titles.get(entry)||"Запись №"+entry.slice(6));opt.value=entry;return opt;}));
  try{sessionStorage.setItem(ownerAdminSession,current);}catch{}

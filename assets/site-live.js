@@ -50,7 +50,7 @@ window.makeFreemanLive=({scope,getAuth,onChange,onState})=>{
    if(cursor!==null)q.set("since",cursor);
    const headers={apikey};
    if(current)headers[current.mode==="owner"?"x-moderator-key":"x-team-token"]=current.token;
-   const r=await fetch(endpoint+"?"+q,{headers,credentials:"omit",cache:"no-store",signal:a.signal,referrerPolicy:"no-referrer"});
+   const r=await (window.freemanServerFetch||fetch)(endpoint+"?"+q,{headers,credentials:"omit",cache:"no-store",signal:a.signal,referrerPolicy:"no-referrer"});
    if(serial!==stamp||!wanted||document.hidden||!same(current,chosen()))return;
    if(!r.ok){
     if(scope==="chat"&&[401,403].includes(r.status)){
@@ -83,6 +83,10 @@ window.makeFreemanLive=({scope,getAuth,onChange,onState})=>{
   cursor=null;
   if(!flight){if(timer!==null){clearTimeout(timer);timer=null;}void poll();}
  }
+ function restored(){
+  if(!wanted||document.hidden)return;
+  cancel();delays=0;visible();
+ }
  function start(){
   const first=!wanted;
   wanted=true;
@@ -90,6 +94,7 @@ window.makeFreemanLive=({scope,getAuth,onChange,onState})=>{
    document.addEventListener("visibilitychange",visible);
    window.addEventListener("pageshow",visible);
    window.addEventListener("online",visible);
+   window.addEventListener("freeman-server-restored",restored);
   }
   if(!same(identity,chosen())){cancel();denied=null;cursor=null;}
   if(!flight&&timer===null)void poll();
@@ -99,6 +104,7 @@ window.makeFreemanLive=({scope,getAuth,onChange,onState})=>{
   document.removeEventListener("visibilitychange",visible);
   window.removeEventListener("pageshow",visible);
   window.removeEventListener("online",visible);
+  window.removeEventListener("freeman-server-restored",restored);
   identity=null;cursor=null;denied=null;delays=0;
  }
  return {start,stop};

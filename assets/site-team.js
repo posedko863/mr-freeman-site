@@ -42,7 +42,7 @@ if(Number.isSafeInteger(sourceBuild)&&sourceBuild>0){
   lastBuildCheck=Date.now();
   try{
    const url=new URL("version.json",location.href);url.searchParams.set("check",String(lastBuildCheck));
-   const response=await fetch(url,{credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(5000)});
+   const response=await (window.freemanServerFetch||fetch)(url,{credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(5000)});
    if(!response.ok)return;
    const next=Number((await response.json()).build);if(!Number.isSafeInteger(next)||next<=sourceBuild||form.closest("[hidden]"))return;
    const rebuilt=new URL(location.href);rebuilt.searchParams.set("v",String(next));
@@ -58,7 +58,7 @@ async function request(action,opts={}){
  if(opts.team)h["x-team-token"]=opts.team;
  if(opts.owner)h["x-moderator-key"]=opts.owner;
  if(opts.data)h["Content-Type"]="application/json";
- const r=await fetch(endpoint+"?"+q,{credentials:"omit",cache:"no-store",headers:h,method:opts.data?"POST":"GET",body:opts.data?JSON.stringify(opts.data):undefined,signal:AbortSignal.timeout(18000)});
+ const r=await (window.freemanServerFetch||fetch)(endpoint+"?"+q,{credentials:"omit",cache:"no-store",headers:h,method:opts.data?"POST":"GET",body:opts.data?JSON.stringify(opts.data):undefined,signal:AbortSignal.timeout(18000)});
  const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error),{status:r.status});return j;
 }
 const emailStatusLabel=value=>({verified:"Подтверждена",added:"Добавлена, не подтверждена",none:"Нет почты"})[value]||"";

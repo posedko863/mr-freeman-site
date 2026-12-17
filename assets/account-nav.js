@@ -96,7 +96,7 @@
     clearTimeout(retryTimer);const checkedBefore=checked,id=++generation;pending=active;
     if(!same(checkedBefore,active)){draw(active.mode);say("Проверяю вход…");}
     const owner=active.mode==="owner",endpoint=owner?ownerEndpoint+"?action=session-status":teamEndpoint+"?action=me";
-    void fetch(endpoint,{
+    void (window.freemanServerFetch||fetch)(endpoint,{
       headers:{apikey:key,[owner?"x-moderator-key":"x-team-token"]:active.token},
       credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(10000)
     }).then(async r=>{
@@ -144,7 +144,7 @@
       }
       if (!key) throw Error("Missing configuration");
       await window.freemanPushLogout?.("team",token);
-      const r=await fetch(teamEndpoint+"?action=logout",{
+      const r=await (window.freemanServerFetch||fetch)(teamEndpoint+"?action=logout",{
         method:"POST",headers:{apikey:key,"x-team-token":token,"Content-Type":"application/json"},body:"{}",
         credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(10000)
       });
@@ -169,7 +169,7 @@
   window.addEventListener("pageshow", event=>{if(event.persisted&&exit){leaving=false;exit.disabled=false;say("");}refresh(event.persisted);});
   window.addEventListener("storage", e => { if (e.key === teamKey || e.key === null) refresh(); });
   window.addEventListener("online",reconnect);
+  window.addEventListener("freeman-server-restored",reconnect);
   document.addEventListener("visibilitychange",reconnect);
   setInterval(()=>{if(!document.hidden)refresh();},45000);
 })();
-

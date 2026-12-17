@@ -10,6 +10,7 @@
  function el(tag,text){const node=document.createElement(tag);if(text)node.textContent=text;return node;}
  let revision=0,owner="",busy=false,generation=0;
  const rows=[];
+ let dirty=false;form.addEventListener("input",()=>{dirty=true;});
  for(let i=1;i<=3;i++){
   const row=el("fieldset"),legend=el("legend","Контакт "+i),name=el("input"),url=el("input");
   name.maxLength=60;url.maxLength=350;url.type="url";url.placeholder="https://vk.com/имя";
@@ -22,10 +23,11 @@
  async function request(auth,body=null){
   const headers={apikey};if(auth)headers["x-moderator-key"]=auth;
   if(body)headers["Content-Type"]="application/json";
-  const r=await fetch(endpoint,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(8500)});
+  const r=await (window.freemanServerFetch||fetch)(endpoint,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(8500)});
   const data=await r.json().catch(()=>null);if(!r.ok||!data)throw Object.assign(Error(data?.error||"unavailable"),{status:r.status});return data;
  }
  function show(data,auth){
+  by("feedback-copy").textContent="Также можно связаться через публичные контакты.";
   revision=data.revision;owner=data.can_edit===true?auth:"";editor.hidden=!owner;
   const contacts=Array.isArray(data.contacts)?data.contacts.filter(x=>typeof x?.name==="string"&&verifiedLink(x.url)):[];
   const links=contacts.map(person=>{
@@ -42,7 +44,7 @@
  async function saveContacts(contacts){
   if(!owner||owner!==token()||busy)return;
   const g=generation,auth=owner;busy=true;reset.disabled=save.disabled=true;status.textContent="Сохраняем…";
-  try{const data=await request(auth,{revision,contacts});if(g!==generation||auth!==token())return;show(data,auth);status.textContent="Контакты опубликованы.";}
+  try{const data=await request(auth,{revision,contacts});if(g!==generation||auth!==token())return;dirty=false;show(data,auth);status.textContent="Контакты опубликованы.";}
   catch(err){if(g===generation)status.textContent=err.status===409?"Контакты уже изменились в другой вкладке. Обнови страницу.":err.status===422?"Проверь имена и ссылки: нужны прямые публичные ссылки на профили.":"Не удалось сохранить контакты.";}
   finally{busy=false;reset.disabled=save.disabled=false;}
  }
@@ -53,6 +55,7 @@
   if(confirm("Опубликовать эти имена и ссылки для всех посетителей сайта?"))void saveContacts(contacts);
  };
  reset.onclick=()=>{if(confirm("Заменить этот список стандартными контактами сайта?"))void saveContacts([]);};
+ window.addEventListener("freeman-server-restored",()=>{if(!document.hidden&&!busy&&!dirty&&!form.contains(document.activeElement))void begin();});
  window.addEventListener("freeman-session-invalidated",()=>void begin());
  await window.FreemanSessionVault?.ready;void begin();
 })();

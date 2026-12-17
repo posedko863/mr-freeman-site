@@ -58,7 +58,7 @@
     if(touch)headers["Content-Type"]="application/json";
     const c=new AbortController(),timer=setTimeout(()=>c.abort(),8500);
     try{
-      const r=await fetch(endpoint,{method:touch?"POST":"GET",body:touch?"{}":undefined,headers,cache:"no-store",credentials:"omit",signal:c.signal});
+      const r=await (window.freemanServerFetch||fetch)(endpoint,{method:touch?"POST":"GET",body:touch?"{}":undefined,headers,cache:"no-store",credentials:"omit",signal:c.signal});
       if(display!==s||liveToken(s.mode)!==s.token)return;
       if(r.status===401){clear(s);return;}
       if(!r.ok)throw Error();
@@ -99,9 +99,11 @@
     if(document.hidden)return;
     lastInteraction=performance.now();if(display)void sync(display,true);
   }
-  window.addEventListener("online",()=>{
+  function reconnect(){
     if(display&&!document.hidden){display.retries=0;void sync(display,false);}
-  });
+  }
+  window.addEventListener("online",reconnect);
+  window.addEventListener("freeman-server-restored",reconnect);
   document.addEventListener("visibilitychange",visit);
   window.addEventListener("pageshow",e=>{if(e.persisted)visit();});
   const active=()=>{lastInteraction=performance.now();};
@@ -111,4 +113,3 @@
     if(display&&!document.hidden)void sync(display,performance.now()-lastInteraction<=300000);
   },60000);
 })();
-

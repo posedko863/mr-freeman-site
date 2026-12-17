@@ -88,7 +88,7 @@
   try{
    const headers={apikey,[a.header]:a.token};
    if(write)headers["Content-Type"]="application/json";
-   const r=await fetch(endpoint,{method,headers,body:write?JSON.stringify(keys?{keys}:{chat_seen:seen}):undefined,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(write?4000:9000)});
+   const r=await (window.freemanServerFetch||fetch)(endpoint,{method,headers,body:write?JSON.stringify(keys?{keys}:{chat_seen:seen}):undefined,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(write?4000:9000)});
    if(version!==epoch||!same(a,session()))return;
    if(r.status===401){epoch++;auth=null;rows=[];last=null;inFlight=writing=false;if(dialog.open)dialog.close();paint();return;}
    if(!r.ok)throw Error("request");
@@ -119,6 +119,7 @@
   if(typeof id==="string"&&/^[1-9][0-9]{0,17}$/.test(id)&&greater(id,highestSeen)&&greater(id,pendingSeen)){sync();pendingSeen=id;check();}
  });
  for(const name of ["pageshow","focus","storage","freeman-session-invalidated","freeman-auth-changed","online"])window.addEventListener(name,check);
+ window.addEventListener("freeman-server-restored",()=>{last=null;check();});
  document.addEventListener("visibilitychange",check);
  window.FreemanSessionVault?.ready?.then(check,check);
  check();setInterval(check,18000);

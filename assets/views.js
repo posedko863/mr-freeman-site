@@ -15,7 +15,7 @@
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 4500);
     try {
-      const response = await fetch(endpoint, {
+      const response = await (window.freemanServerFetch||fetch)(endpoint, {
         method, headers: { apikey: key }, cache: 'no-store',
         credentials: 'omit', signal: controller.signal, referrerPolicy: 'no-referrer',
       });

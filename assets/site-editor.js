@@ -46,7 +46,7 @@ window.makeFreemanEditor=({getToken,authLost})=>{
  async function mediaRequest(id,action,body){
   const h={apikey:key,"x-moderator-key":getToken()},o={headers:h,credentials:"omit",cache:"no-store"};
   if(body){o.method="POST";h["Content-Type"]="application/json";o.body=JSON.stringify(body);}
-  const res=await fetch(photoApi+"?"+new URLSearchParams({action,id:id.slice(6)}),o);
+  const res=await (window.freemanServerFetch||fetch)(photoApi+"?"+new URLSearchParams({action,id:id.slice(6)}),o);
   const data=await res.json();
   if(!res.ok)throw Object.assign(Error(data.error||"image"),{status:res.status});
   return data;
@@ -103,7 +103,7 @@ window.makeFreemanEditor=({getToken,authLost})=>{
  }
  async function loadBackup(action,date){
   const q=new URLSearchParams({action});if(date)q.set("date",date);
-  const res=await fetch(endpoint+"?"+q.toString(),{headers:{apikey:key,"x-moderator-key":getToken()},cache:"no-store",credentials:"omit"});
+  const res=await (window.freemanServerFetch||fetch)(endpoint+"?"+q.toString(),{headers:{apikey:key,"x-moderator-key":getToken()},cache:"no-store",credentials:"omit"});
   if(!res.ok){const e=Error("Backup unavailable");e.status=res.status;throw e;}return res.json();
  }
  async function backupChoices(){
@@ -260,7 +260,7 @@ window.makeFreemanEditor=({getToken,authLost})=>{
      const run=generation;working=true;buttons();sendVideo.disabled=true;videoPicker.disabled=true;
      videoNote.textContent="Загружаю видео… Не закрывай админку.";
      try{
-      const res=await fetch(videoApi,{method:"POST",headers:{apikey:key,"x-moderator-key":token,"Content-Type":"video/mp4"},credentials:"omit",body:file,signal:AbortSignal.timeout(110000)});
+      const res=await (window.freemanServerFetch||fetch)(videoApi,{method:"POST",headers:{apikey:key,"x-moderator-key":token,"Content-Type":"video/mp4"},credentials:"omit",body:file,signal:AbortSignal.timeout(110000)});
       const body=await res.json().catch(()=>({}));
       if(!res.ok)throw Object.assign(Error(),{status:res.status});
       if(!videoId.test(body.id||""))throw Error();
@@ -299,7 +299,7 @@ window.makeFreemanEditor=({getToken,authLost})=>{
    try{
     const data=await photoData(file);if(run!==generation||!getToken())return;
     launchStatus.textContent="Загружаю фото…";
-    const res=await fetch(photoApi+"?action=upload",{method:"POST",headers:{apikey:key,"x-moderator-key":getToken(),"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify(data)});
+    const res=await (window.freemanServerFetch||fetch)(photoApi+"?action=upload",{method:"POST",headers:{apikey:key,"x-moderator-key":getToken(),"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify(data)});
     const body=await res.json();
     if(!res.ok)throw Object.assign(Error(body.error||"network"),{status:res.status});
     if(run!==generation||!getToken())return;
@@ -319,7 +319,7 @@ window.makeFreemanEditor=({getToken,authLost})=>{
    if(previews.has(id)){img.src=previews.get(id);return;}
    const run=generation;
    try{
-    const res=await fetch(photoApi+"?action=preview&id="+encodeURIComponent(id.slice(6)),{headers:{apikey:key,"x-moderator-key":getToken()},credentials:"omit",cache:"no-store"});
+    const res=await (window.freemanServerFetch||fetch)(photoApi+"?action=preview&id="+encodeURIComponent(id.slice(6)),{headers:{apikey:key,"x-moderator-key":getToken()},credentials:"omit",cache:"no-store"});
     if(!res.ok)return;const blob=await res.blob();
     if(run!==generation||!getToken())return;
     if(!previews.has(id))previews.set(id,URL.createObjectURL(blob));
@@ -352,7 +352,7 @@ window.makeFreemanEditor=({getToken,authLost})=>{
  async function api(action, payload){
   const auth=getToken(),opts={headers:{apikey:key,"x-moderator-key":auth},credentials:"omit",cache:"no-store"};
   if(payload){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(payload);}
-  const r=await fetch(endpoint+"?action="+encodeURIComponent(action),opts);
+  const r=await (window.freemanServerFetch||fetch)(endpoint+"?action="+encodeURIComponent(action),opts);
   const j=await r.json();if(!r.ok){const e=new Error(j.error||"network");e.status=r.status;e.field=j.field;throw e;}return j;
  }
  async function load(force=false){

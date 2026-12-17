@@ -32,7 +32,7 @@
   }
  }
  async function req(auth,body,signal){
-  const r=await fetch(endpoint,{method:"POST",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",
+  const r=await (window.freemanServerFetch||fetch)(endpoint,{method:"POST",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",
    headers:{apikey,[auth.header]:auth.token,"Content-Type":"application/json"},body:JSON.stringify(body),signal});
   if(!r.ok)throw Object.assign(Error("presence"),{status:r.status});
   return r.json();

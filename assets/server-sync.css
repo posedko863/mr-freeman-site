@@ -1,0 +1,3 @@
+.freeman-server-status[hidden]{display:none!important}
+.freeman-server-status{position:fixed;z-index:2500;bottom:calc(max(.65rem,env(safe-area-inset-bottom)) + 3.7rem);left:max(12px,env(safe-area-inset-left));width:max-content;max-width:min(26rem,calc(100vw - 24px));box-sizing:border-box;margin:0;padding:.45rem .65rem;border:1px solid #75b999;border-radius:.6rem;background:#10281ff5;color:#effff5;font:500 .86rem/1.35 system-ui,sans-serif;box-shadow:0 7px 22px #0006;pointer-events:none}
+:root[data-visitor-theme="light"] .freeman-server-status{background:#f7fff9;color:#163d2a;border-color:#77a88e}

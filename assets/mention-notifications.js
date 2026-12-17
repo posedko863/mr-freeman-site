@@ -29,7 +29,7 @@
       const seq=++run;state.last=Date.now();
       refresh.disabled=true;
       try{
-        const r=await fetch(endpoint,{headers,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(8000)});
+        const r=await (window.freemanServerFetch||fetch)(endpoint,{headers,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(8000)});
         if(!current()||seq!==run)return;
         if(r.status===401){window.freemanMentionInbox(host);return;}
         if(!r.ok)throw Error();
@@ -47,7 +47,7 @@
           if(!x.read_at){
             const mark=node("button","Прочитано");mark.type="button";mark.setAttribute("aria-label","Отметить прочитанным: "+x.sender);
             const read=async()=>{
-              const r=await fetch(endpoint+"&read="+encodeURIComponent(x.id),{method:"POST",headers,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(3000)});
+              const r=await (window.freemanServerFetch||fetch)(endpoint+"&read="+encodeURIComponent(x.id),{method:"POST",headers,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(3000)});
               if(!r.ok)throw Error();
             };
             mark.onclick=async()=>{mark.disabled=true;try{await read();if(current())await load();}catch{if(current()){mark.disabled=false;status.textContent="Не удалось отметить. Попробуй ещё раз.";}}};

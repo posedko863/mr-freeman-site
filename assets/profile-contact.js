@@ -58,7 +58,7 @@
       if(data)headers["Content-Type"]="application/json";
       const c=new AbortController(),timer=setTimeout(()=>c.abort(),12000);
       try{
-        const response=await fetch(endpoint,{method:data?"POST":"GET",headers,body:data?JSON.stringify(data):undefined,cache:"no-store",credentials:"omit",signal:c.signal});
+        const response=await (window.freemanServerFetch||fetch)(endpoint,{method:data?"POST":"GET",headers,body:data?JSON.stringify(data):undefined,cache:"no-store",credentials:"omit",signal:c.signal});
         const value=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(Error(value.error),{status:response.status});
         if(typeof value.verified!=="boolean"||(value.email!==null&&typeof value.email!=="string"))throw Error("invalid_result");
         return value;

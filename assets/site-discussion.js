@@ -24,7 +24,7 @@
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
    try{
     const headers={apikey:key,[auth.header]:auth.token};if(body)headers["Content-Type"]="application/json";
-    const r=await fetch(endpoint+"?"+params,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:controller.signal});
+    const r=await (window.freemanServerFetch||fetch)(endpoint+"?"+params,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:controller.signal});
     const out=await r.json().catch(()=>null);
     if(!r.ok||!out)throw Error(out?.error||"unavailable");return out;
    }finally{clearTimeout(timer);}

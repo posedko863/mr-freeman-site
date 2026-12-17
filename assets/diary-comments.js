@@ -17,10 +17,10 @@
     return time;
   }
   async function request(url, options){
-    if(typeof AbortController!=="function")return fetch(url,options);
+    if(typeof AbortController!=="function")return (window.freemanServerFetch||fetch)(url,options);
     const control=new AbortController();
     const timer=setTimeout(()=>control.abort(),20000);
-    try{return await fetch(url,{...options,signal:control.signal});}
+    try{return await (window.freemanServerFetch||fetch)(url,{...options,signal:control.signal});}
     finally{clearTimeout(timer);}
   }
 
@@ -63,6 +63,7 @@
     if(!document.hidden&&liveRunning)signalComments();
     scheduleComments();
   });
+  window.addEventListener("freeman-server-restored",()=>{if(liveRunning&&!document.hidden)signalComments();});
   function updateAccess(invalidated=false){
     for(const [panel,apply] of accessUpdates){
       if(!panel.isConnected)accessUpdates.delete(panel);else apply(invalidated);

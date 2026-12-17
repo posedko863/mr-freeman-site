@@ -18,7 +18,7 @@ window.makeFreemanOwnerArchive=({getToken,authLost})=>{
   for(const url of urls)URL.revokeObjectURL(url);urls.clear();
  }
  async function api(token,params){
-  const r=await fetch(endpoint+"?"+new URLSearchParams(params),{method:"GET",headers:{apikey,"x-moderator-key":token},
+  const r=await (window.freemanServerFetch||fetch)(endpoint+"?"+new URLSearchParams(params),{method:"GET",headers:{apikey,"x-moderator-key":token},
      credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)});
   if(!r.ok)throw Object.assign(Error("request"),{status:r.status});
   return r.json();

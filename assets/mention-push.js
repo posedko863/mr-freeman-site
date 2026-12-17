@@ -29,7 +29,7 @@
     if(data)headers["Content-Type"]="application/json";
     const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),timeout);
     try{
-      const response=await fetch(endpoint+action,{method:data?"POST":"GET",headers,body:data?JSON.stringify(data):undefined,cache:"no-store",credentials:"omit",signal:abort.signal});
+      const response=await (window.freemanServerFetch||fetch)(endpoint+action,{method:data?"POST":"GET",headers,body:data?JSON.stringify(data):undefined,cache:"no-store",credentials:"omit",signal:abort.signal});
       const result=await response.json();if(!response.ok){const e=new Error(result.error);e.status=response.status;throw e;}return result;
     }finally{clearTimeout(timer);}
   }

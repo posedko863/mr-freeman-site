@@ -1,0 +1,106 @@
+(()=>{
+"use strict";
+if(location.origin!=="https://posedko863.github.io"||!location.pathname.startsWith("/mr-freeman-site/"))return;
+const primary="https://verbdiztsyltevzshobd.supabase.co";
+const alternate="https://verbdiztsyltevzshobd.functions.supabase.co";
+const prefix="/functions/v1/";
+const probePath="diary-comments?action=push-key";
+let expectedKey="BLYVW1s6---_D1SlSfIPHVxyENOvjW8P6cxpYXpQ5T1gnjIr415uFR2ekPxvYJ5RJ98yFtMSByVYbT6aLApeVI8";
+let chosen=null,selection=null;
+const allowed=new Set(["diary-comments","diary-moderation","site-team","site-content","site-live","site-chat","site-staff-contact","site-feedback","site-notification-center","site-presence","site-views","site-profile-contact","site-backup","site-admin","gallery-media","site-journal","site-archive","site-owner-archive","site-discussion","post-video"]);
+window.freemanServerFetch=async(input,options)=>{
+ if(typeof input!=="string"&&!(input instanceof URL))return fetch(input,options);
+ let url;try{url=new URL(input,location.href);}catch{return fetch(input,options);}
+ if(url.origin!==primary||url.username||url.password||!url.pathname.startsWith(prefix)||!allowed.has(url.pathname.slice(prefix.length)))return fetch(input,options);
+ if(!chosen&&selection)await selection;
+ if(options?.signal?.aborted)throw options.signal.reason??new DOMException("Aborted","AbortError");
+ if(chosen!==alternate)return fetch(input,options);
+ const target=new URL(alternate);
+ target.pathname="/"+url.pathname.slice(prefix.length);target.search=url.search;
+ // Select the host before making the request. Never replay an operation after an ambiguous failure.
+ return fetch(target.href,{...options,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer"});
+};
+const headers={apikey:"sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb"};
+const badge=document.createElement("p");
+badge.className="freeman-server-status";
+badge.setAttribute("role","status");badge.hidden=true;document.body.append(badge);
+let state="unknown",misses=0,timer=0,flight=null,hide=0,freshCheck=0,staticReachable=null;
+function show(text){clearTimeout(hide);badge.hidden=!text;badge.textContent=text;}
+function setState(next,routeChanged=false){
+ if(state===next&&!routeChanged){if(next==="unreachable"&&Date.now()-freshCheck>=45000)checkPages();return;}
+ const old=state;state=next;
+ if(next==="online"){
+  if(old==="offline"||old==="unreachable"||routeChanged){
+   show("Связь с сервером восстановлена. Обновляем данные…");
+   hide=setTimeout(()=>show(""),3800);
+   window.dispatchEvent(new Event("freeman-server-restored"));
+  }else show("");
+ }
+ if(next==="offline")show("Нет подключения к интернету. Данные обновятся, когда сеть вернётся.");
+ if(next==="unreachable"){
+  show("Сеть подключена, но сервер сайта не отвечает. Проверяем снова…");
+  if(Date.now()-freshCheck>=45000)checkPages();
+  else if(staticReachable===true)show("Страницы доступны, но сервер аккаунта и чата не отвечает. Проверяем снова…");
+ }
+}
+function checkPages(){
+ freshCheck=Date.now();
+ staticProbe().then(up=>{
+  staticReachable=up;
+  if(state==="unreachable"&&up===true)show("Страницы доступны, но сервер аккаунта и чата не отвечает. Проверяем снова…");
+ });
+}
+async function staticProbe(){
+ const ctrl=new AbortController(),cap=setTimeout(()=>ctrl.abort(),4000);
+ try{
+  const url=new URL("/mr-freeman-site/version.json",location.origin);
+  url.searchParams.set("connection",String(Date.now()));
+  const r=await fetch(url,{cache:"no-store",credentials:"omit",signal:ctrl.signal});
+  if(!r.ok)return false;
+  const data=await r.json();
+  return /^[1-9][0-9]{8,14}$/.test(String(data?.build??""));
+ }catch{return null;}finally{clearTimeout(cap);}
+}
+function plan(ms){clearTimeout(timer);if(!document.hidden)timer=setTimeout(probe,ms);}
+async function checkHost(host,signal,delay){
+ if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+ if(signal.aborted)throw Error("cancelled");
+ const url=host+(host===primary?prefix:"/")+probePath;
+ const r=await fetch(url,{headers,signal,cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer"});
+ if(!r.ok)throw Error("network");
+ const d=await r.json();
+ if(!/^B[A-Za-z0-9_-]{86}$/.test(d?.publicKey||"")||(host===alternate&&d.publicKey!==expectedKey))throw Error("unexpected");
+ if(host===primary)expectedKey=d.publicKey;
+ return host;
+}
+async function probe(){
+ clearTimeout(timer);
+ if(document.hidden||flight)return;
+ if(navigator.onLine===false){setState("offline");return;}
+ const ctrl=new AbortController(),deadline=setTimeout(()=>ctrl.abort(),5500);
+ flight=ctrl;
+ let wait=30000;
+ try{
+  const preferred=chosen??primary, backup=preferred===primary?alternate:primary;
+  const check=Promise.any([checkHost(preferred,ctrl.signal,0),checkHost(backup,ctrl.signal,650)]);
+  const settled=check.then(()=>{},()=>{});selection=settled;
+  const next=await check;
+  if(flight!==ctrl||document.hidden)return;
+  const changed=chosen!==null&&chosen!==next;
+  chosen=next;misses=0;setState("online",changed);
+ }catch{
+  if(flight!==ctrl||document.hidden)return;
+  if(navigator.onLine===false){setState("offline");wait=30000;}
+  else{misses++;setState("unreachable");wait=[4000,8000,15000][misses-1]??30000;}
+ }finally{
+  clearTimeout(deadline);ctrl.abort();
+  if(flight===ctrl){flight=null;selection=null;plan(wait);}
+ }
+}
+function suspend(){clearTimeout(timer);const f=flight;flight=null;selection=null;f?.abort();}
+window.addEventListener("offline",()=>{suspend();setState("offline");});
+window.addEventListener("online",()=>{suspend();void probe();});
+window.addEventListener("pageshow",e=>{if(e.persisted)void probe();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)suspend();else void probe();});
+void probe();
+})();

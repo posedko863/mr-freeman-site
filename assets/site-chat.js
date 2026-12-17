@@ -157,7 +157,7 @@
   const headers={apikey,[current.mode==="owner"?"x-moderator-key":"x-team-token"]:current.token};
   const options={method:operation?"POST":"GET",headers,credentials:"omit",cache:"no-store",signal};
   if(operation){headers["Content-Type"]="application/json";options.body=JSON.stringify({operation,...payload});}
-  const response=await fetch(endpoint,options);
+  const response=await (window.freemanServerFetch||fetch)(endpoint,options);
   const data=await response.json().catch(()=>({}));
   return {code:response.status,ok:response.ok,data};
  }
@@ -221,7 +221,7 @@
  }
  async function ownerRequest(current,url,body){
   const headers={apikey,"x-moderator-key":current.token};
-  return fetch(url,{method:body?"POST":"GET",headers:body?{...headers,"Content-Type":"application/json"}:headers,
+  return (window.freemanServerFetch||fetch)(url,{method:body?"POST":"GET",headers:body?{...headers,"Content-Type":"application/json"}:headers,
    body:body?JSON.stringify(body):undefined,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)});
  }
  async function showRights(host,row,type){
@@ -609,6 +609,11 @@
  refresh.onclick=requestRefresh;
  by("chat-retry").onclick=()=>{blocked=false;blockedUntil=0;requestRefresh();startLive();};
  document.addEventListener("visibilitychange",()=>{if(document.hidden){stop();fetching?.controller.abort();}else if(auth&&canContinue(auth)){if(blocked)schedule();else requestRefresh();}});
+ window.addEventListener("freeman-server-restored",()=>{
+  if(!auth||!canContinue(auth)||document.hidden)return;
+  if(blocked){schedule();return;}
+  requestRefresh();startLive();
+ });
  window.addEventListener("freeman-session-invalidated",event=>{if(event.detail?.mode===auth?.mode)gate("Сеанс завершён. Войди снова.");});
  window.addEventListener("storage",event=>{if(lastChat&&personalKey&&(event.key===personalKey||event.key===null)){personalHidden=readPersonal(personalKey);drawPersonal();}});
  window.addEventListener("pageshow",event=>{if(event.persisted&&auth&&canContinue(auth)&&!blocked)requestRefresh();});
