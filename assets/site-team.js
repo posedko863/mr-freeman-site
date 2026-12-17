@@ -17,9 +17,21 @@ async function request(action,opts={}){
 }
 window.makeFreemanTeamOwner=({getToken,authLost})=>{
  const list=$("owner-team-list"),draft=$("owner-team-drafts"),status=$("owner-team-status"),code=$("owner-team-code");
+ const count=create("p");count.setAttribute("role","status");
+ const filter=create("input");filter.type="checkbox";filter.disabled=true;
+ const filterLine=create("label","Только с действующим входом");filterLine.prepend(filter);
+ const noMatch=create("p","Сейчас нет помощников с действующим входом.");noMatch.hidden=true;
+ const note=create("p","Действующий вход означает, что сеанс ещё не истёк. Это не обязательно открытая вкладка.");
+ list.before(count,filterLine,note,noMatch);
  let generation=0;
+ function applyFilter(){
+  let shown=0;
+  for(const card of list.children){card.hidden=filter.checked&&card.dataset.signedIn!=="true";if(!card.hidden)shown++;}
+  noMatch.hidden=!filter.checked||shown>0;
+ }
+ filter.onchange=applyFilter;
  function clearCode(){code.hidden=true;code.value="";}
- function clear(){generation++;list.replaceChildren();draft.replaceChildren();clearCode();status.textContent="";}
+ function clear(){generation++;list.replaceChildren();draft.replaceChildren();filter.checked=false;filter.disabled=true;count.textContent="";noMatch.hidden=true;clearCode();status.textContent="";}
  function error(e){if(e.status===401)authLost();else status.textContent="Действие не удалось. Обнови список и попробуй ещё раз.";}
  const load=async(keepCode=false)=>{
   const token=getToken();if(!token)return;const g=++generation;if(!keepCode)clearCode();status.textContent="Загружаю…";
@@ -27,9 +39,11 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
    const data=await request("owner-list",{owner:token});
    if(g!==generation||getToken()!==token)return;
    list.replaceChildren();draft.replaceChildren();status.textContent=data.accounts.length?"":"Новых аккаунтов пока нет.";
+   filter.disabled=false;count.textContent="Аккаунтов: "+data.accounts.length+" · С действующим входом: "+data.accounts.filter(a=>a.signed_in===true).length;
    for(const a of data.accounts){
     const card=create("article");card.className="panel";card.append(create("strong",a.name+" · @"+a.login));
-    card.append(create("p","Заявка: "+date(a.registered_at)+" · Последний вход: "+date(a.last_login_at)));
+    card.dataset.signedIn=String(a.signed_in===true);
+    card.append(create("p",(a.signed_in===true?"Вошёл · ":"Вне сеанса · ")+"Последний вход: "+date(a.last_login_at)+" · Заявка: "+date(a.registered_at)));
     card.append(create("p","Права: "+roles[a.role]+(a.pending_role?" · Ожидается код для роли «"+roles[a.pending_role]+"»":"")));
     const select=create("select"),label=create("label","Назначить права");label.append(select);
     for(const [k,v] of Object.entries(roles)){const o=create("option",v);o.value=k;select.append(o);}
@@ -49,6 +63,7 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
     });
     card.append(label,apply);list.append(card);
    }
+   applyFilter();
    if(!data.submissions.length)draft.append(create("p","Черновиков от помощников пока нет."));
    for(const d of data.submissions){
     const card=create("article");card.className="panel";card.append(create("strong",d.title),create("p",d.display_name+" · "+date(d.created_at)),create("p",d.body));
