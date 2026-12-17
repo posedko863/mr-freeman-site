@@ -102,6 +102,35 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
      });
      card.append(" ",reset);
     }
+    const confirmBox=create("div");confirmBox.className="panel";confirmBox.hidden=true;
+    const instructions=create("p","Профиль @"+a.login+", его сеансы и черновики будут удалены. Опубликованные посты и комментарии останутся. Отменить не получится.");
+    const labelConfirm=create("label","Введи логин "+a.login+" для подтверждения");
+    const confirmLogin=create("input");confirmLogin.type="text";confirmLogin.maxLength=25;confirmLogin.autocomplete="off";
+    confirmLogin.autocapitalize="none";confirmLogin.spellcheck=false;labelConfirm.append(confirmLogin);
+    const showDelete=button("Удалить профиль",()=>{
+     confirmBox.hidden=false;showDelete.hidden=true;confirmLogin.focus();
+    });
+    showDelete.className="danger";
+    const normalized=()=>confirmLogin.value.trim().replace(/^@/,"").toLowerCase();
+    const remove=button("Удалить навсегда",async()=>{
+     if(normalized()!==a.login)return;
+     remove.disabled=true;cancel.disabled=true;confirmLogin.disabled=true;clearCode();
+     const before=generation;
+     try{
+      await request("owner-delete",{owner:token,data:{id:a.id,login:normalized()}});
+      if(before!==generation||getToken()!==token)return;
+      await load();
+      if(generation===before+1&&getToken()===token)status.textContent="Профиль @"+a.login+" удалён.";
+     }catch(e){
+      if(before!==generation||getToken()!==token)return;
+      if(e.status===401)authLost();
+      else status.textContent="Не удалось подтвердить удаление. Обнови список перед повторной попыткой.";
+     }finally{remove.disabled=normalized()!==a.login;cancel.disabled=false;confirmLogin.disabled=false;}
+    });
+    remove.className="danger";remove.disabled=true;
+    confirmLogin.oninput=()=>{remove.disabled=normalized()!==a.login;};
+    const cancel=button("Отмена",()=>{confirmBox.hidden=true;confirmLogin.value="";remove.disabled=true;showDelete.hidden=false;showDelete.focus();});
+    confirmBox.append(instructions,labelConfirm,remove," ",cancel);card.append(" ",showDelete,confirmBox);
     list.append(card);
    }
    applyFilter();
@@ -174,6 +203,12 @@ async function challenge(){
  catch(e){if(k===proofRun)status.textContent=message(e,"Не удалось загрузить проверку. Нажми «Другая картинка».");}
 }
 $("team-refresh-challenge").onclick=()=>void challenge();
+const keepLogin=$("team-remember");
+if(keepLogin)keepLogin.onclick=()=>{
+ const keep=keepLogin.getAttribute("aria-pressed")!=="true";
+ keepLogin.setAttribute("aria-pressed",String(keep));
+ const state=$("team-remember-state");if(state)state.textContent=keep?"Включено":"Выключено";
+};
 function renderMode(){
  const register=mode==="register",reset=mode==="reset";
  $("team-name-label").hidden=!register;$("team-name").disabled=!register;
@@ -265,7 +300,7 @@ form.onsubmit=async e=>{
   if(reset){data.resetCode=$("team-reset-code").value;data.confirmPassword=$("team-new-confirm").value;}
   else if(mode==="register")data.name=$("team-name").value;
   const r=await request(reset?"reset-password":mode,{data});
-  saveSession(r.token,$("team-remember")?.checked===true);$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
+  saveSession(r.token,$("team-remember")?.getAttribute("aria-pressed")==="true");$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
   if(reset){mode="login";renderMode();}
   status.textContent=reset?"Пароль изменён. Другие сеансы завершены.":"";await dashboard();
  }catch(error){status.textContent=message(error,reset?"Не удалось сменить пароль.":"Не удалось войти или создать аккаунт.");void challenge();}
