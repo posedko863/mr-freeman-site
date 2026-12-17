@@ -1,0 +1,13 @@
+#team-contacts{margin-top:1.25rem}
+#team-contacts>div{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))}
+#team-contacts article{min-width:0;overflow-wrap:anywhere}
+#team-contacts h4{margin:0;font-size:1.15rem}
+#team-contacts article>p{margin:.45rem 0}
+#team-contacts details{margin-top:.75rem}
+#team-contacts summary{cursor:pointer;font-weight:650}
+#team-contacts form,#team-contacts form label{display:grid;gap:.45rem}
+#team-contacts form{margin-top:.65rem}
+#team-contacts label:has(input[type="checkbox"]){display:flex;align-items:center}
+#team-contacts input:not([type="checkbox"]),#team-contacts textarea{box-sizing:border-box;width:100%;padding:.6rem .75rem;border:1px solid color-mix(in srgb,currentColor 45%,transparent);border-radius:.55rem;background:transparent;color:inherit;font:inherit}
+#team-contacts input[type="checkbox"]{width:1.1rem;height:1.1rem}
+#team-contacts button{justify-self:start}

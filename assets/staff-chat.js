@@ -12,6 +12,8 @@
  const leaveButton=node("button","Завершить подключение");leaveButton.type="button";leaveButton.hidden=true;notice.after(leaveButton);
  let reviewsOpen=false;
  let requestedThread=new URLSearchParams(location.search).get("thread");
+ let requestedTarget=new URLSearchParams(location.search).get("to");
+ if(!/^(?:owner|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.test(requestedTarget||""))requestedTarget=null;
  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(requestedThread||""))requestedThread=null;
  function node(tag,text){const e=document.createElement(tag);if(typeof text==="string")e.textContent=text;return e;}
  function auth(){
@@ -139,7 +141,8 @@
   current=next;loading=false;posting=false;previous=null;rows.clear();messages.replaceChildren();threads.replaceChildren();
   dialog.hidden=inbox.hidden=true;by("support-login").hidden=Boolean(current);
   status.textContent=current?"Загружаем переписку…":"Войди в аккаунт, чтобы написать администрации.";
-  if(current){if(requestedThread){thread=requestedThread;requestedThread=null;}void load();}
+  if(current){if(requestedThread){thread=requestedThread;requestedThread=null;}
+  else if(requestedTarget&&current.header!=="x-moderator-key"){target=requestedTarget;requestedTarget=null;}void load();}
  }
  form.onsubmit=async e=>{
   e.preventDefault();const a=current,g=version,value=body.value.trim();
