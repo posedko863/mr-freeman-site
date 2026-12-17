@@ -76,13 +76,10 @@
     let profile=null,profileToken=null,profileRequest=null;
     function showProfile(){
       const known=profileToken===teamSession()&&profile!==null;
-      const verified=known&&profile.verified===true;
-      name.required=!verified;name.disabled=verified;nameLabel.hidden=verified;
-      if(verified)profileLine.textContent="Комментарий от имени: "+profile.name;
-      else if(known){
-        profileLine.textContent="Аккаунт ещё не подтверждён. Можно комментировать как гость. ";
-        profileLine.append(profileLink);
-      }else{profileLine.replaceChildren(profileLink);}
+      const fromAccount=known&&(profile.authenticated===true||profile.verified===true);
+      name.required=!fromAccount;name.disabled=fromAccount;nameLabel.hidden=fromAccount;
+      if(fromAccount)profileLine.textContent="Комментарий от имени: "+profile.name;
+      else profileLine.replaceChildren(profileLink);
     }
     async function loadProfile(){
       const token=teamSession();
@@ -206,7 +203,7 @@
       if(button.disabled)return;
       const session=teamSession();
       if(session&&profileToken!==session){status.textContent="Проверяем аккаунт. Нажми «Опубликовать» ещё раз после проверки.";void loadProfile();return;}
-      const fromAccount=Boolean(session&&profileToken===session&&profile?.verified);
+      const fromAccount=Boolean(session&&profileToken===session&&(profile?.authenticated===true||profile?.verified===true));
       if((!fromAccount&&!name.value.trim())||body.value.trim().length<3){status.textContent=fromAccount?"Напиши хотя бы три символа.":"Укажи имя и напиши хотя бы три символа.";return;}
       const proof=verification.answer();
       if(!proof){status.textContent="Введи код с картинки перед публикацией.";if(!verification.has())void verification.load();else verification.focus();return;}
@@ -215,7 +212,7 @@
       button.disabled=true;dirty();status.textContent="Отправляем…";
       try{
         const response=await request(url,{method:"POST",headers:{...(fromAccount?{...getHeaders,"x-team-token":session}:ownerHeaders(true,false)),"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({nickname:name.value.trim(),body:body.value.trim(),website:bot.value,verification:proof})});
-        if(response.status===401||response.status===403){profileToken=null;status.textContent="Аккаунт больше не подтверждён или сеанс закончился. Текст сохранён; проверь вход.";void loadProfile();return;}
+        if(response.status===401||response.status===403){profileToken=null;status.textContent="Сеанс закончился. Текст сохранён; войди ещё раз.";void loadProfile();return;}
         if(response.status===422){status.textContent="Ответ не подошёл или время истекло. Введи цифры с новой картинки.";return;}
         if(response.status===429){status.textContent="Слишком много сообщений. Попробуй через несколько минут.";return;}
         if(response.status===400||response.status===413){status.textContent="Проверь имя и длину комментария: от 3 до 500 символов.";return;}

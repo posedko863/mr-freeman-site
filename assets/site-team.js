@@ -44,7 +44,7 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
  const count=create("p");count.setAttribute("role","status");
  const filter=create("input");filter.type="checkbox";filter.disabled=true;
  const filterLine=create("label","Только с действующим входом");filterLine.prepend(filter);
- const noMatch=create("p","Сейчас нет помощников с действующим входом.");noMatch.hidden=true;
+ const noMatch=create("p","Сейчас нет пользователей с действующим входом.");noMatch.hidden=true;
  const note=create("p","Действующий вход означает, что сеанс ещё не истёк. Это не обязательно открытая вкладка.");
  list.before(count,filterLine,note,noMatch);
  let generation=0;
@@ -105,7 +105,7 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
     list.append(card);
    }
    applyFilter();
-   if(!data.submissions.length)draft.append(create("p","Черновиков от помощников пока нет."));
+   if(!data.submissions.length)draft.append(create("p","Черновиков от команды пока нет."));
    for(const d of data.submissions){
     const card=create("article");card.className="panel";card.append(create("strong",d.title),create("p",d.display_name+" · "+date(d.created_at)),create("p",d.body));
     card.append(button("Опубликовать этот пост",async()=>{
@@ -183,6 +183,10 @@ async function dashboard(){
  const k=++operation,session=token;if(!session)return;
  try{
   const {account}=await request("me",{team:session});if(k!==operation||session!==token)return;
+  if(commentReturn){
+   let retained=false;try{retained=sessionStorage.getItem(accessKey)===session;}catch{}
+   if(retained){location.replace("./#"+commentReturn);return;}
+  }
   $("team-sign").hidden=true;work.hidden=false;area.replaceChildren();$("team-profile").textContent=account.name+" · @"+account.login;
   $("team-profile").classList.toggle("team-admin-name",adminNameRole(account.role));
   $("team-role").textContent=account.pending_role?"Сергей назначил роль «"+roles[account.pending_role]+"». Для активации нужен его одноразовый код.":account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roles[account.role]+".");

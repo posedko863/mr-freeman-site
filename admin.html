@@ -8,13 +8,13 @@ layout: null
 <title>Админ-панель • Mr. Freeman</title><link rel="preconnect" href="https://verbdiztsyltevzshobd.supabase.co" crossorigin><link rel="stylesheet" href="assets/diary-admin.css?v={{ site.time | date: '%s' }}"><script defer src="assets/site-backup-archive.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-editor.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-team.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/diary-admin.js?v={{ site.time | date: '%s' }}"></script></head>
 <body><main><a href="./#diary">← На сайт</a>
 <section id="admin-helper" hidden>
-<h1>Админ-панель помощника</h1>
+<h1>Кабинет администратора</h1>
 <p>Входи под своим аккаунтом. Здесь доступны только права, выданные Сергеем.</p>
 <p><a href="admin.html">Вход владельца</a></p>
 {% include team-cabinet.html %}
 </section>
 <div id="owner-workspace"><h1>Админ-панель</h1><p>Управление сайтом и комментариями</p>
-<p><a id="admin-helper-entry" href="admin.html?mode=helper">Вход для помощника</a></p>
+<p><a id="admin-helper-entry" href="admin.html?mode=helper">Вход администратора</a></p>
 <noscript>Для входа нужен JavaScript.</noscript>
 <section id="login" class="panel"><h2 id="login-title">Вход</h2>
 <form id="login-form"><label>Логин<input id="login-name" autocomplete="username" autocapitalize="none" spellcheck="false" value="mrfreeman" maxlength="20" required></label>
@@ -23,19 +23,19 @@ layout: null
 <label id="reset-confirm-label" hidden>Повтори новый пароль<input id="reset-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128"></label><p id="setup-help" hidden>Придумай пароль не короче 12 символов. Ключ используется один раз.</p>
 <button id="login-button" type="submit">Войти</button> <button id="setup-mode" class="secondary" type="button">Первый вход</button> <button id="reset-mode" class="secondary" type="button">Забыл пароль</button>
 <p id="login-status" role="status" aria-live="polite"></p></form></section>
-<div id="admin-tabs" class="panel bar" hidden aria-label="Разделы админ-панели"><p class="owner-identity"><strong class="owner-name">Сергей · @mrfreeman</strong> <span>Владелец</span></p><div><button id="tab-content" type="button" class="secondary" aria-pressed="true">Сайт</button> <button id="tab-posts" type="button" class="secondary">Посты</button> <button id="tab-comments" type="button" class="secondary" aria-pressed="false">Комментарии</button> <button id="tab-team" type="button" class="secondary" aria-pressed="false">Помощники</button></div><div><button id="recovery-open" type="button" class="secondary">Код восстановления</button> <button id="logout" type="button" class="secondary">Выйти</button></div></div>
+<div id="admin-tabs" class="panel bar" hidden aria-label="Разделы админ-панели"><p class="owner-identity"><strong class="owner-name">Сергей · @mrfreeman</strong> <span>Владелец</span></p><div><button id="tab-content" type="button" class="secondary" aria-pressed="true">Сайт</button> <button id="tab-posts" type="button" class="secondary">Посты</button> <button id="tab-comments" type="button" class="secondary" aria-pressed="false">Комментарии</button> <button id="tab-team" type="button" class="secondary" aria-pressed="false">Администраторы</button></div><div><button id="recovery-open" type="button" class="secondary">Код восстановления</button> <button id="logout" type="button" class="secondary">Выйти</button></div></div>
 <section id="recovery-panel" class="panel" hidden><h2>Код восстановления</h2>
 <p>Сохрани код отдельно от пароля. Он пригодится, если забудешь пароль. После создания нового старый перестанет работать.</p>
 <form id="recovery-form"><label>Текущий пароль<input id="recovery-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
 <button id="recovery-generate" type="submit">Создать код</button><button id="recovery-close" class="secondary" type="button">Закрыть</button>
 <label id="recovery-result" hidden>Одноразовый код<input id="recovery-value" type="text" readonly autocomplete="off" spellcheck="false"></label>
 <button id="recovery-copy" class="secondary" type="button" hidden>Скопировать код</button><p id="recovery-status" role="status" aria-live="polite"></p></form></section>
-<section id="owner-team" class="panel" hidden><h2>Помощники</h2>
-<p>Регистрация не даёт прав. Ты назначаешь роль и лично передаёшь одноразовый код. Доступ можно убрать сразу, независимо от того, вошёл помощник в аккаунт или нет.</p>
-<p><a href="team.html">Страница регистрации помощников</a></p>
+<section id="owner-team" class="panel" hidden><h2>Администраторы</h2>
+<p>Регистрация не даёт прав. Ты назначаешь роль и лично передаёшь одноразовый код. Доступ можно убрать сразу, независимо от того, пользователь вошёл в аккаунт или нет.</p>
+<p><a href="team.html">Страница регистрации</a></p>
 <button type="button" id="owner-team-refresh" class="secondary">Обновить список</button>
 <p id="owner-team-status" role="status" aria-live="polite"></p>
-<input aria-label="Одноразовый код, который нужно передать помощнику" id="owner-team-code" autocomplete="off" readonly hidden>
+<input aria-label="Одноразовый код, который нужно передать получателю" id="owner-team-code" autocomplete="off" readonly hidden>
 <div id="owner-team-list"></div><h3>Посты на проверке</h3><div id="owner-team-drafts"></div>
 </section><section id="site-editor" class="panel" hidden><h2>Содержимое сайта</h2><p>Черновик виден только тебе. На сайте изменения появятся после публикации.</p>
 <details id="backup-panel"><summary>Резервные копии</summary>
