@@ -74,3 +74,5 @@
     .site-float-tools :is(#site-helper>summary,.site-float-chat)::before{animation:none;background-position:40% 50%,35% 50%}
   }
 }
+.site-float-tools #site-helper-panel .site-float-chat{color:#f4fffc;min-width:4.25rem;margin:0 0 .2rem}
+.site-float-tools #site-helper:not([open])>#site-helper-panel{display:none}

@@ -452,10 +452,11 @@ $('gallery').addEventListener('click',event=>{const b=event.target.closest?.('bu
  if(document.readyState==='complete')idle();else window.addEventListener('load',idle,{once:true});
  setTimeout(loadPresence,2500);
 })();</script>
-<div class="site-float-tools"><a class="site-float-chat" href="chat.html">Чат</a><details id="site-helper" data-src="assets/site-helper.js?v={{ site.time | date: '%s' }}">
-<summary>Помощник</summary>
+<div class="site-float-tools"><details id="site-helper" data-src="assets/site-helper.js?v={{ site.time | date: '%s' }}">
+<summary>Помощь</summary>
 <section id="site-helper-panel" aria-labelledby="site-helper-title">
-<h2 id="site-helper-title">Помощник по сайту</h2>
+<h2 id="site-helper-title">Помощь по сайту</h2>
+<a class="site-float-chat" href="chat.html">Чат</a>
 <div id="site-helper-fallback"><p><a href="#diary">Дневник</a> · <a href="#gallery">Фото</a> · <a href="#music">Музыка</a> · <a href="#contact">Контакты</a></p></div>
 <div id="site-helper-chat" hidden>
 <div id="site-helper-log" role="log" aria-live="polite" aria-label="Сообщения помощника"></div>
