@@ -5,6 +5,22 @@
   const apiKey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
   const script=new URL(document.currentScript.src), base=new URL("../",script);
   let pending;
+  const registrationUrl=new URL("push-worker.js",base);
+  const storageKey="freeman-background-push-test-v1";
+  async function ownRegistration(){
+    const reg=await navigator.serviceWorker.register(registrationUrl,{scope:base.pathname,updateViaCache:"none"});
+    if(reg.scope!==base.href)throw Error("worker_scope");
+    if(!reg.active||reg.active.scriptURL!==registrationUrl.href||reg.active.state!=="activated"){
+      await new Promise((resolve,reject)=>{
+        let tries=0;
+        const id=setInterval(()=>{
+          if(reg.active?.scriptURL===registrationUrl.href&&reg.active.state==="activated"){clearInterval(id);resolve();}
+          else if(++tries>=32){clearInterval(id);reject(Error("worker"));}
+        },200);
+      });
+    }
+    return reg;
+  }
   const node=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   const supported=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
   async function api(action,mode,token,data,timeout=8500){
@@ -20,7 +36,7 @@
   async function prepare(){
     if(!pending){
       pending=Promise.all([
-        navigator.serviceWorker.register(new URL("push-worker.js",base),{scope:base.pathname,updateViaCache:"none"}).then(()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error("worker")),6500))])),
+        ownRegistration(),
         api("push-key")
       ]).then(([reg,{publicKey}])=>{
         if(!/^B[A-Za-z0-9_-]{86}$/.test(publicKey||""))throw Error("key");
@@ -64,16 +80,44 @@
     }
     const diagnose=node("details"),diagnoseTitle=node("summary","Если уведомления не приходят");
     const local=node("button","Показать локальное уведомление"),reconnect=node("button","Переподключить push на этом устройстве"),diagStatus=node("p");
+    const background=node("button","Проверить в фоне"),backgroundStatus=node("p");
+    background.type="button";background.hidden=true;backgroundStatus.setAttribute("role","status");
     local.type=reconnect.type="button";reconnect.hidden=true;diagStatus.setAttribute("role","status");
-    diagnose.append(diagnoseTitle,node("p","Локальная проверка показывает уведомление только в этом браузере, без отправки через сервер."),local,reconnect,diagStatus);
+    diagnose.append(diagnoseTitle,node("p","Локальная проверка показывает уведомление только в этом браузере, без отправки через сервер."),local,reconnect,diagStatus,background,backgroundStatus);
     host.append(diagnose);
     let setup=null,subscription=null,enabled=false,busy=false,managed=false,policy=true;
+    let bgTimer,runningTest=null;
+    try{
+      const saved=JSON.parse(localStorage.getItem(storageKey)||"null");
+      if(saved&&/^[0-9a-f-]{36}$/.test(saved.id)&&typeof saved.at==="number"&&Date.now()-saved.at<600000)runningTest=saved;
+    }catch{}
+    async function checkBackground(){
+      if(!isCurrent()||!runningTest)return;
+      clearTimeout(bgTimer);
+      const run=runningTest;
+      let result;
+      try{
+        const cache=await caches.open("freeman-push-diagnostic-v1");
+        result=await (await cache.match(new URL("__push_diagnostic__",base)))?.json();
+      }catch{}
+      if(!isCurrent()||runningTest!==run)return;
+      if(result?.test_id===run.id){
+        backgroundStatus.textContent=result.result==="created"?"Телефон получил push, и браузер создал уведомление. Если его нет в шторке, проверь уведомления приложения браузера в Android.":result.result==="blocked"?"Телефон получил push, но браузер не смог показать уведомление. Проверь разрешения браузера и сайта.":"Телефон получил push после истечения срока теста.";
+        return;
+      }
+      const seconds=Math.ceil((run.at+12000-Date.now())/1000);
+      if(seconds>0)backgroundStatus.textContent="Сверни сайт сейчас. Тест отправится через "+seconds+" с.";
+      else if(Date.now()-run.at<95000)backgroundStatus.textContent="Ждём, пока браузер получит push. Проверь шторку, затем вернись сюда.";
+      else {backgroundStatus.textContent="Браузер не подтвердил получение фонового push. Если локальный тест виден, переподключи push на этом устройстве.";return;}
+      bgTimer=setTimeout(checkBackground,1300);
+    }
     const draw=()=>{
       if(!isCurrent())return;
       toggle.hidden=managed&&(!policy||enabled);
       toggle.textContent=enabled?"Выключить push":"Включить push";
       toggle.disabled=busy;
       test.hidden=!enabled;test.disabled=busy;
+      background.hidden=!enabled;background.disabled=busy;
       local.disabled=busy;
       reconnect.hidden=mode!=="owner"||Notification.permission!=="granted"||!policy;
       reconnect.disabled=busy;
@@ -87,7 +131,7 @@
         subscription=await setup.reg.pushManager.getSubscription();
         const data=subscription&&Notification.permission==="granted"?await api("push-status",mode,token,{endpoint:subscription.endpoint}):null;
         enabled=data?.enabled===true;managed=data?.managed===true;policy=data?.policy_enabled!==false;
-        if(isCurrent())status.textContent=managed&&!policy?"Владелец отключил уведомления администрации.":enabled?"Push включены до окончания текущего сеанса.":"";
+        if(isCurrent())status.textContent=managed&&!policy?"Владелец отключил уведомления администрации.":enabled?"Push включены до окончания текущего сеанса.":Notification.permission==="denied"?"Браузер блокирует уведомления для сайта. Измени разрешение сайта в браузере.":"";
       }catch(e){if(isCurrent())status.textContent=message(e);}
       finally{busy=false;draw();}
     }
@@ -154,6 +198,19 @@
       }catch(e){if(isCurrent())diagStatus.textContent=e?.message==="owner_policy"?"Владелец отключил уведомления администрации.":"Переподключить не удалось. Обнови страницу и попробуй ещё раз.";}
       finally{busy=false;draw();}
     };
+    background.onclick=async()=>{
+      if(busy||!enabled||!subscription||!isCurrent())return;
+      busy=true;draw();backgroundStatus.textContent="Готовим фоновую проверку…";
+      try{
+        const result=await api("push-background-test",mode,token,{endpoint:subscription.endpoint});
+        if(!isCurrent())return;
+        if(!result.queued||!/^[0-9a-f-]{36}$/.test(result.test_id))throw Error("test");
+        runningTest={id:result.test_id,at:Date.now()};
+        try{localStorage.setItem(storageKey,JSON.stringify(runningTest));}catch{}
+        await checkBackground();
+      }catch(e){if(isCurrent())backgroundStatus.textContent=message(e);}
+      finally{busy=false;draw();}
+    };
     test.onclick=async()=>{
       if(busy||!enabled||!subscription||!isCurrent())return;
       busy=true;draw();
@@ -163,7 +220,9 @@
       }catch(e){if(isCurrent())status.textContent=e?.message==="delivery"?"Служба push не приняла уведомление. Попробуй выключить и снова включить push.":message(e);}
       finally{busy=false;draw();}
     };
-    void sync();
+    window.addEventListener("pageshow",()=>{if(isCurrent()){void sync();void checkBackground();}});
+    window.addEventListener("focus",()=>{if(isCurrent()){void sync();void checkBackground();}});
+    void sync();void checkBackground();
   };
   const panels=new WeakMap();
   window.freemanPushProfile=(host,mode,token)=>{
