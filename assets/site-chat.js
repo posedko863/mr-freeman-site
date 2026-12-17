@@ -39,6 +39,82 @@
  }
 
  const el=(tag,label)=>{const x=document.createElement(tag);if(typeof label==="string")x.textContent=label;return x;};
+ const replyId=x=>typeof x==="string"&&/^[1-9][0-9]{0,17}$/.test(x);
+ let replyDraft=null,replyLoad=null,replyStamp="",replyChecked=0;
+ const voiceReplyDrafts=new WeakMap(),replyLinks=new Map(),localReplies=new Map();
+ const replyBar=el("div");replyBar.className="chat-reply-draft";replyBar.hidden=true;
+ const replyLabel=el("span");replyLabel.setAttribute("role","status");
+ const replyCancel=mini("×",()=>selectReply(null));replyCancel.setAttribute("aria-label","Отменить ответ");
+ replyBar.append(replyLabel,replyCancel);form.prepend(replyBar);
+ function shortReply(row){
+  const body=row.voice?"Голосовое сообщение":String(row.text||"").replace(/\s+/g," ").trim();
+  return row.name+": "+([...body].slice(0,95).join("")+([...body].length>95?"…":""));
+ }
+ function selectReply(row,focus=false){
+  if(row&&(!valid||!canSend||posting||row.deleted_by_author||!replyId(row.id)))return;
+  replyDraft=row?{id:row.id,label:shortReply(row)}:null;
+  replyBar.hidden=!replyDraft;
+  replyLabel.textContent=row?"Ответ: "+replyDraft.label:"";
+  if(focus){text.focus({preventScroll:true});}
+ }
+ async function replyApi(current,query,payload,signal){
+  const headers={apikey,[current.mode==="owner"?"x-moderator-key":"x-team-token"]:current.token};
+  if(payload)headers["Content-Type"]="application/json";
+  return fetch(endpoint+"-replies"+(query?"?"+new URLSearchParams(query):""),{method:payload?"POST":"GET",headers,signal,
+    body:payload?JSON.stringify(payload):undefined,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
+ }
+ function clearReplies(){
+  selectReply(null);replyLoad?.abort();replyLoad=null;replyStamp="";replyChecked=0;replyLinks.clear();localReplies.clear();
+ }
+ function drawReplyLinks(){
+  const rows=lastChat?lastChat.rows.filter(row=>!personalHidden.has(row.handle.toLowerCase())):[];
+  const visible=new Map(rows.filter(row=>!row.deleted_by_author).map(row=>[row.id,row]));
+  for(const [id,{el:message}] of renderedRows){
+   const target=replyLinks.has(id)?replyLinks.get(id):localReplies.get(id),old=message.querySelector(".chat-reply-quote");
+   if(target===undefined||!visible.has(id)){old?.remove();continue;}
+   const parent=visible.get(target), title=parent?"Ответ на "+shortReply(parent):target?"Ответ на сообщение вне текущего списка":"Исходное сообщение недоступно";
+   if(old&&old.dataset.replyTarget===(parent?.id||"")&&old.textContent===title)continue;
+   const quote=parent?mini(title,()=>{
+    const original=renderedRows.get(parent.id)?.el;if(!original)return;
+    original.classList.add("freeman-linked-message");original.scrollIntoView({block:"center"});
+    original.tabIndex=-1;original.focus({preventScroll:true});
+   }):el("div",title);
+   quote.classList.add("chat-reply-quote");quote.dataset.replyTarget=parent?.id||"";
+   if(old)old.replaceWith(quote);else message.querySelector(".meta")?.after(quote);
+  }
+ }
+ function readReplyLinks(rows){
+  const ids=rows.filter(row=>!row.deleted_by_author).map(row=>row.id).filter(replyId).slice(-50);
+  const key=ids.join(","),current=auth;
+  if(!ids.length||!current||document.hidden||(replyLoad&&replyStamp===key)||(key===replyStamp&&Date.now()-replyChecked<15000))return;
+  replyLoad?.abort();const c=new AbortController();replyLoad=c;replyStamp=key;
+  const timeout=setTimeout(()=>c.abort(),5000);
+  void (async()=>{
+   try{
+    const response=await replyApi(current,{ids:key},null,c.signal);
+    if(!response.ok)return;
+    const data=await response.json();if(c.signal.aborted||!same(current,auth)||!Array.isArray(data.replies))return;
+    const requested=new Set(ids);replyLinks.clear();
+    for(const r of data.replies)if(requested.has(r.id)&&(r.target===null||replyId(r.target))){replyLinks.set(r.id,r.target);localReplies.delete(r.id);}
+    for(const id of localReplies.keys())if(!requested.has(id))localReplies.delete(id);
+    replyChecked=Date.now();drawReplyLinks();
+   }catch{}finally{clearTimeout(timeout);if(replyLoad===c)replyLoad=null;}
+  })();
+ }
+ async function saveReply(current,id,draft){
+  if(!draft)return true;
+  if(!replyId(id)||!same(current,auth))return false;
+  for(let attempt=0;attempt<2;attempt++){
+   const c=new AbortController(),timeout=setTimeout(()=>c.abort(),2500);
+   try{
+    const r=await replyApi(current,null,{id,target:draft.id},c.signal);
+    if(r.ok&&same(current,auth)){localReplies.set(id,draft.id);replyChecked=0;drawReplyLinks();return true;}
+    if(r.status<500)return false;
+   }catch{}finally{clearTimeout(timeout);}
+   if(!same(current,auth))break;
+  }
+  return false;
+ }
  function tokenFrom(area,key){try{const value=window[area].getItem(key)||"";return /^[a-f0-9]{64}$/.test(value)?value:"";}catch{return "";}}
  function choose(){
   const owner=tokenFrom("sessionStorage",keys.owner);
@@ -156,8 +232,8 @@
   if(fetching||posting){refreshPending=true;return;}
   refreshPending=false;void load();
  }
- function clearMessages(){voiceUI?.cleanup();showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];mentionNames.clear();action.textContent="";clearMentions();valid=false;canSend=false;}
- function controls(){if(!valid||!canSend)stopTyping();send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;voiceUI?.sync();}
+ function clearMessages(){clearReplies();voiceUI?.cleanup();showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];mentionNames.clear();action.textContent="";clearMentions();valid=false;canSend=false;}
+ function controls(){if(!valid||!canSend)stopTyping();send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;for(const b of list.querySelectorAll("[data-chat-reply]"))b.disabled=!valid||!canSend||posting;voiceUI?.sync();}
  function gate(reason="",revoke=false){
   document.getElementById("chat-delete-dialog")?.close();
   const old=auth;
@@ -394,6 +470,12 @@
    });
    erase.dataset.deleteOwn="";erase.setAttribute("aria-label","Удалить своё сообщение");meta.append(erase);
   }
+  if(!row.deleted_by_author){
+   const respond=mini("Ответить",()=>selectReply(row,true));
+   respond.dataset.chatReply="";
+   respond.setAttribute("aria-label","Ответить на сообщение: "+row.name);
+   respond.disabled=!valid||!canSend||posting;meta.append(respond);
+  }
   const paragraph=el("p");
   if(row.deleted_by_author){paragraph.textContent="Сообщение удалено автором";paragraph.className="muted chat-author-deleted";paragraph.tabIndex=-1;}
   else if(!row.voice)appendMessageText(paragraph,row.text);
@@ -436,6 +518,7 @@
      const mode=oldFocus.dataset.duration;
      if(mode)restoreFocus=Array.from(updated.querySelectorAll("[data-duration]:not([hidden])")).find(x=>x.dataset.duration===mode)||null;
      else if(oldFocus.matches("button.nick"))restoreFocus=updated.querySelector("button.nick");
+     else if(oldFocus.matches("[data-chat-reply]"))restoreFocus=updated.querySelector("[data-chat-reply]");
      else if(oldFocus.matches("[data-delete-own]"))restoreFocus=updated.querySelector("[data-delete-own], .chat-author-deleted");
     }
     if(element){
@@ -466,6 +549,7 @@
    const target=renderedRows.get(linkedMessage).el;linkedMessage=null;
    target.classList.add("freeman-linked-message");target.scrollIntoView({block:"center"});
   }
+  drawReplyLinks();readReplyLinks(rows);
   if(!suggestions.hidden)updateMentions();
  }
  function render(payload){
@@ -519,6 +603,7 @@
  }
  async function post(operation,payload,commandDraft=null,report=action){
   const current=auth;if(!current||posting||!valid||!canContinue(current)||(operation==="send"&&!canSend))return;
+  const draft=operation==="send"?replyDraft:null;
   stop();stopTyping();posting=true;fetching?.controller.abort();controls();report.textContent=operation==="send"?"Отправляем…":"Применяем действие…";
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try{
@@ -533,7 +618,12 @@
    if(r.code===404&&operation==="delete-own"){report.textContent="Сообщение уже удалено или недоступно.";return;}
    if(r.code===404&&operation==="moderate"){report.textContent="Подходящий профиль или сообщение не найдено.";return;}
    if(r.code===429)report.textContent="Слишком много запросов. Попробуй чуть позже.";else if(r.code===409)report.textContent="Сообщение или права изменились. Обнови чат.";else if(r.code===422)report.textContent="Проверь текст или выбранный срок.";else report.textContent="Не удалось выполнить действие.";return;}
-   if(operation==="send"){if(text.value.trim()===payload.text)text.value="";clearMentions();count();followNext=true;report.textContent="Сообщение отправлено.";}
+   if(operation==="send"){
+    if(text.value.trim()===payload.text)text.value="";clearMentions();count();followNext=true;
+    if(replyDraft===draft)selectReply(null);
+    const linked=await saveReply(current,r.data?.id,draft);
+    if(same(auth,current))report.textContent=linked?(draft?"Ответ отправлен.":"Сообщение отправлено."):"Сообщение отправлено, но привязать ответ не удалось.";
+   }
    else if(operation==="delete-own")report.textContent="Сообщение удалено для всех.";
    else {if(commandDraft!==null&&text.value===commandDraft){text.value="";clearMentions();count();}report.textContent="Действие выполнено.";}
    return true;
@@ -591,7 +681,7 @@
  form.addEventListener("submit",event=>{event.preventDefault();const value=text.value.trim();if(value&&value.length<=600&&!submitSlash(value))void post("send",{text:value});});
  text.addEventListener("input",()=>{count();updateMentions();noteTyping();});text.addEventListener("click",updateMentions);
  text.addEventListener("blur",stopTyping);window.addEventListener("pagehide",()=>{stopTyping();showTyping([]);});
- text.addEventListener("keyup",event=>{if(event.key==="Escape")clearMentions();else if(event.key==="ArrowLeft"||event.key==="ArrowRight")updateMentions();});
+ text.addEventListener("keyup",event=>{if(event.key==="Escape"){if(!suggestions.hidden)clearMentions();else if(replyDraft)selectReply(null);}else if(event.key==="ArrowLeft"||event.key==="ArrowRight")updateMentions();});
  document.addEventListener("click",event=>{
   if(event.target instanceof Element&&!commandMenu.hidden&&!event.target.closest("#chat-command-menu,#chat-command-button"))closeCommands();
   if(!(event.target instanceof Element)||event.target.closest(".nick-actions,button.nick"))return;
@@ -616,10 +706,17 @@
  voiceUI=window.FreemanChatVoice?.create({form,
    canRead:()=>!!auth&&valid&&!blocked,
    canWrite:()=>!!auth&&valid&&!blocked&&canSend,
-   upload:(body,duration,signal,ms)=>{
+   upload:async(body,duration,signal,ms)=>{
+    const current=auth;if(!voiceReplyDrafts.has(body))voiceReplyDrafts.set(body,replyDraft);const draft=voiceReplyDrafts.get(body);
     let nonce=voiceNonces.get(body);if(!nonce){nonce=crypto.randomUUID();voiceNonces.set(body,nonce);}
     const params={duration:String(Math.max(1,Math.min(120,Math.ceil(ms?ms/1000:duration))))};if(Number.isInteger(ms))params.duration_ms=String(ms);
-    return voiceRequest(params,{method:"POST",headers:{"Content-Type":body.type,"X-Voice-Request-Id":nonce},body,signal});
+    const result=await voiceRequest(params,{method:"POST",headers:{"Content-Type":body.type,"X-Voice-Request-Id":nonce},body,signal});
+    if(result.status===201&&draft&&same(auth,current)){
+     const data=await result.clone().json().catch(()=>({}));
+     if(replyDraft===draft)selectReply(null);
+     if(!await saveReply(current,data.id,draft)&&same(auth,current))action.textContent="Голосовое отправлено, но привязать ответ не удалось.";
+    }
+    return result;
    },
    download:(id,signal)=>voiceRequest({id},{signal}),
    lengths:(ids,signal)=>voiceRequest({lengths:ids.join(",")},{signal}),

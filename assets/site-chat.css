@@ -172,3 +172,13 @@ button.nick{font:inherit;font-weight:850;display:inline-block;min-height:36px;ma
  .chat-voice-play:has(>audio:not([hidden]))>.chat-voice-action:not([hidden]){grid-column:2;grid-row:1}
  .chat-voice-play:has(>audio:not([hidden]))>.chat-voice-speed:not([hidden]){grid-column:3;grid-row:1}
 }
+
+#chat-form .chat-reply-draft{grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:space-between;gap:.4rem;min-width:0;padding:.1rem .45rem;border-inline-start:2px solid var(--border);font-size:.83rem}
+#chat-form .chat-reply-draft[hidden]{display:none}
+.chat-reply-draft>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chat-form:has(.chat-reply-draft:not([hidden])) #chat-text,#chat-form:has(.chat-reply-draft:not([hidden])) .chat-compose{grid-row:2}
+#chat-messages .meta>[data-chat-reply],.chat-reply-draft>.chat-mini{min-inline-size:0;min-block-size:30px;margin:0;padding:.1rem .45rem;font-size:.76rem}
+.chat-reply-draft>.chat-mini{font-size:1.05rem}
+#chat-messages .chat-reply-quote{display:block;width:fit-content;max-width:100%;min-width:0;min-height:0;text-align:start;margin:.2rem 0;padding:.16rem .45rem;border:0;border-inline-start:2px solid var(--border);border-radius:.25rem;font:inherit;font-size:.78rem;background:transparent;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chat-messages button.chat-reply-quote{cursor:pointer;text-decoration:underline;text-underline-offset:.15em}
+@media(pointer:coarse){#chat-messages .meta>[data-chat-reply],.chat-reply-draft>.chat-mini,#chat-messages button.chat-reply-quote{min-block-size:32px}}
