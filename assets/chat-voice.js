@@ -128,7 +128,7 @@ function create(o){
   try{
    const ms=await run.length;if(s!==run)return;if(run.controller.signal.aborted)throw new Error("upload timeout");
    const r=await o.upload(run.blob,run.duration,run.controller.signal,ms);if(s!==run)return;
-   if(r.status===201){reset("Голосовое отправлено.");o.onSent?.();return;}
+   if(r.status===201){reset("");o.onSent?.();return;}
    const detail=await r.json().catch(()=>null);if(s!==run)return;
    if(o.onAccess?.(r.status,detail)){reset("Отправка недоступна.");return;}
    run.phase="ready";note.textContent=detail?.error==="quota"?"Хранилище голосовых заполнено.":r.status===429?"Слишком много запросов. Попробуй позже.":[413,415,422].includes(r.status)?"Формат или размер записи не подошёл.":"Не удалось отправить запись.";
