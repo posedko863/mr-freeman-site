@@ -1,0 +1,18 @@
+.presence-badge,[data-presence-self]{
+ display:inline-flex;align-items:center;gap:.25em;color:#acf5be;font-size:.73rem;
+ line-height:1.2;font-weight:700;white-space:nowrap
+}
+.presence-badge::before,[data-presence-self]::before{
+ content:"";width:.5em;height:.5em;border-radius:50%;background:currentColor;flex:none
+}
+[data-presence-self].presence-private{color:#c1c9c3}
+:root[data-visitor-theme="light"] :is(.presence-badge,[data-presence-self]){color:#17602e}
+:root[data-visitor-theme="light"] [data-presence-self].presence-private{color:#496356}
+.presence-badge[hidden],[data-presence-self][hidden],#presence-preference[hidden]{display:none!important}
+#presence-preference{padding:.45rem 0 .2rem}
+#presence-preference label{display:flex;align-items:center;gap:.5rem;min-height:44px;width:fit-content;font-weight:700;cursor:pointer}
+#presence-preference input[type="checkbox"]{width:1.15rem;height:1.15rem;min-height:0;margin:0;accent-color:#31aa63}
+#presence-pref-status:empty{display:none}
+#chat-command-menu .chat-feedback-link,#site-helper-panel .help-feedback-link{display:inline-flex;align-items:center;min-height:44px;font-weight:750}
+#site-helper-panel .help-feedback-link{margin-inline-start:.65rem}
+#chat-command-menu .chat-feedback-link{padding-inline:.22rem}

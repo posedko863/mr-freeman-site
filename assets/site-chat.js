@@ -18,8 +18,8 @@
  function showCommands(payload){
   const available=Array.isArray(payload?.commands)?[...new Set(payload.commands.filter(x=>typeof x==="string"&&Object.hasOwn(slashNames,x)))]:[];
   by("chat-log-link").hidden=payload?.can_read_log!==true;
-  commandButton.hidden=!available.length;
-  if(!available.length){closeCommands(false,true);}
+  commandButton.hidden=!payload;
+  if(!payload){closeCommands(false,true);}
   if(JSON.stringify(staffCommands)===JSON.stringify(available))return;
   staffCommands=available;
   if(!available.includes(chosenCommand)){chosenCommand="";commandInput.value="";commandEntry.hidden=true;commandStatus.textContent="";}
@@ -403,6 +403,7 @@
    };
   }
   if(row.kind==="admin"&&row.level){const level=el("span",row.level);level.className="level";level.title=row.level==="М"?"Модератор":row.level==="И"?"Индивидуальные права":"Уровень "+row.level;level.setAttribute("aria-label",level.title);meta.append(level);}
+  if(row.handle){li.dataset.presenceHandle=row.handle.toLowerCase();const badge=el("span","В сети");badge.className="presence-badge";badge.hidden=true;meta.append(badge);}
   if(row.handle.toLowerCase()===me.handle.toLowerCase()&&row.handle){const own=el("span","Вы");own.className="own";meta.append(own);}
   const date=timeLabel(row.created_at);if(date){const stamp=el("time",date);stamp.dateTime=String(row.created_at);meta.append(stamp);}
   const paragraph=el("p");appendMessageText(paragraph,row.text);li.append(meta,paragraph);if(menu)li.append(menu);
@@ -571,9 +572,9 @@
  }
  commandButton.onclick=()=>{
   if(!commandMenu.hidden){closeCommands(true);return;}
-  if(!staffCommands.length)return;
+  if(commandButton.hidden)return;
   clearMentions();commandMenu.hidden=false;commandButton.setAttribute("aria-expanded","true");
-  const target=commandEntry.hidden?commandChoices.querySelector("button"):commandInput;
+  const target=commandEntry.hidden?(commandChoices.querySelector("button")||commandMenu.querySelector(".chat-feedback-link")):commandInput;
   target?.focus({preventScroll:true});
  };
  by("chat-command-close").onclick=()=>closeCommands(true);

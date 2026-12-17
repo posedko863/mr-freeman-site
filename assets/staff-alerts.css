@@ -1,0 +1,13 @@
+.staff-alerts[hidden],.staff-alerts [hidden],#staff-notification-settings[hidden]{display:none!important}
+.staff-alerts{
+ position:fixed;z-index:25;left:max(.55rem,env(safe-area-inset-left));bottom:max(.45rem,env(safe-area-inset-bottom));
+ max-width:min(15rem,calc(100vw - 1.1rem));display:flex;flex-wrap:wrap;gap:.2rem .55rem;align-items:center;
+ padding:.24rem .52rem;border:1px solid #79b398;border-radius:.65rem;background:#132c22;color:#ecfff5;
+ box-shadow:0 .25rem .75rem #0005;font:600 .79rem/1.35 system-ui,sans-serif
+}
+.staff-alerts a{color:#b6fbd9;min-height:34px;display:inline-flex;align-items:center}
+.staff-alerts button{cursor:pointer;border:1px solid #83c7a7;border-radius:.45rem;padding:.22rem .36rem;background:#215341;color:white;font:inherit;min-height:36px}
+.staff-alerts [role="status"]:empty{display:none}
+body:has(#chat-room:not([hidden])) .staff-alerts{bottom:max(4.3rem,calc(4.3rem + env(safe-area-inset-bottom)));z-index:3}
+#staff-notification-settings label{display:flex;align-items:center;gap:.45rem;min-height:44px;width:fit-content;font-weight:700}
+#staff-notification-settings input{width:1.15rem;height:1.15rem;min-height:0;margin:0;accent-color:#2a995d}

@@ -1,0 +1,8 @@
+.support-toolbar{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+#support-threads,#support-messages{list-style:none;margin:.5rem 0;padding:0}
+#support-threads button{width:100%;text-align:start;background:transparent;color:inherit;margin:.16rem 0;border-color:var(--border)}
+#support-messages li{max-width:90%;border:1px solid var(--border);border-radius:12px;padding:.5rem .65rem;margin:.45rem 0;background:var(--settings-input);overflow-wrap:anywhere}
+#support-messages li p{white-space:pre-wrap;color:inherit;margin:.15rem 0}
+#support-messages li.from-staff{margin-inline-start:auto}
+#support-messages time,#support-messages .support-sender{font-size:.79rem;color:var(--muted)}
+#support-form textarea{display:block;width:100%;resize:vertical;padding:.5rem .65rem;border:1px solid var(--border);border-radius:10px;background:var(--settings-input);color:inherit;font:inherit;font-size:max(16px,1em);margin:.25rem 0}

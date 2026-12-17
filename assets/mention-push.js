@@ -39,6 +39,18 @@
       if(result.removed)await sub.unsubscribe().catch(()=>{});
     }catch{}
   };
+  window.freemanEnsureStaffPush=async(mode,token,ask=false,isCurrent=()=>true)=>{
+    if(!supported())return "unsupported";
+    const permission=Notification.permission==="granted"?"granted":ask?await Notification.requestPermission():Notification.permission;
+    if(permission!=="granted"||!isCurrent())return permission;
+    const setup=await prepare();if(!isCurrent())return "changed";
+    let sub=await setup.reg.pushManager.getSubscription();
+    if(!sub)sub=await setup.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:setup.key});
+    if(!isCurrent())return "changed";
+    const current=await api("push-status",mode,token,{endpoint:sub.endpoint});
+    if(!current.enabled)await api("push-enable",mode,token,sub.toJSON());
+    return "enabled";
+  };
   window.freemanPushControls=(host,mode,token,isCurrent)=>{
     if(!host||host.dataset.mounted)return;
     host.dataset.mounted="1";
@@ -50,22 +62,24 @@
       status.textContent=/iPhone|iPad|iPod/.test(navigator.userAgent)?"На iPhone добавь сайт на экран «Домой» через Safari и открой его оттуда.":"Открой сайт напрямую в браузере, например Chrome. Встроенный браузер может не поддерживать push.";
       return;
     }
-    let setup=null,subscription=null,enabled=false,busy=false;
+    let setup=null,subscription=null,enabled=false,busy=false,managed=false,policy=true;
     const draw=()=>{
       if(!isCurrent())return;
+      toggle.hidden=managed&&(!policy||enabled);
       toggle.textContent=enabled?"Выключить push":"Включить push";
       toggle.disabled=busy;
       test.hidden=!enabled;test.disabled=busy;
     };
-    const message=e=>e?.status===401?"Сеанс закончился. Войди снова.":e?.status===429?"Повтори проверку через минуту.":e?.message==="provider"?"Этот браузер пока не поддерживается. Открой сайт в Chrome, Firefox или Safari.":"Не удалось настроить push. Попробуй ещё раз.";
+    const message=e=>e?.message==="owner_policy"?"Этой настройкой управляет владелец.":e?.status===401?"Сеанс закончился. Войди снова.":e?.status===429?"Повтори проверку через минуту.":e?.message==="provider"?"Этот браузер пока не поддерживается. Открой сайт в Chrome, Firefox или Safari.":"Не удалось настроить push. Попробуй ещё раз.";
     async function sync(){
       if(busy)return;
       busy=true;draw();
       try{
         setup=await prepare(); if(!isCurrent())return;
         subscription=await setup.reg.pushManager.getSubscription();
-        enabled=Boolean(subscription&&Notification.permission==="granted"&&(await api("push-status",mode,token,{endpoint:subscription.endpoint})).enabled);
-        if(isCurrent())status.textContent=enabled?"Push включены до окончания текущего сеанса.":"";
+        const data=subscription&&Notification.permission==="granted"?await api("push-status",mode,token,{endpoint:subscription.endpoint}):null;
+        enabled=data?.enabled===true;managed=data?.managed===true;policy=data?.policy_enabled!==false;
+        if(isCurrent())status.textContent=managed&&!policy?"Владелец отключил уведомления администрации.":enabled?"Push включены до окончания текущего сеанса.":"";
       }catch(e){if(isCurrent())status.textContent=message(e);}
       finally{busy=false;draw();}
     }
@@ -73,7 +87,7 @@
       if(busy||!isCurrent())return;
       busy=true;draw();
       try{
-        if(enabled&&subscription){
+        if(enabled&&subscription&&!managed){
           await api("push-disable",mode,token,{endpoint:subscription.endpoint});
           await subscription.unsubscribe().catch(()=>{});
           enabled=false;subscription=null;

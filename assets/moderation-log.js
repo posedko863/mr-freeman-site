@@ -3,9 +3,9 @@
  if(location.origin!=="https://posedko863.github.io")return;
  const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-moderation-log", apikey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
  const by=id=>document.getElementById(id), section=by("log-section"), items=by("log-items"), status=by("log-status"), more=by("log-more"), refresh=by("log-refresh"),clear=by("log-clear");
- const rooms={chat:"Чат",comments:"Комментарии",chat_error:"Чат",comments_error:"Комментарии"};
+ const rooms={chat:"Чат",comments:"Комментарии",chat_error:"Чат",comments_error:"Комментарии",support:"Обратная связь"};
  const commandErrors={input:"Неверные параметры",denied:"Недостаточно прав",reason_required:"Не указана причина",not_found:"Профиль или сообщение не найдены",already_hidden:"Комментарий уже скрыт",banned:"Аккаунт заблокирован в чате",unavailable:"Не удалось выполнить команду",syntax:"Неверный формат команды",duration:"Срок вне допустимого диапазона"};
- const commands={ban:"Бан",mute:"Мут",unban:"Бан снят",unmute:"Мут снят",remove:"Удаление",restore:"Сообщение возвращено"};
+ const commands={ban:"Бан",mute:"Мут",unban:"Бан снят",unmute:"Мут снят",remove:"Удаление",restore:"Сообщение возвращено",support_message:"Новое обращение",support_reply:"Ответ администрации"};
  const errors={unauthorized:"Войди в аккаунт, чтобы открыть журнал.",denied:"Журнал доступен с уровня редактора.",rate:"Слишком много уточнений подряд. Попробуй через минуту.",limit:"Достигнут предел уточнений к этой записи.",not_found:"Запись больше недоступна.",input:"Укажи причину или уточнение, до 240 символов.",reason_required:"Укажи причину отмены.",superseded:"Есть более новое действие. Эту запись отменять нельзя.",inactive:"Наказание уже не действует.",not_reversible:"Это действие нельзя отменить."};
  const timeframe=new Intl.DateTimeFormat("ru-RU",{dateStyle:"medium",timeStyle:"medium"});
  const el=(tag,text)=>{const e=document.createElement(tag);if(typeof text==="string")e.textContent=text;return e;};
@@ -54,12 +54,12 @@
   const pill=el("span",rooms[record.source]);pill.className="tag";
   const stamp=el("time",when(record.created_at));stamp.dateTime=String(record.created_at);
   head.append(el("strong",command),pill,stamp);
-  meta.append(el("span","Кто: "+person(record.actor_is_owner,record.actor)));
+  meta.append(el("span","Кто: "+(record.command==="support_message"?"Участник":person(record.actor_is_owner,record.actor))));
   if(record.error_code){
    const flag=el("span","Не выполнено");flag.className="tag";head.insertBefore(flag,stamp);
    meta.append(el("span",commandErrors[record.error_code]||"Ошибка команды"));
    if(record.phase==="form")meta.append(el("span","Проверка формы"));
-  }else meta.append(el("span",record.target?"Кого: @"+record.target:"Цель: гость или удалённый аккаунт"));
+  }else if(record.source!=="support")meta.append(el("span",record.target?"Кого: @"+record.target:"Цель: гость или удалённый аккаунт"));
   const span=duration(record.duration_seconds);if(span)meta.append(el("span","Срок: "+span));
   const view=el("details"), title=el("summary"), body=el("div");
   view.className="event-details";title.className="event-summary";body.className="event-detail-body";title.append(head);

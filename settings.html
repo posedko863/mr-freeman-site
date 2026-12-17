@@ -15,8 +15,9 @@ layout: null
 <script defer src="assets/session-vault.js?v={{ site.time | date: '%s' }}"></script>
 <script defer src="assets/profile-contact.js?v={{ site.time | date: '%s' }}"></script>
 <script defer src="assets/mention-push.js?v={{ site.time | date: '%s' }}"></script>
+<script defer src="assets/settings-feedback.js?v={{ site.time | date: '%s' }}"></script>
 <script defer src="assets/settings.js?v={{ site.time | date: '%s' }}"></script>
-</head><body>
+<link rel="stylesheet" href="assets/site-presence.css?v={{ site.time | date: '%s' }}"><script defer src="assets/site-presence.js?v={{ site.time | date: '%s' }}"></script><link rel="stylesheet" href="assets/staff-alerts.css?v={{ site.time | date: '%s' }}"><script defer src="assets/staff-alerts.js?v={{ site.time | date: '%s' }}"></script></head><body>
 <header><a href="./">← На сайт</a><a href="chat.html">К чату →</a></header>
 <main>
 <h1>Настройки</h1>
@@ -31,11 +32,29 @@ layout: null
 <div id="settings-sign" hidden><a href="team.html">Войти или зарегистрироваться</a> · <a href="admin.html?mode=owner">Вход владельца</a></div>
 <div id="settings-private" hidden>
 <div id="settings-email"></div><div id="settings-push"></div>
+<div id="staff-notification-settings" hidden>
+<h3>Уведомления администрации</h3><label><input type="checkbox" id="staff-notifications-enabled"> Уведомления для администрации</label>
+<p>Только владелец может изменить эту настройку. Push приходят на устройства, где браузер разрешил их.</p>
+<p id="staff-notifications-status" role="status"></p>
+</div>
+<div id="presence-preference" hidden><h3>Видимость в сети</h3><label><input type="checkbox" id="presence-hide"> Скрывать мой статус «В сети»</label><p id="presence-pref-status" role="status"></p></div>
 <p><a href="team.html" id="settings-profile">Мой аккаунт и сеанс</a> · <a href="chat.html#chat-preferences">Скрытые профили в чате</a></p>
 </div></section>
 <section class="panel" id="feedback" aria-labelledby="feedback-title">
-<h2 id="feedback-title">Обратная связь</h2><p>О проблеме с сайтом или с предложением можно написать Сергею во ВКонтакте.</p>
-<div class="settings-links"><a id="feedback-vk" href="https://vk.com/sposedko" target="_blank" rel="noopener noreferrer">Написать во ВКонтакте ↗</a><a id="feedback-tiktok" href="https://www.tiktok.com/@mr_freeman869" target="_blank" rel="noopener noreferrer">Мой TikTok ↗</a></div>
+<h2 id="feedback-title">Обратная связь</h2>
+<p><a href="staff-chat.html" data-staff-inbox>Написать администрации на сайте →</a></p>
+<p id="feedback-copy">Также можно связаться через публичные контакты.</p>
+<div class="settings-links" id="feedback-custom" hidden></div>
+<details id="feedback-editor" hidden>
+<summary>Настроить публичные контакты</summary>
+<p>Имена и ссылки видны всем посетителям. Указывай только публичные профили, которые можно разместить на сайте.</p>
+<form id="feedback-form" autocomplete="off">
+<div id="feedback-fields"></div>
+<button type="submit">Сохранить контакты</button>
+<button type="button" id="feedback-reset">Вернуть стандартные контакты</button>
+<p id="feedback-status" role="status"></p>
+</form></details>
+<div class="settings-links" id="feedback-default"><a id="feedback-vk" href="https://vk.com/sposedko" target="_blank" rel="noopener noreferrer">Написать во ВКонтакте ↗</a><a id="feedback-tiktok" href="https://www.tiktok.com/@mr_freeman869" target="_blank" rel="noopener noreferrer">Мой TikTok ↗</a></div>
 </section>
 <noscript><p>Для сохранения настроек нужен JavaScript.</p></noscript>
 </main></body></html>
