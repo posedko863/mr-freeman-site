@@ -285,8 +285,19 @@ const ownerLink=$("team-owner-login"),ownerTip=$("team-owner-tip");
 const ownerPage=new URL("admin.html",location.href);
 ownerPage.searchParams.set("mode","owner");
 const helperPage=new URL("admin.html",location.href);
+const memberPage=new URL("team.html",location.href);
+const accessDenied=new URLSearchParams(location.search).get("panel")==="denied";
 helperPage.searchParams.set("mode","helper");
-if(Number.isSafeInteger(sourceBuild)&&sourceBuild>0)helperPage.searchParams.set("v",String(sourceBuild));
+if(Number.isSafeInteger(sourceBuild)&&sourceBuild>0){
+ helperPage.searchParams.set("v",String(sourceBuild));memberPage.searchParams.set("v",String(sourceBuild));
+}
+function leaveRestrictedPanel(){
+ work.hidden=true;
+ const target=new URL(memberPage.href);
+ target.searchParams.set("panel","denied");
+ location.replace(target.href);
+}
+function sessionRetained(session){return readSession(sessionStorage)===session||readSession(localStorage)===session;}
 if($("team-open-admin"))$("team-open-admin").href=helperPage.href;
 if(Number.isSafeInteger(sourceBuild)&&sourceBuild>0)ownerPage.searchParams.set("v",String(sourceBuild));
 if(ownerLink)ownerLink.href=ownerPage.href;
@@ -368,19 +379,24 @@ function restore(){
  status.textContent="Проверяю сохранённый вход…";
  void dashboard();
 }
-async function dashboard(){
+async function dashboard({openAdmin=false}={}){
  const k=++operation,session=token;if(!session)return;
  try{
   const {account}=await request("me",{team:session});if(k!==operation||session!==token)return;
-  if(commentReturn){
-   const retained=readSession(sessionStorage)===session||readSession(localStorage)===session;
-   if(retained){location.replace("./#"+commentReturn);return;}
-  }
+  const rights=new Set(permissions(account));
+  const retained=sessionRetained(session);
+  if(helperMode&&rights.size===0){leaveRestrictedPanel();return;}
+  if(commentReturn&&retained){location.replace("./#"+commentReturn);return;}
+  if(openAdmin&&!helperMode&&rights.size>0&&retained){location.replace(helperPage.href);return;}
   if(status.textContent==="Проверяю сохранённый вход…")status.textContent="";
   $("team-sign").hidden=true;work.hidden=false;area.replaceChildren();$("team-profile").textContent=(adminNameRole(account)&&account.admin_name||account.name)+" · @"+account.login;
   applyNameStyle($("team-profile"),adminNameRole(account),account.admin_color);
 
-  const rights=new Set(permissions(account));
+  if(accessDenied&&!helperMode&&rights.size===0&&status.dataset.denialShown!=="1"){
+   status.dataset.denialShown="1";
+   status.textContent="Доступ к админ-панели закрыт. Если Сергей выдал код, активируй его в кабинете.";
+   const clean=new URL(location.href);clean.searchParams.delete("panel");history.replaceState(null,"",clean);
+  }
   if($("team-admin-shortcut"))$("team-admin-shortcut").hidden=helperMode||rights.size===0;
   $("team-role").textContent=(account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roleLabel(account)+"."))+(account.pending_role?(" Новые права: "+roleLabel(account,true)+". Для активации нужен одноразовый код от Сергея."):"");
   $("team-activate").hidden=!account.pending_role;
@@ -441,7 +457,7 @@ async function dashboard(){
 $("team-reload").onclick=()=>void dashboard();
 $("team-activate").onsubmit=async ev=>{
  ev.preventDefault();const thisToken=token,code=$("team-code").value;
- try{await request("activate",{team:thisToken,data:{code}});if(token===thisToken){$("team-code").value="";await dashboard();status.textContent="Права активированы.";}}
+ try{await request("activate",{team:thisToken,data:{code}});if(token===thisToken){$("team-code").value="";await dashboard({openAdmin:true});status.textContent="Права активированы.";}}
  catch(e){if(token===thisToken)status.textContent=message(e,"Не удалось активировать права.");}
 };
 form.onsubmit=async e=>{
@@ -449,7 +465,7 @@ form.onsubmit=async e=>{
  if(token){restore();return;}
  if(reservedOwner()){location.assign(ownerPage.href);return;}
  if(!nonce)return;
- const reset=mode==="reset",password=$("team-password").value;
+ const reset=mode==="reset",wasLogin=mode==="login",password=$("team-password").value;
  const upgrading=mode==="login"&&passwordTools?.mode==="upgrade";
  const newValue=upgrading?passwordTools.next.value:password;
  if((upgrading||mode!=="login")&&window.FreemanPasswords&&!window.FreemanPasswords.strong(newValue,$("team-login").value.trim())){
@@ -466,7 +482,7 @@ form.onsubmit=async e=>{
   const r=await request(reset?"reset-password":mode,{data});
   saveSession(r.token,$("team-remember")?.getAttribute("aria-pressed")==="true");$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
   mode="login";renderMode();
-  status.textContent=reset?"Пароль изменён. Другие сеансы завершены.":upgrading?"Пароль изменён.":"";await dashboard();
+  status.textContent=reset?"Пароль изменён. Другие сеансы завершены.":upgrading?"Пароль изменён.":"";await dashboard({openAdmin:wasLogin});
  }catch(error){
   if(error.status===409&&error.message==="password_upgrade"){
    if(passwordTools?.mode!=="upgrade")passwordTools?.set("upgrade");
@@ -482,5 +498,21 @@ window.addEventListener("storage",event=>{
  if(token&&event.oldValue===token&&event.newValue!==token)leave();
  if(!token){const saved=readSession(localStorage);if(saved){token=saved;try{sessionStorage.setItem(accessKey,saved);}catch{}restore();}}
 });
+if(helperMode){
+ let checking=false;
+ async function recheckPanel(){
+  const session=token;
+  if(!session||work.hidden||checking||document.hidden)return;
+  checking=true;
+  try{
+   const {account}=await request("me",{team:session});
+   if(token===session&&permissions(account).length===0)leaveRestrictedPanel();
+  }catch(e){
+   if(e.status===401&&token===session)leave("Сеанс закончился. Войди снова.");
+  }finally{checking=false;}
+ }
+ window.addEventListener("pageshow",event=>{if(event.persisted)void recheckPanel();});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)void recheckPanel();});
+}
 renderMode();if(token)restore();else void challenge();
 })();

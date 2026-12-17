@@ -12,7 +12,7 @@
   const key = document.getElementById("online-count")?.dataset.publishableKey;
   const path = new URL(document.currentScript.src);
   const version = path.searchParams.get("v");
-  let generation = 0, pending = "", nextCheck = 0, checked = "";
+  let generation = 0, pending = "", nextCheck = 0, checked = "", allowed = false;
   const read = (storage, key) => {
     try {
       const val = window[storage].getItem(key) || "";
@@ -34,10 +34,16 @@
     if (exit) exit.hidden = !mode;
     const brand=document.querySelector("a.brand-admin");
     if(brand){
-      const panel=new URL("admin.html",location.href);
-      if(mode==="team")panel.searchParams.set("mode","helper");
-      if(/^\d+$/.test(version||""))panel.searchParams.set("v",version);
-      brand.href=panel.href;
+      const canOpen=mode==="owner"||(mode==="team"&&checked===teamToken()&&allowed);
+      if(canOpen){
+        const panel=new URL("admin.html",location.href);
+        panel.searchParams.set("mode",mode==="team"?"helper":"owner");
+        if(/^\d+$/.test(version||""))panel.searchParams.set("v",version);
+        brand.href=panel.href;
+        brand.setAttribute("aria-label","MR. FREEMAN: админ-панель");
+      }else{
+        brand.removeAttribute("href");brand.removeAttribute("aria-label");
+      }
     }
     for (const a of links) {
       const url = new URL(mode === "owner" ? "admin.html" : "team.html", location.href);
@@ -51,7 +57,7 @@
     draw(isOwner ? "owner" : token ? "team" : "");
     if (isOwner || !token || !key) {
       generation++;
-      pending = checked = "";
+      pending = checked = ""; allowed = false;
       return;
     }
     if (pending === token || (checked === token && Date.now() < nextCheck)) return;
@@ -60,13 +66,18 @@
     void fetch(teamEndpoint+"?action=me", {
       headers: {apikey: key, "x-team-token": token}, cache:"no-store", credentials:"omit",
       signal: AbortSignal.timeout(10000)
-    }).then(r => {
+    }).then(async r => {
       if (id !== generation || teamToken() !== token) return;
       if (r.status === 401) {
         clearTeam(token);
         refresh();
       } else if (r.ok) {
-        checked = token; nextCheck = Date.now() + 60000;
+        const data=await r.json();
+        if (id!==generation || teamToken()!==token) return;
+        const caps=["draft","publish","hide","show","delete_comment"];
+        checked=token;allowed=Array.isArray(data?.account?.permissions)&&data.account.permissions.some(p=>caps.includes(p));
+        nextCheck=Date.now()+60000;
+        draw("team");
       }
     }).catch(() => {}).finally(() => { if (id === generation) pending = ""; });
   }
