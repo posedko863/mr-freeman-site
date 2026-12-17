@@ -5,7 +5,8 @@
   const endpoint = 'https://verbdiztsyltevzshobd.supabase.co/functions/v1/vk-public-feed';
   const date = new Intl.DateTimeFormat('ru-RU', {dateStyle:'long', timeZone:'Asia/Irkutsk'});
   if (!status || !list || !key) return;
-  let inFlight = false, lastCheck = 0, lastSeen = '';
+  const section=document.getElementById('vk-posts');
+  let inFlight=false,lastCheck=0,lastSeen='',near=typeof IntersectionObserver!=='function';
   const show = (label, posts = []) => {
     const nextSeen = JSON.stringify(posts);
     if (nextSeen !== lastSeen) {
@@ -32,7 +33,7 @@
     status.hidden = !label;
   };
   async function refresh() {
-    if (document.hidden || inFlight || Date.now() - lastCheck < 15000) return;
+    if (!near || section?.hidden || document.hidden || inFlight || Date.now() - lastCheck < 15000) return;
     lastCheck = Date.now();
     inFlight = true;
     const controller = new AbortController();
@@ -62,6 +63,10 @@
   }
   document.addEventListener('visibilitychange', refresh);
   window.addEventListener('online', refresh);
-  setInterval(refresh, 120000);
-  refresh();
+  setInterval(refresh,120000);
+  if(near)refresh();
+  else{
+    const observer=new IntersectionObserver(es=>{near=es.some(x=>x.isIntersecting);if(near)refresh();},{rootMargin:'220px 0px'});
+    if(section)observer.observe(section);
+  }
 })();

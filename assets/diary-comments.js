@@ -12,6 +12,10 @@
     try{return await fetch(url,{...options,signal:control.signal});}
     finally{clearTimeout(timer);}
   }
+  const waiting=new Map();
+  const near=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
+    for(const e of entries)if(e.isIntersecting){near.unobserve(e.target);const fn=waiting.get(e.target);waiting.delete(e.target);if(e.target.isConnected&&fn)fn();}
+  },{rootMargin:"180px 0px"}):null;
   function add(article){
     const entry=article.dataset.diaryId;
     if(!/^diary-[1-9][0-9]{0,7}$/.test(entry||"")||article.querySelector(".diary-comments"))return;
@@ -62,9 +66,13 @@
       }catch{failed=true;readStatus.textContent="Не удалось обновить комментарии. Открой форму, чтобы попробовать снова.";}
       finally{viewing=false;if(refreshAgain){refreshAgain=false;void loadComments();}}
     }
-    composer.addEventListener("toggle",()=>{if(!composer.open)return;if(failed)void loadComments();if(!verification.has())void verification.load();});
-    if(composer.open)void verification.load();
-    void loadComments();
+    let started=false;
+    const start=()=>{if(started)return;started=true;readStatus.textContent="Загружаем комментарии…";void loadComments();};
+    composer.addEventListener("toggle",()=>{if(!composer.open)return;if(failed)void loadComments();else start();if(!verification.has())void verification.load();});
+    if(composer.open){start();void verification.load();}
+    else if(near){waiting.set(panel,start);near.observe(panel);}
+    else if(document.readyState==="complete")start();
+    else window.addEventListener("load",start,{once:true});
     form.addEventListener("submit",async event=>{
       event.preventDefault();
       if(button.disabled)return;
@@ -85,7 +93,7 @@
       finally{button.disabled=false;dirty();if(composer.open)void verification.load();else verification.reset();}
     });
   }
-  const mount=()=>root.querySelectorAll("[data-diary-id]").forEach(add);
+  const mount=()=>{for(const el of waiting.keys())if(!el.isConnected){near.unobserve(el);waiting.delete(el);}root.querySelectorAll("[data-diary-id]").forEach(add);};
   new MutationObserver(mount).observe(root,{childList:true});
   mount();
 
