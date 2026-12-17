@@ -6,6 +6,33 @@
  const keys={owner:"freeman-owner-admin-window-v1",team:"freeman-team-session-v1"};
  const by=id=>document.getElementById(id), list=by("chat-messages"), form=by("chat-form"), text=by("chat-text"), send=by("chat-send"), status=by("chat-status"), action=by("chat-action"), refresh=by("chat-refresh"), suggestions=by("chat-suggestions");
  if(!list||!form||!text||!send)return;
+ const commandButton=by("chat-command-button"),commandMenu=by("chat-command-menu"),commandChoices=by("chat-command-choices"),
+ commandEntry=by("chat-command-entry"),commandInput=by("chat-command-text"),commandApply=by("chat-command-apply"),commandHelp=by("chat-command-help"),commandStatus=by("chat-command-status");
+ let staffCommands=[],chosenCommand="";
+ function closeCommands(restoreFocus=false,discard=false){
+  commandMenu.hidden=true;commandButton.setAttribute("aria-expanded","false");
+  if(discard){chosenCommand="";commandInput.value="";commandEntry.hidden=true;commandStatus.textContent="";}
+  if(restoreFocus&&!commandButton.hidden)commandButton.focus({preventScroll:true});
+ }
+ function showCommands(payload){
+  const available=Array.isArray(payload?.commands)?[...new Set(payload.commands.filter(x=>typeof x==="string"&&Object.hasOwn(slashNames,x)))]:[];
+  by("chat-log-link").hidden=payload?.can_read_log!==true;
+  commandButton.hidden=!available.length;
+  if(!available.length){closeCommands(false,true);}
+  if(JSON.stringify(staffCommands)===JSON.stringify(available))return;
+  staffCommands=available;
+  if(!available.includes(chosenCommand)){chosenCommand="";commandInput.value="";commandEntry.hidden=true;commandStatus.textContent="";}
+  commandChoices.replaceChildren(...available.map(verb=>{
+   const b=mini("/"+verb+" · "+slashNames[verb],()=>{
+    if(chosenCommand!==verb){chosenCommand=verb;commandInput.value="/"+verb+" @";commandStatus.textContent="";}
+    const timed=["ban","mute","hide"].includes(verb);
+    commandHelp.textContent=timed?"Пример: /"+verb+" @ник 30м причина. Срок: 5с–999д.":"Пример: /"+verb+" @ник причина.";
+    commandEntry.hidden=false;commandInput.focus({preventScroll:true});
+   });
+   return b;
+  }));
+ }
+
  const el=(tag,label)=>{const x=document.createElement(tag);if(typeof label==="string")x.textContent=label;return x;};
  function tokenFrom(area,key){try{const value=window[area].getItem(key)||"";return /^[a-f0-9]{64}$/.test(value)?value:"";}catch{return "";}}
  function choose(){
@@ -88,8 +115,8 @@
   if(fetching||posting){refreshPending=true;return;}
   refreshPending=false;void load();
  }
- function clearMessages(){muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];action.textContent="";clearMentions();valid=false;canSend=false;}
- function controls(){send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);}
+ function clearMessages(){showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];action.textContent="";clearMentions();valid=false;canSend=false;}
+ function controls(){send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;}
  function gate(reason="",revoke=false){
   const old=auth;
   auth=null;blocked=false;blockedUntil=0;refreshPending=false;stop();stopLive();fetching?.controller.abort();clearMessages();if(old){text.value="";count();}
@@ -382,7 +409,7 @@
   const oldFocus=focused&&list.contains(focused)?focused:null;
   const focusId=oldFocus?.closest("[data-message-id]")?.dataset.messageId;
   const open=Boolean(list.querySelector(".nick-actions:not([hidden])"));
-  const readingOrEditing=open||Boolean(oldFocus)||focused===text||!suggestions.hidden;
+  const readingOrEditing=open||!commandMenu.hidden||Boolean(oldFocus)||focused===text||!suggestions.hidden;
   const nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<45;
   const stick=followNext||!list.childElementCount||(!readingOrEditing&&nearBottom);
   followNext=false;
@@ -449,7 +476,7 @@
   drawPersonal();
   by("chat-account-label").textContent="Вы в чате как "+me.name+(patterns.handle.test(me.handle)?" (@"+me.handle+")":"");
   const wasMuted=valid&&!canSend;
-  valid=true;canSend=payload.can_send===true;
+  valid=true;canSend=payload.can_send===true;showCommands(payload.me);
   const deadline=Date.parse(payload.muted_until||""),serverNow=Date.parse(payload.server_now||"")||Date.now();
   muteRefreshAt=!canSend&&Number.isFinite(deadline)?Date.now()+Math.max(700,deadline-serverNow+200):0;
   if(canSend&&wasMuted)action.textContent="Мут закончился. Можно писать.";
@@ -483,53 +510,72 @@
    controls();if(same(auth,current)&&!posting){if(refreshPending&&!blocked&&!document.hidden)requestRefresh();else schedule();}
   }
  }
- async function post(operation,payload,commandDraft=null){
+ async function post(operation,payload,commandDraft=null,report=action){
   const current=auth;if(!current||posting||!valid||!canContinue(current)||(operation==="send"&&!canSend))return;
-  stop();posting=true;fetching?.controller.abort();controls();action.textContent=operation==="send"?"Отправляем…":"Применяем действие…";
+  stop();posting=true;fetching?.controller.abort();controls();report.textContent=operation==="send"?"Отправляем…":"Применяем действие…";
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try{
    const r=await api(current,operation,payload,controller.signal);if(!canContinue(current))return;
-   if(r.code===403&&r.data?.error==="muted"){const until=timeLabel(r.data.until),deadline=Date.parse(r.data.until||"");canSend=false;muteRefreshAt=Number.isFinite(deadline)?Math.max(Date.now()+700,deadline+200):0;action.textContent=until?"Отправка ограничена до "+until+".":"Сейчас можно читать чат, но нельзя отправлять сообщения.";return;}
-   if(r.code===403&&r.data?.error==="denied"){action.textContent="У тебя нет прав на это действие.";return;}
+   if(r.code===403&&r.data?.error==="muted"){const until=timeLabel(r.data.until),deadline=Date.parse(r.data.until||"");canSend=false;muteRefreshAt=Number.isFinite(deadline)?Math.max(Date.now()+700,deadline+200):0;report.textContent=until?"Отправка ограничена до "+until+".":"Сейчас можно читать чат, но нельзя отправлять сообщения.";return;}
+   if(r.code===403&&r.data?.error==="denied"){report.textContent="У тебя нет прав на это действие.";return;}
    if(showAccessProblem(r.code,r.data))return;
-   if(!r.ok){if(r.data?.error==="reason_required"){action.textContent="Нужно указать причину. Если поля нет, обнови страницу.";return;}
-   if(r.data?.error==="command_not_message"){action.textContent="Команда не отправлена как сообщение. Обнови страницу, чтобы выполнить её.";return;}
-   if(r.code===404&&operation==="moderate"){action.textContent="Подходящий профиль или сообщение не найдено.";return;}
-   if(r.code===429)action.textContent="Слишком много запросов. Попробуй чуть позже.";else if(r.code===409)action.textContent="Сообщение или права изменились. Обнови чат.";else if(r.code===422)action.textContent="Проверь текст или выбранный срок.";else action.textContent="Не удалось выполнить действие.";return;}
-   if(operation==="send"){if(text.value.trim()===payload.text)text.value="";clearMentions();count();followNext=true;action.textContent="Сообщение отправлено.";}
-   else {if(commandDraft!==null&&text.value===commandDraft){text.value="";clearMentions();count();}action.textContent="Действие выполнено.";}
-  }catch{if(canContinue(current))action.textContent=operation==="send"?"Не удалось подтвердить отправку. Сначала обнови чат, чтобы не отправить дважды.":"Не удалось подтвердить действие. Обнови чат.";}
+   if(!r.ok){if(r.data?.error==="reason_required"){report.textContent="Нужно указать причину. Если поля нет, обнови страницу.";return;}
+   if(r.data?.error==="command_not_message"){report.textContent="Команда не отправлена как сообщение. Обнови страницу, чтобы выполнить её.";return;}
+   if(r.code===404&&operation==="moderate"){report.textContent="Подходящий профиль или сообщение не найдено.";return;}
+   if(r.code===429)report.textContent="Слишком много запросов. Попробуй чуть позже.";else if(r.code===409)report.textContent="Сообщение или права изменились. Обнови чат.";else if(r.code===422)report.textContent="Проверь текст или выбранный срок.";else report.textContent="Не удалось выполнить действие.";return;}
+   if(operation==="send"){if(text.value.trim()===payload.text)text.value="";clearMentions();count();followNext=true;report.textContent="Сообщение отправлено.";}
+   else {if(commandDraft!==null&&text.value===commandDraft){text.value="";clearMentions();count();}report.textContent="Действие выполнено.";}
+   return true;
+  }catch{if(canContinue(current))report.textContent=operation==="send"?"Не удалось подтвердить отправку. Сначала обнови чат, чтобы не отправить дважды.":"Не удалось подтвердить действие. Обнови чат.";}
   finally{clearTimeout(timer);posting=false;controls();if(same(auth,current)){if(blocked)schedule();else requestRefresh();}}
  }
  const slashNames={ban:"Бан",mute:"Мут",hide:"Скрыть последнее видимое сообщение",delete:"Удалить последнее видимое сообщение навсегда",unban:"Снять бан",unmute:"Снять мут"};
  const units={с:1,сек:1,s:1,m:60,м:60,мин:60,h:3600,ч:3600,d:86400,д:86400,дн:86400};
- function submitSlash(value){
+ function submitSlash(value,fromMenu=false){
+  const report=fromMenu?commandStatus:action;
   const first=/^\/([a-z]+)(?=\s|$)/i.exec(value);
-  const verb=first?.[1].toLowerCase();if(!verb||!Object.hasOwn(slashNames,verb))return false;
-  if(!valid||!canSend||posting)return true;
+  const verb=first?.[1].toLowerCase();if(!verb||!Object.hasOwn(slashNames,verb)){if(fromMenu)report.textContent="Выбери команду из меню.";return false;}
+  if(!valid||(!fromMenu&&!canSend)||posting)return true;
+  if(!staffCommands.includes(verb)){report.textContent="У тебя нет прав на эту команду.";return true;}
   const target=/^\s+@([a-z0-9][a-z0-9_]{2,23})(?=\s|$)/i.exec(value.slice(first[0].length));
   const timed=["ban","mute","hide"].includes(verb);
   const syntax="Формат: /"+verb+" @ник "+(timed?"30м ":"")+"причина.";
-  if(!target){action.textContent=syntax;return true;}
+  if(!target){report.textContent=syntax;return true;}
   let rest=value.slice(first[0].length+target[0].length).trim(),seconds=null;
   if(timed){
    const t=/^(\d{1,8})\s*(сек|мин|дн|[смчдsmhd])(?=\s|$)/i.exec(rest);
-   if(!t){action.textContent=syntax+" Единицы: с, м, ч, д.";return true;}
+   if(!t){report.textContent=syntax+" Единицы: с, м, ч, д.";return true;}
    seconds=Number(t[1])*units[t[2].toLowerCase()];rest=rest.slice(t[0].length).trim();
-   if(!validPenalty(seconds)){action.textContent="Укажи срок от 5 секунд до 999 дней.";return true;}
+   if(!validPenalty(seconds)){report.textContent="Укажи срок от 5 секунд до 999 дней.";return true;}
   }
   const reason=rest.replace(/^причина\s*:\s*/i,"").trim();
-  if(!reason||Array.from(reason).length>240||/[\p{Cc}\p{Cf}]/u.test(reason)){action.textContent="Укажи причину в одну строку, до 240 символов.";return true;}
+  if(!reason||Array.from(reason).length>240||/[\p{Cc}\p{Cf}]/u.test(reason)){report.textContent="Укажи причину в одну строку, до 240 символов.";return true;}
   const handle=target[1].toLowerCase();
   const title=slashNames[verb]+" · @"+handle+(timed?" · "+durationLabel(seconds):"");
   if(!window.confirm(title+"?"))return true;
-  void post("moderate",{command:["hide","delete"].includes(verb)?"remove":verb,handle,reason,...(timed?{seconds}:{minutes:null})},text.value);
+  void post("moderate",{command:["hide","delete"].includes(verb)?"remove":verb,handle,reason,...(timed?{seconds}:{minutes:null})},fromMenu?null:text.value,report).then(ok=>{
+   if(ok&&fromMenu){closeCommands(true,true);action.textContent="Действие выполнено.";}
+  });
   return true;
  }
+ commandButton.onclick=()=>{
+  if(!commandMenu.hidden){closeCommands(true);return;}
+  if(!staffCommands.length)return;
+  clearMentions();commandMenu.hidden=false;commandButton.setAttribute("aria-expanded","true");
+  const target=commandEntry.hidden?commandChoices.querySelector("button"):commandInput;
+  target?.focus({preventScroll:true});
+ };
+ by("chat-command-close").onclick=()=>closeCommands(true);
+ commandApply.onclick=()=>submitSlash(commandInput.value.trim(),true);
+ commandMenu.addEventListener("keydown",event=>{
+  if(event.key==="Escape"){event.preventDefault();closeCommands(true);}
+  else if(event.key==="Enter"&&event.target===commandInput){event.preventDefault();commandApply.click();}
+ });
  form.addEventListener("submit",event=>{event.preventDefault();const value=text.value.trim();if(value&&value.length<=600&&!submitSlash(value))void post("send",{text:value});});
  text.addEventListener("input",()=>{count();updateMentions();});text.addEventListener("click",updateMentions);
  text.addEventListener("keyup",event=>{if(event.key==="Escape")clearMentions();else if(event.key==="ArrowLeft"||event.key==="ArrowRight")updateMentions();});
  document.addEventListener("click",event=>{
+  if(event.target instanceof Element&&!commandMenu.hidden&&!event.target.closest("#chat-command-menu,#chat-command-button"))closeCommands();
   if(!(event.target instanceof Element)||event.target.closest(".nick-actions,button.nick"))return;
   for(const menu of list.querySelectorAll(".nick-actions:not([hidden])"))closeNickMenu(menu);
  });
