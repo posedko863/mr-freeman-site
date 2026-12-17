@@ -45,6 +45,9 @@
     const storeKey="freeman-comment-owner-v1:"+entry;
     const tokenPattern=/^[0-9a-f]{64}$/;
     const idPattern=/^[1-9][0-9]{0,17}$/;
+    const focusRaw=new URLSearchParams(location.search).get("comment");
+    const focus=location.hash==="#"+entry&&idPattern.test(focusRaw||"")?focusRaw:"";
+    let focused=false;
     let selfKey="";
     function ownerKey(create=false){
       try{const stored=localStorage.getItem(storeKey);if(stored&&tokenPattern.test(stored))selfKey=stored;}catch{}
@@ -133,7 +136,7 @@
     const suggestions=element("div");suggestions.className="diary-mention-suggestions";suggestions.hidden=true;
     suggestions.id="mention-suggestions-"+entry;suggestions.setAttribute("role","group");suggestions.setAttribute("aria-label","Кого упомянуть");
     body.setAttribute("aria-controls",suggestions.id);
-    const mentionHint=element("p","Введи @, чтобы упомянуть участника обсуждения.");
+    const mentionHint=element("p","Введи @, чтобы упомянуть участника. Если ты вошёл в аккаунт, ему придёт уведомление.");
     mentionHint.className="diary-comment-help";mentionHint.id="mention-hint-"+entry;body.setAttribute("aria-describedby",mentionHint.id);
     let mentions=new Map(), highlightedTarget=null, highlightTimer=null;
     const botLabel=element("label","Оставьте пустым");botLabel.hidden=true;
@@ -241,6 +244,7 @@
     const deleting=new Set();
     function renderComment(row){
       const li=element("li"),meta=element("div");meta.className="diary-comment-meta";
+      if(idPattern.test(row.comment_id||""))li.dataset.publicComment=row.comment_id;
       const author=element("strong",row.verified===true?row.nickname:"Гость");
       const owner=row.verified===true&&row.author_is_owner===true;
       const admin=row.verified===true&&row.author_is_admin===true;
@@ -307,12 +311,21 @@
       if(viewing){refreshAgain=refreshAgain||force;return;}
       viewing=true;if(!list.childElementCount)readStatus.textContent="Загружаем комментарии…";
       try{
-        const response=await request(url,{headers:ownerHeaders(),credentials:"omit",cache:"no-store"});
+        const response=await request(url+(focus?"&focus="+encodeURIComponent(focus):""),{headers:ownerHeaders(),credentials:"omit",cache:"no-store"});
         if(!response.ok)throw new Error("Unavailable");
         const data=await response.json();
         if(!Array.isArray(data.comments))throw new Error("Invalid data");
         mentions=buildMentionIndex(data.comments);
         list.replaceChildren(...data.comments.map(renderComment));
+        if(focus&&!focused){
+          focused=true;
+          const target=list.querySelector('[data-public-comment="'+focus+'"]');
+          if(target)requestAnimationFrame(()=>{
+            if(!target.isConnected||location.hash!=="#"+entry)return;
+            target.classList.add("diary-mention-target");target.tabIndex=-1;
+            target.focus({preventScroll:true});target.scrollIntoView({block:"center"});
+          });
+        }
         if(!suggestions.hidden||document.activeElement===body)showSuggestions();
         failed=false;
         readStatus.textContent=data.comments.length?"":"Пока нет комментариев. Можешь оставить первый.";
@@ -325,7 +338,8 @@
     composeTitle.addEventListener("keydown",event=>{if(!composer.open&&(event.key==="Enter"||event.key===" "))verification.prefetch();});
     body.addEventListener("input",()=>{if(composer.open&&!verification.has())void verification.load();});
     composer.addEventListener("toggle",()=>{if(!composer.open){hideSuggestions();return;}void loadProfile();if(failed)void loadComments();else start();if(!verification.has())void verification.load();});
-    if(composer.open){start();void loadProfile();void verification.load();}
+    if(focus){start();}
+    else if(composer.open){start();void loadProfile();void verification.load();}
     else if(near){waiting.set(panel,start);near.observe(panel);}
     else if(document.readyState==="complete")start();
     else window.addEventListener("load",start,{once:true});
@@ -364,7 +378,8 @@
     const target=document.getElementById(location.hash.slice(1));
     const form=target?.querySelector(".diary-comments-form");
     if(!form)return;
-    resumed=true;form.open=true;requestAnimationFrame(()=>target.scrollIntoView());
+    resumed=true;if(new URLSearchParams(location.search).has("comment"))return;
+    form.open=true;requestAnimationFrame(()=>target.scrollIntoView());
   }
   const mount=()=>{for(const el of waiting.keys())if(!el.isConnected){near?.unobserve(el);waiting.delete(el);}root.querySelectorAll("[data-diary-id]").forEach(add);returnToComment();};
   new MutationObserver(mount).observe(root,{childList:true});

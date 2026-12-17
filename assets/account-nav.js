@@ -10,6 +10,7 @@
   const noticeKey = "freeman-logout-notice-v1";
   const ownerEndpoint = "https://verbdiztsyltevzshobd.supabase.co/functions/v1/diary-moderation";
   const badge = document.getElementById("site-account-signed");
+  const inbox=document.getElementById("home-mention-notifications");
   let leaving = false;
   const key = document.getElementById("online-count")?.dataset.publishableKey;
   const path = new URL(document.currentScript.src);
@@ -33,6 +34,8 @@
     }
   }
   function draw(mode, confirmed=false, allowed=false) {
+    const active=confirmed?candidate():null;
+    window.freemanMentionInbox?.(inbox,active?.mode,active?.token);
     if (exit) exit.hidden = !mode;
     if (badge) badge.hidden = !confirmed;
     const brand=document.querySelector("a.brand-admin");
@@ -71,8 +74,8 @@
     }
     if(same(pending,active))return;
     if(!force&&same(checked,active)&&Date.now()<checked.until){draw(active.mode,true,checked.allowed);return;}
-    const id=++generation;pending=active;checked=null;
-    draw(active.mode);say("Проверяю вход…");
+    const checkedBefore=checked,id=++generation;pending=active;
+    if(!same(checkedBefore,active)){draw(active.mode);say("Проверяю вход…");}
     const owner=active.mode==="owner",endpoint=owner?ownerEndpoint+"?action=session-status":teamEndpoint+"?action=me";
     void fetch(endpoint,{
       headers:{apikey:key,[owner?"x-moderator-key":"x-team-token"]:active.token},
@@ -101,7 +104,7 @@
       checked={...active,allowed,until:Date.now()+45000};
       draw(active.mode,true,allowed);say("");
     }).catch(()=>{
-      if(id===generation&&!leaving&&same(active,candidate()))say("Не удалось проверить вход. Открой «Мой аккаунт» или попробуй обновить страницу.");
+      if(id===generation&&!leaving&&same(active,candidate())){checked=null;draw(active.mode);say("Не удалось проверить вход. Открой «Мой аккаунт» или попробуй обновить страницу.");}
     }).finally(()=>{if(id===generation)pending=null;});
   }
   async function logout() {
