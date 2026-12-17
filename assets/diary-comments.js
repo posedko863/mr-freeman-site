@@ -75,9 +75,6 @@
     minePanel.append(mineSummary,mineNote,mineStatus,mineList,mineMore);
     const deleteStatus=element("p");deleteStatus.setAttribute("role","status");deleteStatus.className="diary-comment-delete-status";
     const form=element("form");form.autocomplete="off";
-    const nameLabel=element("label","Имя или псевдоним");
-    const name=element("input");name.maxLength=32;name.required=true;name.autocomplete="off";
-    nameLabel.append(name);
     const profileLine=element("p");profileLine.className="diary-comment-help";
     const profileLink=element("a","Войти и комментировать из аккаунта");
     profileLink.href="team.html?comment="+encodeURIComponent(entry);
@@ -85,7 +82,6 @@
     function showProfile(){
       const known=profileToken===teamSession()&&profile!==null;
       const fromAccount=known&&(profile.authenticated===true||profile.verified===true);
-      name.required=!fromAccount;name.disabled=fromAccount;nameLabel.hidden=fromAccount;
       if(fromAccount){
         profileLine.textContent="Комментарий от имени: "+profile.name;
         if(profile.owner===true){
@@ -104,7 +100,7 @@
         const owner=storedSession("freeman-owner-admin-window-v1"), session=teamSession();
         profileLink.textContent=owner||session?"Мой аккаунт":"Войти и комментировать из аккаунта";
         profileLink.href=owner?"admin.html":session?"team.html":"team.html?comment="+encodeURIComponent(entry);
-        profileLine.replaceChildren(profileLink);
+        profileLine.replaceChildren(owner||session?"":"Комментарий от имени: Гость. ",profileLink);
       }
     }
     async function loadProfile(){
@@ -140,16 +136,16 @@
     help.className="diary-comment-help";
     const button=element("button","Опубликовать");button.type="submit";
     const status=element("p");status.setAttribute("role","status");
-    form.append(profileLine,nameLabel,textLabel,botLabel,help,verification.area,button,status);showProfile();
+    form.append(profileLine,textLabel,botLabel,help,verification.area,button,status);showProfile();
     composer.append(composeTitle,form);panel.append(title,readStatus,list,minePanel,deleteStatus,composer);article.append(panel);
-    function dirty(){form.toggleAttribute("data-comment-draft",Boolean(name.value.trim()||body.value.trim()||button.disabled));}
+    function dirty(){form.toggleAttribute("data-comment-draft",Boolean(body.value.trim()||button.disabled));}
     const draftKey="freeman-comment-draft:"+entry;
-    try{const draft=JSON.parse(sessionStorage.getItem(draftKey)||"null");if(draft){name.value=String(draft.name||"").slice(0,32);body.value=String(draft.body||"").slice(0,500);composer.open=Boolean(name.value||body.value);dirty();}}catch{}
-    form.addEventListener("input",()=>{dirty();try{if(name.value||body.value)sessionStorage.setItem(draftKey,JSON.stringify({name:name.value,body:body.value}));else sessionStorage.removeItem(draftKey);}catch{}});
+    try{const draft=JSON.parse(sessionStorage.getItem(draftKey)||"null");if(draft){body.value=String(draft.body||"").slice(0,500);composer.open=Boolean(body.value);dirty();}}catch{}
+    form.addEventListener("input",()=>{dirty();try{if(body.value)sessionStorage.setItem(draftKey,JSON.stringify({body:body.value}));else sessionStorage.removeItem(draftKey);}catch{}});
     const deleting=new Set();
     function renderComment(row){
       const li=element("li"),meta=element("div");meta.className="diary-comment-meta";
-      const author=element("strong",row.nickname);
+      const author=element("strong",row.verified===true?row.nickname:"Гость");
       const owner=row.verified===true&&row.author_is_owner===true;
       const admin=row.verified===true&&row.author_is_admin===true;
       if(owner){author.className="diary-owner-author";author.title="Владелец";}
@@ -223,7 +219,7 @@
     const start=()=>{if(started)return;started=true;readStatus.textContent="Загружаем комментарии…";void loadComments();};
     composeTitle.addEventListener("pointerdown",()=>{if(!composer.open)verification.prefetch();});
     composeTitle.addEventListener("keydown",event=>{if(!composer.open&&(event.key==="Enter"||event.key===" "))verification.prefetch();});
-    for(const field of [name,body])field.addEventListener("input",()=>{if(composer.open&&!verification.has())void verification.load();});
+    body.addEventListener("input",()=>{if(composer.open&&!verification.has())void verification.load();});
     composer.addEventListener("toggle",()=>{if(!composer.open)return;void loadProfile();if(failed)void loadComments();else start();if(!verification.has())void verification.load();});
     if(composer.open){start();void loadProfile();void verification.load();}
     else if(near){waiting.set(panel,start);near.observe(panel);}
@@ -235,18 +231,18 @@
       const session=teamSession();
       if(session&&profileToken!==session){status.textContent="Проверяем аккаунт. Нажми «Опубликовать» ещё раз после проверки.";void loadProfile();return;}
       const fromAccount=Boolean(session&&profileToken===session&&(profile?.authenticated===true||profile?.verified===true));
-      if((!fromAccount&&!name.value.trim())||body.value.trim().length<3){status.textContent=fromAccount?"Напиши хотя бы три символа.":"Укажи имя и напиши хотя бы три символа.";return;}
+      if(body.value.trim().length<3){status.textContent="Напиши хотя бы три символа.";return;}
       const proof=verification.answer();
       if(!proof){status.textContent="Введи код с картинки перед публикацией.";if(!verification.has())void verification.load();else verification.focus();return;}
       verification.consume();
       let sent=false;
       button.disabled=true;dirty();status.textContent="Отправляем…";
       try{
-        const response=await request(url,{method:"POST",headers:{...(fromAccount?{...getHeaders,...authHeader(session)}:ownerHeaders(true,false)),"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({nickname:name.value.trim(),body:body.value.trim(),website:bot.value,verification:proof})});
+        const response=await request(url,{method:"POST",headers:{...(fromAccount?{...getHeaders,...authHeader(session)}:ownerHeaders(true,false)),"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({body:body.value.trim(),website:bot.value,verification:proof})});
         if(response.status===401||response.status===403){profileToken=null;status.textContent="Сеанс закончился. Текст сохранён; войди ещё раз.";void loadProfile();return;}
         if(response.status===422){status.textContent="Ответ не подошёл или время истекло. Введи цифры с новой картинки.";return;}
         if(response.status===429){status.textContent="Слишком много сообщений. Попробуй через несколько минут.";return;}
-        if(response.status===400||response.status===413){status.textContent="Проверь имя и длину комментария: от 3 до 500 символов.";return;}
+        if(response.status===400||response.status===413){status.textContent="Проверь длину комментария: от 3 до 500 символов.";return;}
         if(response.status!==201&&response.status!==202)throw new Error("Unavailable");
         sent=true;minePanel.hidden=!ownerKey()&&!teamSession();
         if(minePanel.open)void loadMine();
