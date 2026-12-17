@@ -9,6 +9,6 @@ layout: null
 <link rel="stylesheet" href="assets/diary-admin.css?v={{ site.time | date: '%s' }}">
 <script defer src="assets/password-tools.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-team.js?v={{ site.time | date: '%s' }}"></script>
 </head><body><main><a href="./">← На сайт</a><h1>Вход и регистрация</h1>
-<p>Создай аккаунт с псевдонимом. Сергей увидит заявку в своей админке. Права откроются только после получения и ввода одноразового кода.</p>
+<p>Создай аккаунт с псевдонимом. Сергей увидит заявку в своей админке. Если Сергей назначит права, они активируются при следующем входе.</p>
 <p>Для защиты от перебора используется краткосрочный хэш сетевого адреса. Сам IP не отображается и не хранится в списке пользователей.</p>
 {% include team-cabinet.html %}</main></body></html>

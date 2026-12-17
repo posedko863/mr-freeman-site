@@ -49,11 +49,11 @@ layout: null
 <label id="recovery-result" hidden>Одноразовый код<input id="recovery-value" type="text" readonly autocomplete="off" spellcheck="false"></label>
 <button id="recovery-copy" class="secondary" type="button" hidden>Скопировать код</button><p id="recovery-status" role="status" aria-live="polite"></p></form></section>
 <section id="owner-team" class="panel" hidden><h2>Администраторы</h2>
-<p>Регистрация не даёт прав. Ты назначаешь роль и лично передаёшь одноразовый код. Доступ можно убрать сразу, независимо от того, пользователь вошёл в аккаунт или нет.</p>
+<p>Регистрация не даёт прав. Ты назначаешь роль. Новые права включаются при следующем входе, без кода. Доступ можно убрать сразу, независимо от того, пользователь вошёл в аккаунт или нет.</p>
 <p><a href="team.html">Страница регистрации</a></p>
 <button type="button" id="owner-team-refresh" class="secondary">Обновить список</button>
 <p id="owner-team-status" role="status" aria-live="polite"></p>
-<input aria-label="Одноразовый код, который нужно передать получателю" id="owner-team-code" autocomplete="off" readonly hidden>
+<input aria-label="Одноразовый код сброса пароля" id="owner-team-code" autocomplete="off" readonly hidden>
 <div id="owner-team-list"></div><h3>Посты на проверке</h3><div id="owner-team-drafts"></div>
 </section><section id="site-editor" class="panel" hidden><h2>Содержимое сайта</h2><p>Черновик виден только тебе. На сайте изменения появятся после публикации.</p>
 <details id="backup-panel"><summary>Резервные копии</summary>

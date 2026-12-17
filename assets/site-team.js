@@ -135,7 +135,7 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
      terminate.classList.add("danger");card.append(terminate);
     }
     card.append(create("p",(a.signed_in===true?"Вошёл · ":"Вне сеанса · ")+"Последний вход: "+date(a.last_login_at)+" · Заявка: "+date(a.registered_at)));
-    card.append(create("p","Права: "+roleLabel(a)+(a.pending_role?" · Ожидается активация: "+roleLabel(a,true):"")));
+    card.append(create("p","Права: "+roleLabel(a)+(a.pending_role?" · При следующем входе: "+roleLabel(a,true):"")));
     const appearance=create("details");appearance.className="team-appearance";
     appearance.append(create("summary","Имя и цвет администратора"));
     const nameField=create("input");nameField.type="text";nameField.maxLength=32;nameField.value=a.admin_name||"";nameField.placeholder=a.name;
@@ -172,10 +172,9 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
        ?await request("owner-permissions",{owner:token,data:{id:a.id,permissions:seniorPermissions}})
        :await request("owner-role",{owner:token,data:{id:a.id,role:next}});
       if(before!==generation||getToken()!==token)return;
-      await load(Boolean(r.code));
+      await load();
       if(!getToken()||getToken()!==token||generation!==before+1)return;
-      if(r.code){code.value=r.code;code.hidden=false;code.focus();code.select();status.textContent="Код для @"+a.login+" действителен 30 минут. Передай его человеку лично. Новые права откроются после ввода кода.";}
-      else status.textContent="Доступ изменён сразу.";
+      status.textContent=r.requiresLogin?"Новые права @"+a.login+" вступят в силу при следующем входе. Код не нужен.":"Доступ изменён сразу.";
      }catch(e){if(before===generation)error(e);}
      finally{apply.disabled=select.value==="custom";}
     });
@@ -194,9 +193,9 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
       try{
        const result=await request("owner-permissions",{owner:token,data:{id:a.id,permissions:wants}});
        if(before!==generation||getToken()!==token)return;
-       await load(Boolean(result.code));
+       await load();
        if(generation!==before+1||getToken()!==token)return;
-       if(result.code){code.value=result.code;code.hidden=false;code.focus();code.select();status.textContent="Код для @"+a.login+" действует 30 минут. Новые права откроются после его ввода.";}else status.textContent="Права изменены сразу.";
+       status.textContent=result.requiresLogin?"Новые права @"+a.login+" вступят в силу при следующем входе. Код не нужен.":"Права изменены сразу.";
       }catch(e){if(generation===before&&getToken()===token)error(e);}
       finally{save.disabled=false;}
      });
@@ -365,7 +364,7 @@ $("team-switch").onclick=()=>changeMode(mode==="login"?"register":"login");
 $("team-forgot").onclick=()=>{if(reservedOwner()){location.assign(ownerPage.href);return;}changeMode("reset");};
 $("team-login").addEventListener("input",()=>{if(ownerTip)ownerTip.hidden=!reservedOwner();});
 if(ownerTip)ownerTip.hidden=!reservedOwner();
-function leave(message="Вы вышли из аккаунта."){saveSession("");operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;$("team-password").value="";$("team-code").value="";status.textContent=message;void challenge();}
+function leave(message="Вы вышли из аккаунта."){saveSession("");operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;$("team-password").value="";status.textContent=message;void challenge();}
 $("team-logout").onclick=async()=>{
  const b=$("team-logout"),prev=token;if(!prev||b.disabled)return;b.disabled=true;
  try{await request("logout",{team:prev,data:{}});if(token===prev)leave();}
@@ -394,12 +393,11 @@ async function dashboard({openAdmin=false}={}){
 
   if(accessDenied&&!helperMode&&rights.size===0&&status.dataset.denialShown!=="1"){
    status.dataset.denialShown="1";
-   status.textContent="Доступ к админ-панели закрыт. Если Сергей выдал код, активируй его в кабинете.";
+   status.textContent="Доступ к админ-панели закрыт. Если Сергей недавно выдал права, выйди из аккаунта и войди снова.";
    const clean=new URL(location.href);clean.searchParams.delete("panel");history.replaceState(null,"",clean);
   }
   if($("team-admin-shortcut"))$("team-admin-shortcut").hidden=helperMode||rights.size===0;
-  $("team-role").textContent=(account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roleLabel(account)+"."))+(account.pending_role?(" Новые права: "+roleLabel(account,true)+". Для активации нужен одноразовый код от Сергея."):"");
-  $("team-activate").hidden=!account.pending_role;
+  $("team-role").textContent=(account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roleLabel(account)+"."))+(account.pending_role?(" Новые права: "+roleLabel(account,true)+". Выйди и войди снова, чтобы применить их. Код не нужен."):"");
   if(rights.has("draft")||rights.has("publish")){
    const title=create("input"),body=create("textarea"),heading=create("h3","Мои черновики");title.maxLength=160;body.maxLength=4000;body.rows=4;let editing=null;
    const l=create("label","Заголовок");l.append(title);const d=create("label","Текст");d.append(body);
@@ -455,11 +453,6 @@ async function dashboard({openAdmin=false}={}){
  }}
 }
 $("team-reload").onclick=()=>void dashboard();
-$("team-activate").onsubmit=async ev=>{
- ev.preventDefault();const thisToken=token,code=$("team-code").value;
- try{await request("activate",{team:thisToken,data:{code}});if(token===thisToken){$("team-code").value="";await dashboard({openAdmin:true});status.textContent="Права активированы.";}}
- catch(e){if(token===thisToken)status.textContent=message(e,"Не удалось активировать права.");}
-};
 form.onsubmit=async e=>{
  e.preventDefault();
  if(token){restore();return;}
