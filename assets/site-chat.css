@@ -139,3 +139,6 @@ button.nick{font:inherit;font-weight:850;display:inline-block;min-height:36px;ma
 .chat-voice[hidden],.chat-voice [hidden],.chat-voice-play [hidden]{display:none}
 .chat-voice audio,.chat-voice-play audio{max-width:100%;width:min(18rem,100%);height:36px}
 .chat-voice-note{font-size:.82em;overflow-wrap:anywhere}
+
+#chat-messages .meta>button[data-delete-own]{min-height:28px;min-width:0;margin:0;padding:.06rem .42rem;border-radius:.42rem;font-size:.76rem;line-height:1.18;font-weight:650;background:transparent;border-color:var(--border);color:var(--muted)}
+@media (pointer:coarse){#chat-messages .meta>button[data-delete-own]{min-height:32px;padding-inline:.48rem}}
