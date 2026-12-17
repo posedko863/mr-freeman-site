@@ -459,6 +459,7 @@ async function dashboard({openAdmin=false}={}){
    const clean=new URL(location.href);clean.searchParams.delete("panel");history.replaceState(null,"",clean);
   }
   if($("team-admin-shortcut"))$("team-admin-shortcut").hidden=helperMode||rights.size===0;
+  const emailProfile=create("div");area.append(emailProfile);window.freemanProfileContact?.(emailProfile,"team",session);
   const mentionInbox=create("div");area.append(mentionInbox);window.freemanMentionInbox?.(mentionInbox,"team",session);
   area.append(statsSection({label:"Моя статистика",fetchStats:()=>request("account-stats",{team:session})}));
   if(helperMode&&Object.keys(choices).every(right=>rights.has(right))){
