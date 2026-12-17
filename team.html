@@ -1,0 +1,29 @@
+---
+layout: null
+---
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Помощники • Mr. Freeman</title>
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://verbdiztsyltevzshobd.supabase.co; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="assets/diary-admin.css?v={{ site.time | date: '%s' }}">
+<script defer src="assets/site-team.js?v={{ site.time | date: '%s' }}"></script>
+</head><body><main><a href="./">← На сайт</a><h1>Помощники сайта</h1>
+<p>Создай аккаунт с псевдонимом. Сергей увидит заявку в своей админке. Права откроются только после получения и ввода одноразового кода.</p>
+<p>Для защиты от перебора используется краткосрочный хэш сетевого адреса. Сам IP не отображается и не хранится в списке пользователей.</p>
+<section class="panel" id="team-sign"><h2 id="team-form-title">Регистрация</h2>
+<form id="team-form">
+<label id="team-name-label">Псевдоним<input id="team-name" autocomplete="nickname" minlength="2" maxlength="40" required></label>
+<label>Логин (латиница, цифры, подчёркивание)<input id="team-login" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9][a-zA-Z0-9_]{2,23}" maxlength="24" required></label>
+<label>Пароль (от 12 символов)<input id="team-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+<label><span id="team-challenge">Загружаем проверку…</span><input id="team-answer" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" maxlength="2" required></label>
+<button id="team-refresh-challenge" class="secondary" type="button">Другой пример</button>
+<button id="team-enter" type="submit">Создать аккаунт</button>
+<button id="team-switch" class="secondary" type="button">У меня уже есть аккаунт</button>
+</form></section>
+<p id="team-status" role="status" aria-live="polite"></p>
+<section class="panel" id="team-work" hidden><h2 id="team-profile"></h2>
+<p id="team-role"></p><form id="team-activate" hidden><label>Одноразовый код от Сергея<input id="team-code" autocomplete="off" maxlength="12" required></label><button type="submit">Активировать права</button></form>
+<button type="button" id="team-reload" class="secondary">Обновить статус</button> <button type="button" id="team-logout" class="secondary">Выйти</button>
+<div id="team-roles"></div>
+</section></main></body></html>

@@ -6,8 +6,16 @@ const key="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
 let loginStep="login",token="",generation=0,next=null,recoveryEpoch=0;
 const confirmPass=by("reset-confirm");
 const editor=window.makeFreemanEditor({getToken:()=>token,authLost:()=>lock("Сеанс закончился. Войди снова.")});
-function showTab(tab){by("site-editor").hidden=tab!=="content";by("moderation").hidden=tab!=="comments";by("tab-content").setAttribute("aria-pressed",String(tab==="content"));by("tab-comments").setAttribute("aria-pressed",String(tab==="comments"));if(tab==="content")void editor.open();else if(select.value)void load();}
+const team=window.makeFreemanTeamOwner?.({getToken:()=>token,authLost:()=>lock("Сеанс закончился. Войди снова.")});
+function showTab(tab){
+ by("site-editor").hidden=tab!=="content";by("moderation").hidden=tab!=="comments";
+ const panel=by("owner-team");if(panel)panel.hidden=tab!=="team";
+ for(const key of ["content","comments","team"])by("tab-"+key)?.setAttribute("aria-pressed",String(tab===key));
+ if(tab==="content")void editor.open();else if(tab==="team")team?.open();else if(select.value)void load();
+ if(tab!=="team")team?.clear();
+}
 by("tab-content").onclick=()=>showTab("content");by("tab-comments").onclick=()=>showTab("comments");
+if(by("tab-team"))by("tab-team").onclick=()=>showTab("team");
 const eld=(tag,value)=>{const el=document.createElement(tag);if(value)el.textContent=value;return el;};
 async function api(params={}, method="GET", data){
  const headers={apikey:key}; if(token)headers["x-moderator-key"]=token;
@@ -70,7 +78,7 @@ by("recovery-copy").onclick=async()=>{
 };
 function lock(message){
  token="";generation++;list.replaceChildren();select.replaceChildren();next=null;more.hidden=true;
- editor.clear();by("site-editor").hidden=true;by("admin-tabs").hidden=true;by("moderation").hidden=true;by("login").hidden=false;closeRecovery();loginMode("login");
+ editor.clear();team?.clear();if(by("owner-team"))by("owner-team").hidden=true;by("site-editor").hidden=true;by("admin-tabs").hidden=true;by("moderation").hidden=true;by("login").hidden=false;closeRecovery();loginMode("login");
  loginStatus.textContent=message||"";
 }
 function showError(e){
