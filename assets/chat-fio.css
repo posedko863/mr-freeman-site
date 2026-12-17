@@ -1,0 +1,12 @@
+/* Only the active, full-screen chat gets the overlay. Its composer stays in flow. */
+#chat-fio>summary{cursor:pointer;color:var(--accent);font-weight:750;text-align:center}
+#chat-fio-footer{padding-block:.4rem}
+#chat-fio-footer .chat-fio-links{margin-top:.25rem}
+#chat-fio.chat-fio-mounted{position:absolute;inset-inline:clamp(.65rem,2vw,1.5rem);inset-block-end:100%;z-index:3;max-inline-size:min(100%,35rem);margin-inline:auto;color:inherit}
+#chat-fio.chat-fio-mounted:not([open]){pointer-events:none;block-size:0}
+#chat-fio.chat-fio-mounted:not([open])>summary{position:absolute;inset-inline-end:0;inset-block-end:0;clip-path:inset(50%);inline-size:1px;block-size:1px;overflow:hidden;white-space:nowrap;pointer-events:none}
+#chat-fio.chat-fio-mounted:not([open])>summary:focus-visible{clip-path:none;inline-size:auto;block-size:auto;padding:.45rem .8rem;border:1px solid var(--border);border-radius:.65rem;background:var(--panel);pointer-events:auto}
+#chat-fio.chat-fio-mounted[open]{max-block-size:min(48vh,19rem);max-block-size:min(48dvh,19rem);overflow:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:.8rem;background:var(--panel);box-shadow:0 .25rem 1rem #0006}
+#chat-fio.chat-fio-mounted[open]>summary{position:sticky;inset-block-start:0;z-index:1;padding:.3rem .65rem;min-block-size:44px;background:var(--panel)}
+#chat-fio .chat-fio-links{margin:0;padding:.15rem .55rem .45rem;border-top:1px solid var(--border)}
+#chat-fio .fio-links a{min-block-size:44px}
