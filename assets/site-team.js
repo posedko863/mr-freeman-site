@@ -63,7 +63,23 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
      }catch(e){if(before===generation)error(e);}
      finally{apply.disabled=false;}
     });
-    card.append(label,apply);list.append(card);
+    card.append(label,apply);
+    if(a.role!=="blocked"){
+     const reset=button("Выдать код сброса пароля",async()=>{
+      if(!confirm("Выдать код сброса пароля для @"+a.login+"? Передавай его только владельцу этого аккаунта."))return;
+      reset.disabled=true;clearCode();const before=generation;
+      try{
+       const result=await request("owner-reset",{owner:token,data:{id:a.id}});
+       if(before!==generation||getToken()!==token)return;
+       if(!result.code)throw Error();
+       code.value=result.code;code.hidden=false;code.focus();code.select();
+       status.textContent="Код сброса для @"+a.login+" действует 30 минут. Передай его лично. Роль не изменится.";
+      }catch(e){if(before===generation)error(e);}
+      finally{reset.disabled=false;}
+     });
+     card.append(" ",reset);
+    }
+    list.append(card);
    }
    applyFilter();
    if(!data.submissions.length)draft.append(create("p","Черновиков от помощников пока нет."));
@@ -87,24 +103,31 @@ if(adminHelper&&!helperMode)return;
 if(helperMode){$("owner-workspace").hidden=true;adminHelper.hidden=false;}
 const form=$("team-form"),work=$("team-work"),status=$("team-status"),area=$("team-roles");
 let mode=helperMode?"login":"register",nonce="",token="",operation=0,proofRun=0;
-const message=(e,fallback)=>e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?"Логин или пароль не подошли, либо доступ закрыт.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422?"Проверка не прошла. Введи новый ответ или попроси свежий код.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
+const message=(e,fallback)=>e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?"Логин или пароль не подошли, либо доступ закрыт.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422&&e.message==="reset_code"?"Код сброса не подошёл, истёк или больше не действует. Попроси у Сергея новый код.":e.status===422?"Проверка не прошла. Реши новый пример.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
 async function challenge(){
  const k=++proofRun;nonce="";$("team-answer").value="";$("team-enter").disabled=true;$("team-challenge").textContent="Загружаем проверку…";
- try{const a=await request("challenge",{query:{stage:mode}});if(k!==proofRun)return;nonce=a.nonce;$("team-challenge").textContent=a.question;$("team-enter").disabled=false;}
+ try{const a=await request("challenge",{query:{stage:mode==="reset"?"login":mode}});if(k!==proofRun)return;nonce=a.nonce;$("team-challenge").textContent=a.question;$("team-enter").disabled=false;}
  catch(e){if(k===proofRun)status.textContent=message(e,"Не удалось загрузить пример. Нажми «Другой пример».");}
 }
 $("team-refresh-challenge").onclick=()=>void challenge();
 function renderMode(){
- const register=mode==="register";
+ const register=mode==="register",reset=mode==="reset";
  $("team-name-label").hidden=!register;$("team-name").disabled=!register;
- $("team-password").autocomplete=register?"new-password":"current-password";
- $("team-form-title").textContent=register?"Регистрация":"Вход";
- $("team-enter").textContent=register?"Создать аккаунт":"Войти";
- $("team-switch").textContent=register?"У меня уже есть аккаунт":"Создать аккаунт";
+ $("team-reset-code-label").hidden=$("team-new-confirm-label").hidden=!reset;
+ $("team-reset-code").disabled=$("team-new-confirm").disabled=!reset;
+ $("team-forgot").hidden=mode!=="login";
+ $("team-password").autocomplete=mode==="login"?"current-password":"new-password";
+ $("team-password-label").textContent=reset?"Новый пароль (от 12 символов)":"Пароль (от 12 символов)";
+ $("team-form-title").textContent=register?"Регистрация":reset?"Сброс пароля":"Вход";
+ $("team-enter").textContent=register?"Создать аккаунт":reset?"Сменить пароль":"Войти";
+ $("team-switch").textContent=register?"У меня уже есть аккаунт":reset?"Вернуться ко входу":"Создать аккаунт";
 }
-$("team-switch").onclick=()=>{
- mode=mode==="login"?"register":"login";renderMode();status.textContent="";void challenge();
-};
+function changeMode(next){
+ mode=next;$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
+ renderMode();status.textContent="";void challenge();
+}
+$("team-switch").onclick=()=>changeMode(mode==="login"?"register":"login");
+$("team-forgot").onclick=()=>changeMode("reset");
 function leave(){const prev=token;token="";operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;$("team-password").value="";$("team-code").value="";status.textContent="Вы вышли из аккаунта.";if(prev)void request("logout",{team:prev,data:{}}).catch(()=>{});void challenge();}
 $("team-logout").onclick=leave;
 async function dashboard(){
@@ -161,12 +184,20 @@ $("team-activate").onsubmit=async ev=>{
  catch(e){if(token===thisToken)status.textContent=message(e,"Не удалось активировать права.");}
 };
 form.onsubmit=async e=>{
- e.preventDefault();if(!nonce)return;const saved=nonce;nonce="";$("team-enter").disabled=true;$("team-switch").disabled=true;
+ e.preventDefault();if(!nonce)return;
+ const reset=mode==="reset",password=$("team-password").value;
+ if(reset&&password!==$("team-new-confirm").value){status.textContent="Новые пароли не совпадают.";return;}
+ const saved=nonce;nonce="";$("team-enter").disabled=true;$("team-switch").disabled=true;$("team-forgot").disabled=true;
  try{
-  const r=await request(mode,{data:{login:$("team-login").value,password:$("team-password").value,name:$("team-name").value,nonce:saved,answer:$("team-answer").value}});
-  token=r.token;$("team-password").value="";status.textContent="";await dashboard();
- }catch(error){status.textContent=message(error,"Не удалось войти или создать аккаунт.");void challenge();}
- finally{$("team-switch").disabled=false;}
+  const data={login:$("team-login").value,password,nonce:saved,answer:$("team-answer").value};
+  if(reset){data.resetCode=$("team-reset-code").value;data.confirmPassword=$("team-new-confirm").value;}
+  else if(mode==="register")data.name=$("team-name").value;
+  const r=await request(reset?"reset-password":mode,{data});
+  token=r.token;$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
+  if(reset){mode="login";renderMode();}
+  status.textContent=reset?"Пароль изменён. Другие сеансы завершены.":"";await dashboard();
+ }catch(error){status.textContent=message(error,reset?"Не удалось сменить пароль.":"Не удалось войти или создать аккаунт.");void challenge();}
+ finally{$("team-switch").disabled=false;$("team-forgot").disabled=false;}
 };
 renderMode();void challenge();
 })();
