@@ -4,6 +4,8 @@
  const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-chat";
  const apikey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
  if(location.hash==="#chat-preferences")document.getElementById("chat-preferences")?.setAttribute("open","");
+ let linkedMessage=new URLSearchParams(location.search).get("message");
+ if(!/^[1-9][0-9]{0,17}$/.test(linkedMessage||""))linkedMessage=null;
  const keys={owner:"freeman-owner-admin-window-v1",team:"freeman-team-session-v1"};
  const by=id=>document.getElementById(id), list=by("chat-messages"), form=by("chat-form"), text=by("chat-text"), send=by("chat-send"), status=by("chat-status"), action=by("chat-action"), refresh=by("chat-refresh"), suggestions=by("chat-suggestions");
  if(!list||!form||!text||!send)return;
@@ -469,12 +471,20 @@
   if(signature!==lastDraw||followNext){reconcile(rows,me);lastDraw=signature;}
   by("chat-empty").hidden=rows.length!==0;
   by("chat-empty").textContent=lastChat?.rows.length&&!rows.length?"Сообщения скрыты твоими настройками.":"Здесь пока тихо. Можно написать первым.";
+  if(linkedMessage&&renderedRows.has(linkedMessage)){
+   const target=renderedRows.get(linkedMessage).el;linkedMessage=null;
+   target.classList.add("freeman-linked-message");target.scrollIntoView({block:"center"});
+  }
   if(!suggestions.hidden)updateMentions();
  }
  function render(payload){
   if(!Array.isArray(payload.messages)||typeof payload.me?.handle!=="string"||typeof payload.me?.name!=="string"||!patterns.handle.test(payload.me.handle))throw Error("Invalid chat response");
   const me={handle:payload.me.handle.slice(0,32),name:payload.me.name.slice(0,100)};
   const rows=payload.messages.map(messageFrom).filter(Boolean);
+  if(!document.hidden&&rows.length){
+   const id=rows.reduce((a,r)=>r.id.length>a.length||(r.id.length===a.length&&r.id>a)?r.id:a,"");
+   if(id)window.dispatchEvent(new CustomEvent("freeman-chat-opened",{detail:{id}}));
+  }
   const key="freeman-chat-hidden-v1:"+auth.mode+":"+me.handle.toLowerCase();
   if(key!==personalKey){resetPersonal();personalKey=key;personalHidden=readPersonal(key);}
   lastChat={rows,me};

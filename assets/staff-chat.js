@@ -7,6 +7,8 @@
  const date=new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"});
  let current=null,thread=null,isStaff=false,previous=null,version=0,loading=false,posting=false,timer=null;
  const drafts=new Map(),rows=new Map();
+ let requestedThread=new URLSearchParams(location.search).get("thread");
+ if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(requestedThread||""))requestedThread=null;
  function node(tag,text){const e=document.createElement(tag);if(typeof text==="string")e.textContent=text;return e;}
  function auth(){
   try{
@@ -57,7 +59,10 @@
    const q={};if(wanted)q.thread=wanted;if(more&&previous)q.before=previous;
    const data=await req(a,q);
    if(g!==version||!same(a,auth()))return;
-   if(data.staff&&Array.isArray(data.threads)){showInbox(data);return;}
+   if(data.staff&&Array.isArray(data.threads)){
+    if(requestedThread&&data.threads.some(x=>x.id===requestedThread)){thread=requestedThread;requestedThread=null;loading=false;await load();return;}
+    requestedThread=null;showInbox(data);return;
+   }
    isStaff=data.staff===true;
    if(isStaff)by("support-dialog-title").textContent=data.thread?.display_name||"Диалог";
    by("support-back").hidden=!isStaff;
