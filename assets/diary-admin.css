@@ -15,3 +15,12 @@ textarea{display:block;width:100%;min-height:100px;resize:vertical;padding:.55re
 #team-owner-tip{color:#b6d8f7}
 .team-custom-rights{margin-top:.9rem}.team-right-label{display:flex;align-items:flex-start;gap:.65rem}
 .team-right-label input[type="checkbox"]{width:1.2rem;height:1.2rem;flex:0 0 1.2rem;margin:.3rem 0 0;display:inline-block;accent-color:#6ad1ae}
+
+.team-admin-name[data-admin-color="pink"]{color:#ff9dd5;text-shadow:0 0 8px #ff9dd555}
+.team-admin-name[data-admin-color="orange"]{color:#ffbe89;text-shadow:0 0 8px #ffbe8955}
+.team-admin-name[data-admin-color="gold"]{color:#ffe58c;text-shadow:0 0 8px #ffe58c55}
+.team-admin-name[data-admin-color="green"]{color:#a9f998;text-shadow:0 0 8px #a9f99855}
+.team-admin-name[data-admin-color="purple"]{color:#d8b5ff;text-shadow:0 0 8px #d8b5ff55}
+.team-appearance{margin:.8rem 0;padding:.65rem .8rem;border:1px solid #35514b;border-radius:.65rem}
+.team-appearance summary{cursor:pointer;color:#aaf4df;font-weight:700}
+

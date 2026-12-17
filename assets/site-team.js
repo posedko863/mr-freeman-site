@@ -12,6 +12,12 @@ function permissions(account,pending=false){
  return Array.isArray(cfg)?cfg.filter(k=>Object.hasOwn(choices,k)):(legacy[role]||[]);
 }
 const adminNameRole=a=>permissions(a).some(r=>["publish","hide","show","delete_comment"].includes(r));
+const palette={red:"Красный",pink:"Розовый",orange:"Оранжевый",gold:"Золотой",green:"Зелёный",purple:"Фиолетовый"};
+const colorKey=color=>Object.hasOwn(palette,color)?color:"red";
+function applyNameStyle(el,active,color){
+ el.classList.toggle("team-admin-name",active);
+ el.dataset.adminColor=active?colorKey(color):"";
+}
 function roleLabel(account,pending=false){
  const role=pending?account.pending_role:account.role;
  return role==="custom"?("Индивидуальные права: "+permissions(account,pending).map(k=>choices[k]).join(", ")):(roles[role]||"Без доступа");
@@ -86,10 +92,35 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
    filter.disabled=false;count.textContent="Аккаунтов: "+data.accounts.length+" · С действующим входом: "+data.accounts.filter(a=>a.signed_in===true).length;
    for(const a of data.accounts){
     const card=create("article");card.className="panel";
-    const display=create("strong",a.name+" · @"+a.login);display.classList.toggle("team-admin-name",adminNameRole(a));card.append(display);
+    const display=create("strong",(a.admin_name||a.name)+" · @"+a.login);applyNameStyle(display,adminNameRole(a),a.admin_color);card.append(display);
     card.dataset.signedIn=String(a.signed_in===true);
     card.append(create("p",(a.signed_in===true?"Вошёл · ":"Вне сеанса · ")+"Последний вход: "+date(a.last_login_at)+" · Заявка: "+date(a.registered_at)));
     card.append(create("p","Права: "+roleLabel(a)+(a.pending_role?" · Ожидается активация: "+roleLabel(a,true):"")));
+    const appearance=create("details");appearance.className="team-appearance";
+    appearance.append(create("summary","Имя и цвет администратора"));
+    const nameField=create("input");nameField.type="text";nameField.maxLength=32;nameField.value=a.admin_name||"";nameField.placeholder=a.name;
+    const nameLabel=create("label","Имя на сайте");nameLabel.append(nameField);
+    const colorField=create("select"),colorLabel=create("label","Цвет имени");colorLabel.append(colorField);
+    for(const [key,title] of Object.entries(palette)){const option=create("option",title);option.value=key;colorField.append(option);}
+    colorField.value=colorKey(a.admin_color);
+    const preview=create("strong"),previewLine=create("p","Предпросмотр: ");previewLine.append(preview);
+    const showPreview=()=>{preview.textContent=nameField.value.trim()||a.name;applyNameStyle(preview,true,colorField.value);};
+    nameField.oninput=showPreview;colorField.onchange=showPreview;showPreview();
+    const feedback=create("p");feedback.setAttribute("role","status");
+    const save=button("Сохранить имя и цвет",async()=>{
+     const name=nameField.value.trim(),color=colorField.value;
+     if(name&&Array.from(name).length<2){feedback.textContent="Введи хотя бы две буквы или оставь поле пустым.";return;}
+     save.disabled=true;feedback.textContent="Сохраняю…";
+     try{
+      await request("owner-appearance",{owner:token,data:{id:a.id,name,color}});
+      if(g!==generation||getToken()!==token)return;
+      display.textContent=(name||a.name)+" · @"+a.login;applyNameStyle(display,adminNameRole(a),color);
+      feedback.textContent="Имя и цвет сохранены.";
+     }catch(e){if(g===generation&&getToken()===token){if(e.status===401)authLost();else feedback.textContent="Не удалось сохранить. Проверь имя и попробуй ещё раз.";}}
+     finally{save.disabled=false;}
+    });
+    appearance.append(create("p","Пустое поле возвращает имя профиля. Цвет виден только пока действуют права администратора."),nameLabel,colorLabel,previewLine,save,feedback);
+    card.append(appearance);
     const select=create("select"),label=create("label","Назначить права");label.append(select);
     for(const [k,v] of Object.entries(roles)){const o=create("option",v);o.value=k;select.append(o);}
     select.value=a.pending_role||a.role;
@@ -286,8 +317,8 @@ async function dashboard(){
    const retained=readSession(sessionStorage)===session||readSession(localStorage)===session;
    if(retained){location.replace("./#"+commentReturn);return;}
   }
-  $("team-sign").hidden=true;work.hidden=false;area.replaceChildren();$("team-profile").textContent=account.name+" · @"+account.login;
-  $("team-profile").classList.toggle("team-admin-name",adminNameRole(account));
+  $("team-sign").hidden=true;work.hidden=false;area.replaceChildren();$("team-profile").textContent=(adminNameRole(account)&&account.admin_name||account.name)+" · @"+account.login;
+  applyNameStyle($("team-profile"),adminNameRole(account),account.admin_color);
 
   const rights=new Set(permissions(account));
   $("team-role").textContent=(account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roleLabel(account)+"."))+(account.pending_role?(" Новые права: "+roleLabel(account,true)+". Для активации нужен одноразовый код от Сергея."):"");

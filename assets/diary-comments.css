@@ -22,3 +22,9 @@
 .diary-comment-meta .diary-admin-badge{color:#ffabb4;border-color:#e06f7d}
 .diary-comment-meta .diary-owner-author{color:#9dcdff;text-shadow:0 0 5px #4ea1ffb3,0 0 13px #2979ff7a}
 .diary-comment-help button.diary-exit-owner{background:#133349;color:#ccecff;border-color:#6eaee4}
+
+.diary-admin-author[data-admin-color="pink"]{color:#ff9dd5;text-shadow:0 0 8px #ff9dd555}
+.diary-admin-author[data-admin-color="orange"]{color:#ffbe89;text-shadow:0 0 8px #ffbe8955}
+.diary-admin-author[data-admin-color="gold"]{color:#ffe58c;text-shadow:0 0 8px #ffe58c55}
+.diary-admin-author[data-admin-color="green"]{color:#a9f998;text-shadow:0 0 8px #a9f99855}
+.diary-admin-author[data-admin-color="purple"]{color:#d8b5ff;text-shadow:0 0 8px #d8b5ff55}
