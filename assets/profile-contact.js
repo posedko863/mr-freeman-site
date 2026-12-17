@@ -31,7 +31,7 @@
     confirm.type="submit";confirm.className="secondary";codeLabel.append(code);verifyForm.append(codeLabel,confirm);
     const mailState=node("p","Отправка кодов пока не подключена.");
     details.append(summary,note,status,form,mailState,send,verifyForm,retry);host.replaceChildren(details);host.classList.add("panel");host.hidden=false;
-    let saved=null,verified=false,canSend=false,pending=false,busy=false,ready=false,editing=false;
+    let saved=null,verified=false,canSend=false,pending=false,busy=false,ready=false,editing=false,queue=null,pollTimer=null,pollUntil=0;
     const getters=[email,code,save,change,cancel,remove,retry,send,confirm];
     function controls(){
       for(const el of getters)el.disabled=busy;
@@ -41,7 +41,7 @@
       change.hidden=!verified||editing;cancel.hidden=!editing;remove.hidden=!saved||editing;
       const unconfirmed=ready&&Boolean(saved)&&!verified&&same;
       mailState.hidden=!unconfirmed||canSend;
-      send.hidden=!unconfirmed||!canSend;
+      send.hidden=!unconfirmed||!canSend||queue==="queued";
       send.textContent=pending?"Отправить код повторно":"Получить код";
       verifyForm.hidden=!unconfirmed||!pending;
     }
@@ -56,16 +56,27 @@
         return value;
       }finally{clearTimeout(timer);}
     }
+    function schedulePoll(){
+      clearTimeout(pollTimer);
+      if(!active()||!details.open||queue!=="queued"||Date.now()>pollUntil)return;
+      pollTimer=setTimeout(()=>void run("poll"),6500);
+    }
     async function run(operation){
-      if(busy||!active())return;
-      const data=operation?{operation}:undefined;
+      const polling=operation==="poll";
+      if(busy||!active()){if(polling)schedulePoll();return;}
+      if(polling&&(!details.open||editing||email.value.trim()!==saved))return;
+      const data=operation&&!polling?{operation}:undefined;
       if(operation==="save")data.email=email.value;
       if(operation==="verify-code")data.code=code.value.trim();
-      busy=true;retry.hidden=true;controls();status.textContent=operation==="send-code"?"Отправляю код…":operation==="verify-code"?"Проверяю код…":operation?"Сохраняю…":"Загружаю…";
+      busy=true;retry.hidden=true;if(!polling)controls();if(!polling)status.textContent=operation==="send-code"?"Отправляю код…":operation==="verify-code"?"Проверяю код…":operation?"Сохраняю…":"Загружаю…";
       try{
         const next=await request(data);if(!active())return;
+        const oldQueue=queue;
+        if(polling&&(editing||email.value.trim()!==saved))return;
+        queue=next.mail_queue==="queued"||next.mail_queue==="failed"?next.mail_queue:null;
+        if(queue==="queued"&&oldQueue!=="queued")pollUntil=Date.now()+250000;
         saved=next.email;verified=next.verified;canSend=next.can_send===true;pending=next.code_pending===true;ready=true;editing=false;email.value=saved||"";code.value="";
-        status.textContent=operation==="remove"?"Почта удалена.":verified?"":operation==="send-code"&&pending?"Код отправлен. Проверь входящие и папку «Спам».":saved?"Адрес сохранён, но пока не подтверждён.":"Почта ещё не добавлена.";
+        status.textContent=operation==="remove"?"Почта удалена.":verified?"":queue==="queued"?"Код в очереди. Письмо может занять минуту или чуть дольше.":queue==="failed"?"Письмо не удалось отправить. Запроси новый код.":pending?"Код отправлен. Проверь входящие и папку «Спам».":saved?"Адрес сохранён, но пока не подтверждён.":"Почта ещё не добавлена.";
       }catch(e){
         if(!active())return;
         if(e.status===401){ready=false;saved=null;email.value=code.value="";status.textContent="Чтобы управлять почтой, войди в аккаунт заново.";}
@@ -74,11 +85,11 @@
           if(e.message==="mail_not_configured")canSend=false;
           const messages={invalid_email:"Проверь адрес: например, name@example.com.",invalid_code:"Код не подошёл. Проверь цифры или запроси новый код.",code_expired:"Код истёк или использованы все попытки. Запроси новый.",mail_rate:"Слишком много запросов. Подожди и попробуй позже.",mail_not_configured:"Отправка кодов пока не подключена.",mail_delivery:"Не удалось отправить письмо. Попробуй позже."};
           status.textContent=messages[e.message]||(operation?"Не удалось сохранить изменение. Попробуй ещё раз.":"Не удалось загрузить почту.");
-          retry.hidden=Boolean(operation);
+          retry.hidden=Boolean(data);
         }
-      }finally{busy=false;if(active())controls();}
+      }finally{busy=false;if(active()){controls();schedulePoll();}}
     }
-    details.addEventListener("toggle",()=>{if(details.open&&!ready)void run();});
+    details.addEventListener("toggle",()=>{if(details.open&&(!ready||queue==="queued"||!canSend))void run();else schedulePoll();});
     email.addEventListener("input",controls);
     form.onsubmit=event=>{event.preventDefault();if(ready)void run("save");};
     verifyForm.onsubmit=event=>{event.preventDefault();if(ready&&pending)void run("verify-code");};
