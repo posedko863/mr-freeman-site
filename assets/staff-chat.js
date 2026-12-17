@@ -8,6 +8,7 @@
  let current=null,thread=null,target=null,readOnly=true,isStaff=false,previous=null,version=0,loading=false,posting=false,timer=null;
  const drafts=new Map(),rows=new Map();
  const modeButton=node("button","Входящие");modeButton.type="button";modeButton.hidden=true;threads.before(modeButton);
+ const dialogsButton=node("button","Мои диалоги");dialogsButton.type="button";dialogsButton.hidden=true;threads.before(dialogsButton);
  const reviewButton=node("button","Служебные подключения");reviewButton.type="button";reviewButton.hidden=true;threads.before(reviewButton);
  const notice=node("section");notice.hidden=true;notice.setAttribute("aria-label","Сведения о подключении владельца");messages.before(notice);
  const leaveButton=node("button","Завершить подключение");leaveButton.type="button";leaveButton.hidden=true;notice.after(leaveButton);
@@ -47,7 +48,7 @@
   rows.clear();messages.replaceChildren();body.value=drafts.get(draftKey())||"";void load();
  }
  function showRecipients(data){
-  reviewButton.hidden=true;modeButton.hidden=data.can_receive!==true;modeButton.textContent="Входящие";
+  dialogsButton.hidden=false;reviewButton.hidden=true;modeButton.hidden=data.can_receive!==true;modeButton.textContent="Входящие";
   isStaff=false;by("support-inbox-title").textContent="Кому написать?";
   by("support-title").textContent="Обратная связь";
   refreshThreadList("recipients",[data.recipients,data.legacy],()=>{
@@ -62,7 +63,7 @@
   status.textContent=(data.recipients.length||data.legacy)?"Выбери участника команды. Диалог личный. При служебном подключении владельца оба участника увидят уведомление и причину.":"Нет доступных администраторов.";
  }
  function showInbox(data){
-  reviewButton.hidden=current?.header!=="x-moderator-key";reviewButton.textContent="Служебные подключения";
+  dialogsButton.hidden=false;reviewButton.hidden=current?.header!=="x-moderator-key";reviewButton.textContent="Служебные подключения";
   modeButton.hidden=current?.header==="x-moderator-key";modeButton.textContent="Выбрать получателя";
   isStaff=true;by("support-inbox-title").textContent="Входящие обращения";by("support-title").textContent="Переписка с участниками";
   dialog.hidden=true;inbox.hidden=false;
@@ -74,7 +75,7 @@
   status.textContent=data.threads.length?"":"Обращений пока нет.";
  }
  function showReviews(list){
-  isStaff=true;inbox.hidden=false;dialog.hidden=true;modeButton.hidden=true;reviewButton.hidden=false;reviewButton.textContent="К входящим";
+  isStaff=true;inbox.hidden=false;dialog.hidden=true;dialogsButton.hidden=false;modeButton.hidden=true;reviewButton.hidden=false;reviewButton.textContent="К входящим";
   by("support-inbox-title").textContent="Журнал служебных подключений";
   status.textContent=list.length?"Открыты только новые диалоги. Сообщения становятся видны после уведомления обоих участников.":"Нет новых диалогов, к которым можно подключиться.";
   refreshThreadList("reviews",list,()=>list.map(x=>{
@@ -98,8 +99,44 @@
    return li;
   }));
  }
- modeButton.onclick=()=>{if(posting)return;viewMode=isStaff?"directory":"inbox";thread=null;target=null;reviewsOpen=false;rows.clear();version++;loading=false;void load();};
- reviewButton.onclick=()=>{if(posting||current?.header!=="x-moderator-key")return;reviewsOpen=!reviewsOpen;thread=null;target=null;rows.clear();version++;loading=false;void load();};
+
+ function switchList(mode){
+  if(posting)return;
+  if(!dialog.hidden)keepDraft();viewMode=mode;thread=null;target=null;reviewsOpen=false;rows.clear();version++;loading=false;
+  dialog.hidden=true;threads.replaceChildren();threadListStamp="";void load();
+ }
+ function showDialogs(data){
+  if(!Array.isArray(data.threads))throw Error("invalid");
+  isStaff=false;dialogsButton.hidden=true;
+  reviewButton.hidden=current?.header!=="x-moderator-key";reviewButton.textContent="Служебные подключения";
+  modeButton.hidden=false;modeButton.textContent=current?.header==="x-moderator-key"?"Входящие":"Написать администратору";
+  by("support-title").textContent="Переписка с администрацией";by("support-inbox-title").textContent="Мои диалоги";
+  inbox.hidden=false;dialog.hidden=true;
+  refreshThreadList("dialogs",data.threads,()=>data.threads.filter(t=>/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(t?.id||"")).map(t=>{
+   const li=node("li"),name=typeof t.display_name==="string"?t.display_name:"Участник";
+   li.className="personal-support-thread";
+   const open=node("button",name+" · "+when(t.updated_at));open.type="button";open.onclick=()=>openDialog(t.id,null);li.append(open);
+   if(t.can_archive===true){
+    const archive=node("button","Убрать из списка");archive.type="button";archive.className="archive-support-thread";
+    archive.onclick=async()=>{
+     const a=current,g=version;if(!a||posting||!same(a,auth())||!window.confirm("Убрать этот диалог из твоего списка? История останется у собеседника. При новом сообщении диалог появится снова."))return;
+     posting=true;archive.disabled=open.disabled=true;
+     try{
+      const saved=await req(a,{}, {operation:"archive-thread",thread:t.id,confirm:true});
+      if(g!==version||!same(a,auth())||saved.archived!==true||saved.thread_id!==t.id)return;
+      drafts.delete(t.id);li.remove();threadListStamp="";status.textContent="Диалог убран из твоего списка.";
+     }catch{if(g===version)status.textContent="Не удалось убрать диалог. Попробуй ещё раз.";}
+     finally{if(g===version){posting=false;archive.disabled=open.disabled=false;void load();}}
+    };
+    li.append(archive);
+   }
+   return li;
+  }));
+  status.textContent=data.threads.length?"Открой нужный диалог или выбери, кому написать.":"Сохранённых диалогов пока нет.";
+ }
+ dialogsButton.onclick=()=>switchList("dialogs");
+ modeButton.onclick=()=>switchList(viewMode==="dialogs"?(current?.header==="x-moderator-key"?"inbox":"directory"):(isStaff?"directory":"inbox"));
+ reviewButton.onclick=()=>{if(posting||current?.header!=="x-moderator-key")return;reviewsOpen=!reviewsOpen;if(!reviewsOpen)viewMode="inbox";thread=null;target=null;rows.clear();version++;loading=false;void load();};
  leaveButton.onclick=async()=>{
   const a=current,g=version,id=thread;if(!a||!id||posting)return;
   posting=true;leaveButton.disabled=true;
@@ -130,9 +167,11 @@
    const data=await req(a,q);
    if(g!==version||!same(a,auth()))return;
    if(Array.isArray(data.reviews)&&!wanted&&!chosen&&reviewsOpen){showReviews(data.reviews);return;}
+   if(data.dialog_list===true){showDialogs(data);return;}
    if(data.staff&&Array.isArray(data.threads)){showInbox(data);return;}
    if(Array.isArray(data.recipients)){showRecipients(data);return;}
    isStaff=data.staff===true;readOnly=data.read_only===true;if(!isStaff&&data.recipient?.key)target=data.recipient.key;
+   by("support-back").textContent=viewMode==="dialogs"?"К моим диалогам":"Назад к списку";
    by("support-dialog-title").textContent=readOnly?"Архив · только чтение":isStaff?(data.thread?.display_name||"Диалог"):"Кому: "+(data.recipient?.name||"Администратор");
    by("support-back").hidden=false;form.hidden=readOnly;
    const reviewRows=Array.isArray(data.reviews)?data.reviews:[];
@@ -152,7 +191,7 @@
   current=next;loading=false;posting=false;previous=null;rows.clear();messages.replaceChildren();threads.replaceChildren();threadListStamp="";
   dialog.hidden=inbox.hidden=true;by("support-login").hidden=Boolean(current);
   status.textContent=current?"Загружаем переписку…":"Войди в аккаунт, чтобы написать администрации.";
-  if(current){if(requestedThread){thread=requestedThread;requestedThread=null;}
+  if(current){if(!viewMode)viewMode=current.header==="x-moderator-key"?"inbox":"dialogs";if(requestedThread){thread=requestedThread;requestedThread=null;}
   else if(requestedTarget&&current.header!=="x-moderator-key"){target=requestedTarget;requestedTarget=null;}void load();}
  }
  form.onsubmit=async e=>{

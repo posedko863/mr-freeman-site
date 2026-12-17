@@ -143,7 +143,22 @@ animation:quickNeonSweep 6s ease-in-out infinite}
 #site-account-exit{min-height:46px;padding:8px 12px;border:1px solid #74af9e;border-radius:12px;background:#162e29;color:#e5fff5;font:700 0.9rem system-ui,sans-serif;cursor:pointer}
 #site-account-exit:disabled{opacity:.6;cursor:wait}
 #site-account-status{flex-basis:100%;font-size:.9rem;margin:.15rem 0;color:#ddf5eb}
-#site-account-signed{flex-basis:100%;font-size:.86rem;font-weight:650;margin:.05rem 0;color:#b1f6ca}
+#site-account-signed{flex-basis:100%;font-size:.93rem;font-weight:750;margin:.08rem 0;color:var(--greeting-color,#fff);text-shadow:0 0 .45rem color-mix(in srgb,currentColor 55%,transparent)}
+#site-account-signed[data-name-tone="owner"]{--greeting-color:#9dd3ff}
+#site-account-signed[data-name-tone="red"]{--greeting-color:#ff9aa6}
+#site-account-signed[data-name-tone="pink"]{--greeting-color:#ff9ddc}
+#site-account-signed[data-name-tone="orange"]{--greeting-color:#ffd092}
+#site-account-signed[data-name-tone="gold"]{--greeting-color:#ffe690}
+#site-account-signed[data-name-tone="green"]{--greeting-color:#9dffc0}
+#site-account-signed[data-name-tone="purple"]{--greeting-color:#deafff}
+:root[data-visitor-theme="light"] #site-account-signed{--greeting-color:#193125;text-shadow:none}
+:root[data-visitor-theme="light"] #site-account-signed[data-name-tone="owner"]{--greeting-color:#075b9d}
+:root[data-visitor-theme="light"] #site-account-signed[data-name-tone="red"]{--greeting-color:#a01932}
+:root[data-visitor-theme="light"] #site-account-signed[data-name-tone="pink"]{--greeting-color:#922164}
+:root[data-visitor-theme="light"] #site-account-signed[data-name-tone="orange"]{--greeting-color:#a13b14}
+:root[data-visitor-theme="light"] #site-account-signed[data-name-tone="gold"]{--greeting-color:#795000}
+:root[data-visitor-theme="light"] #site-account-signed[data-name-tone="green"]{--greeting-color:#0b6a44}
+:root[data-visitor-theme="light"] #site-account-signed[data-name-tone="purple"]{--greeting-color:#634092}
 
 .diary-entry[id]{scroll-margin-top:130px}
 .diary-account-badge{font-size:.78rem;color:#bcf6df;border:1px solid #80bdac;border-radius:999px;padding:0 .5em}
@@ -257,7 +272,7 @@ animation:quickNeonSweep 6s ease-in-out infinite}
 <p class="diary-static-text">{{ safe_text }}</p>
 </article>
 {% else %}<p>Здесь будут мои новые истории и мысли.</p>{% endfor %}
-</div><blockquote class="quote">Я не следую чужому сценарию. Я пишу свою историю.</blockquote></section><section id="vk-posts" aria-labelledby="vk-posts-title"><h2 id="vk-posts-title">Мои <span class="accent">посты</span></h2><div id="site-manual-posts" aria-label="Посты автора" hidden></div><div class="card"><h3>Из ВКонтакте</h3><p id="vk-feed-status" role="status">Проверяем, есть ли новые публикации…</p><noscript><p>Посты можно открыть по ссылке на страницу ВК.</p></noscript><a id="cms-vk-feed-link" class="vk-link" href="https://vk.com/sposedko" target="_blank" rel="noopener noreferrer">Открыть страницу ВК ↗</a></div><div id="vk-feed-list"></div></section><section id="music"><h2>Моя <span class="accent">музыка</span></h2><div class="card"><h3 id="trackTitle">Неоновая ночь</h3><p class="music-note" id="track-note">Оригинальный электронный инструментал · 21 сек.</p><audio controls preload="none" aria-labelledby="trackTitle" style="display:block;width:100%;max-width:480px;margin:12px 0 16px"><source src="assets/neon-night.mp3" type="audio/mpeg"><a href="assets/neon-night.mp3">Открыть MP3</a></audio><a id="cms-playlist" class="vk-link" href="https://vk.ru/audio?z=audio_playlist548800817_17/64fb7e3a1fc2d063f4" target="_blank" rel="noopener noreferrer">Слушать мой плейлист в VK ↗</a></div></section><section id="site-stats"><h2>Статистика <span class="accent">сайта</span></h2><p class="music-note"><a href="connection.html">Проверить связь и задержку ответа сайта →</a></p><div class="card"><h3>Всего просмотров</h3><p><output id="view-count" aria-live="polite">Подключаемся…</output><span id="view-count-status" class="music-note" style="display:block"></span></p><p class="music-note">Счётчик считает открытия с момента перехода на Supabase. Повторные открытия могут учитываться.</p><p>С аккаунтом: <output id="view-count-authenticated">—</output><br>Без входа: <output id="view-count-guest">—</output></p><p class="music-note">Разбивка учитывает только открытия после обновления счётчика, а не уникальных людей. Более ранние открытия остались в общем числе.</p><noscript><p class="music-note">Для счётчика просмотров нужен JavaScript.</p></noscript></div><div class="card" style="margin-top:12px"><h3>Сейчас на сайте</h3><p><output id="online-count" aria-live="polite" data-realtime-url="https://verbdiztsyltevzshobd.supabase.co/realtime/v1" data-publishable-key="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb" style="font-size:2rem;font-weight:800;color:#7de8ff">Недоступно</output></p><p class="music-note">Активные вкладки, а не уникальные люди. Число меняется без перезагрузки. В счётчик передаётся только признак открытой активной вкладки; соединение обслуживает <a href="https://supabase.com/privacy" rel="noopener noreferrer" referrerpolicy="no-referrer">Supabase</a>.</p></div></section><section id="goals"><h2>Мои <span class="accent">цели</span></h2><div class="card" id="goalsText">{{ site.data.content.goals | escape }}</div></section>
+</div><blockquote class="quote">Я не следую чужому сценарию. Я пишу свою историю.</blockquote></section><section id="vk-posts" aria-labelledby="vk-posts-title"><h2 id="vk-posts-title">Мои <span class="accent">посты</span></h2><div id="site-manual-posts" aria-label="Посты автора" hidden></div><div class="card"><h3>Из ВКонтакте</h3><p id="vk-feed-status" role="status">Проверяем, есть ли новые публикации…</p><noscript><p>Посты можно открыть по ссылке на страницу ВК.</p></noscript><a id="cms-vk-feed-link" class="vk-link" href="https://vk.com/sposedko" target="_blank" rel="noopener noreferrer">Открыть страницу ВК ↗</a></div><div id="vk-feed-list"></div></section><section id="music"><h2>Моя <span class="accent">музыка</span></h2><div class="card"><h3 id="trackTitle">Неоновая ночь</h3><p class="music-note" id="track-note">Оригинальный электронный инструментал · 21 сек.</p><audio controls preload="none" aria-labelledby="trackTitle" style="display:block;width:100%;max-width:480px;margin:12px 0 16px"><source src="assets/neon-night.mp3" type="audio/mpeg"><a href="assets/neon-night.mp3">Открыть MP3</a></audio><a id="cms-playlist" class="vk-link" href="https://vk.ru/audio?z=audio_playlist548800817_17/64fb7e3a1fc2d063f4" target="_blank" rel="noopener noreferrer">Слушать мой плейлист в VK ↗</a></div></section><section id="site-stats"><h2>Статистика <span class="accent">сайта</span></h2><p class="music-note"><a href="connection.html">Проверить связь и задержку ответа сайта →</a></p><div class="card"><h3>Всего просмотров</h3><p><output id="view-count" aria-live="polite">Подключаемся…</output><span id="view-count-status" class="music-note" style="display:block"></span></p><p class="music-note">Счётчик считает открытия с момента перехода на Supabase. Повторные открытия могут учитываться.</p><p>С аккаунтом: <output id="view-count-authenticated">—</output><br>Без входа: <output id="view-count-guest">—</output></p><p class="music-note">Разбивка учитывает только открытия после обновления счётчика, а не уникальных людей. Более ранние открытия остались в общем числе.</p><noscript><p class="music-note">Для счётчика просмотров нужен JavaScript.</p></noscript></div><div class="card" style="margin-top:12px"><h3>Сейчас на сайте</h3><p><output id="online-count" hidden aria-live="polite" data-realtime-url="https://verbdiztsyltevzshobd.supabase.co/realtime/v1" data-publishable-key="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb" style="font-size:2rem;font-weight:800;color:#7de8ff">Недоступно</output><output id="online-count-live" aria-live="polite" style="font-size:2rem;font-weight:800;color:#7de8ff">Подключаемся…</output></p><p id="online-count-categories" hidden>С аккаунтом: <output id="online-count-authenticated">—</output><br>Гости: <output id="online-count-guest">—</output></p><p class="music-note">Это активные вкладки, а не уникальные люди. Числа меняются без перезагрузки. Скрытые статусы в разбивку не входят.</p></div></section><section id="goals"><h2>Мои <span class="accent">цели</span></h2><div class="card" id="goalsText">{{ site.data.content.goals | escape }}</div></section>
 <section id="contact"><h2>Обратная <span class="accent">связь</span></h2><a class="vk-link" href="settings.html#feedback">Обратная связь в настройках ↗</a></section></main>
 <footer>© <span id="year"></span> <span id="site-footer-title">Жизнь от Mr. Freeman</span> · <span id="updated">Данные сайта</span> · <a data-account-link data-account-guest="Помочь сайту" href="team.html">Помочь сайту</a><div class="fio-footer"><span class="fio-wordmark">Fio</span><nav class="fio-links" aria-label="Документы сайта"><a href="fio.html#privacy">Политика конфиденциальности</a><a href="fio.html#rules">Правила сайта</a><a href="fio.html#administration">Правила администрации</a><a href="fio.html#operations">Порядок работы сайта</a><a href="fio.html#terms">Условия использования</a></nav></div></footer>
 <script>
@@ -479,31 +494,7 @@ $('gallery').addEventListener('click',event=>{const b=event.target.closest?.('bu
    status.textContent="Удерживай ссылку, чтобы скопировать её.";
   }
  });
-})();</script><script defer src="assets/session-vault.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/views.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/session-clock.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/mention-push.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/mention-notifications.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/account-nav.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-live.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-discussion.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/diary-comments.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/vk-posts.js?v={{ site.time | date: '%s' }}"></script><script>(() => {
- const mount=document.getElementById('irkutsk-map'), button=document.getElementById('load-irkutsk-map');
- if(mount&&button){
-  button.hidden=false;let observer,loaded=false;
-  const openMap=()=>{
-   if(loaded||mount.closest('[hidden]'))return;loaded=true;observer?.disconnect();
-   const embed=document.createElement('iframe');embed.title='Карта Иркутска';embed.width='720';embed.height='330';embed.src=mount.dataset.mapSrc;
-   const keyboard=document.activeElement===button;mount.replaceChildren(embed);if(keyboard)embed.focus();
-  };
-  button.addEventListener('click',openMap);
-  if(typeof IntersectionObserver==='function'){
-   observer=new IntersectionObserver(entries=>{if(entries.some(x=>x.isIntersecting))openMap();},{rootMargin:'140px 0px'});
-   observer.observe(mount);
-  }
- }
- let presence=false;
- const loadPresence=()=>{
-  if(presence||document.hidden)return;presence=true;document.removeEventListener('visibilitychange',loadPresence);
-  import('./assets/presence.mjs').catch(()=>{const o=document.getElementById('online-count');if(o)o.textContent='Недоступно';});
- };
- document.addEventListener('visibilitychange',loadPresence);
- const idle=()=>{if(typeof requestIdleCallback==='function')requestIdleCallback(loadPresence,{timeout:1800});else setTimeout(loadPresence,800);};
- if(document.readyState==='complete')idle();else window.addEventListener('load',idle,{once:true});
- setTimeout(loadPresence,2500);
-})();</script>
+})();</script><script defer src="assets/session-vault.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/live-site-counts.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/views.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/session-clock.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/mention-push.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/mention-notifications.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/account-nav.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-live.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/site-discussion.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/diary-comments.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/vk-posts.js?v={{ site.time | date: '%s' }}"></script>
 <div class="site-float-tools"><details id="site-helper" data-src="assets/site-helper.js?v={{ site.time | date: '%s' }}">
 <summary>Помощь</summary>
 <section id="site-helper-panel" aria-labelledby="site-helper-title">

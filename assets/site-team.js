@@ -678,7 +678,7 @@ async function dashboard({openAdmin=false}={}){
   if(commentReturn&&retained){location.replace(returnCommentURL);return;}
   if(openAdmin&&!helperMode&&rights.size>0&&retained){location.replace(helperPage.href);return;}
   if(status.textContent==="Проверяю сохранённый вход…")status.textContent="";
-  $("team-sign").hidden=true;work.hidden=false;area.replaceChildren();area.hidden=false;$("team-profile").textContent=(adminNameRole(account)&&account.admin_name||account.name)+" · @"+account.login;
+  $("team-sign").hidden=true;work.hidden=false;area.replaceChildren();area.hidden=false;$("team-profile").textContent="Привет, "+(adminNameRole(account)&&account.admin_name||account.name)+"! · @"+account.login;
   applyNameStyle($("team-profile"),adminNameRole(account),account.admin_color);
 
   if(accessDenied&&!helperMode&&rights.size===0&&status.dataset.denialShown!=="1"){

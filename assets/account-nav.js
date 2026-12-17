@@ -38,7 +38,15 @@
     }
     return result;
   }
-  function draw(mode, confirmed=false, allowed=false) {
+  function greeting(account,owner){
+    if(owner)return {name:"Mr. Freeman",tone:"owner"};
+    const elevated=["moderation","draft_moderation","publish_moderation","senior"].includes(account?.role)||(account?.role==="custom"&&Array.isArray(account.permissions)&&account.permissions.some(p=>["publish","hide","show","delete_comment"].includes(p)));
+    const raw=elevated&&account?.admin_name||account?.name||"";
+    const name=typeof raw==="string"?Array.from(raw.trim().replace(/[\p{Cc}\p{Cf}]/gu,"")).slice(0,48).join(""):"";
+    const tone=elevated?(["red","pink","orange","gold","green","purple"].includes(account?.admin_color)?account.admin_color:"red"):"member";
+    return {name,tone};
+  }
+  function draw(mode, confirmed=false, allowed=false, intro=null) {
     const active=confirmed?candidate():null;
     window.freemanMentionInbox?.(inbox,active?.mode,active?.token);
     const nextOwnerCanModerate = confirmed && mode === "owner";
@@ -47,7 +55,14 @@
       window.dispatchEvent(new Event("freeman-comment-access-changed"));
     }
     if (exit) exit.hidden = !mode;
-    if (badge) badge.hidden = !confirmed;
+    if (badge) {
+      badge.hidden = !confirmed;
+      if(confirmed){
+        const label=intro?.name?"Привет, "+intro.name+"!":"Привет!";
+        if(badge.textContent!==label)badge.textContent=label;
+        badge.dataset.nameTone=intro?.tone||"member";
+      }else{badge.textContent="";delete badge.dataset.nameTone;}
+    }
     const brand=document.querySelector("a.brand-admin");
     if(brand){
       const canOpen=confirmed&&(mode==="owner"||(mode==="team"&&allowed));
@@ -92,7 +107,7 @@
       clearTimeout(retryTimer);retryCount=0;generation++;pending=checked=null;draw("");return;
     }
     if(same(pending,active))return;
-    if(!force&&same(checked,active)&&Date.now()<checked.until){draw(active.mode,true,checked.allowed);return;}
+    if(!force&&same(checked,active)&&Date.now()<checked.until){draw(active.mode,true,checked.allowed,checked.intro);return;}
     clearTimeout(retryTimer);const checkedBefore=checked,id=++generation;pending=active;
     if(!same(checkedBefore,active)){draw(active.mode);say("Проверяю вход…");}
     const owner=active.mode==="owner",endpoint=owner?ownerEndpoint+"?action=session-status":teamEndpoint+"?action=me";
@@ -122,8 +137,9 @@
       const caps=["draft","publish","hide","show","delete_comment"];
       const allowed=!owner&&Array.isArray(data.account.permissions)&&data.account.permissions.some(p=>caps.includes(p));
       if(owner&&window.FreemanSessionVault?.ownerRemember())void window.FreemanSessionVault.remember("owner",active.token);
-      checked={...active,allowed,until:Date.now()+45000};
-      retryCount=0;draw(active.mode,true,allowed);say("");
+      const intro=greeting(data.account,owner);
+      checked={...active,allowed,intro,until:Date.now()+45000};
+      retryCount=0;draw(active.mode,true,allowed,intro);say("");
     }).catch(()=>{
       if(id===generation&&!leaving&&same(active,candidate())){checked=null;draw(active.mode);say("Не удалось связаться с сервером. Вход не сброшен. Проверяю снова…");scheduleRetry(active);}
     }).finally(()=>{if(id===generation)pending=null;});
