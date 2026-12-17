@@ -10,12 +10,18 @@ layout: null
 <noscript>Для входа нужен JavaScript.</noscript>
 <section id="login" class="panel"><h2 id="login-title">Вход</h2>
 <form id="login-form"><label>Логин<input id="login-name" autocomplete="username" autocapitalize="none" spellcheck="false" value="mrfreeman" maxlength="20" required></label>
-<label id="setup-label" hidden>Одноразовый ключ<input id="setup-code" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64"></label>
-<label>Пароль<input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
-<p id="setup-help" hidden>Придумай пароль не короче 12 символов. Ключ используется один раз.</p>
-<button id="login-button" type="submit">Войти</button> <button id="setup-mode" class="secondary" type="button">Первый вход</button>
+<label id="setup-label" hidden><span id="setup-label-text">Одноразовый ключ</span><input id="setup-code" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64"></label>
+<label><span id="password-label">Пароль</span><input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
+<label id="reset-confirm-label" hidden>Повтори новый пароль<input id="reset-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128"></label><p id="setup-help" hidden>Придумай пароль не короче 12 символов. Ключ используется один раз.</p>
+<button id="login-button" type="submit">Войти</button> <button id="setup-mode" class="secondary" type="button">Первый вход</button> <button id="reset-mode" class="secondary" type="button">Забыл пароль</button>
 <p id="login-status" role="status" aria-live="polite"></p></form></section>
-<div id="admin-tabs" class="panel bar" hidden aria-label="Разделы админ-панели"><div><button id="tab-content" type="button" class="secondary" aria-pressed="true">Сайт</button> <button id="tab-comments" type="button" class="secondary" aria-pressed="false">Комментарии</button></div><button id="logout" type="button" class="secondary">Выйти</button></div>
+<div id="admin-tabs" class="panel bar" hidden aria-label="Разделы админ-панели"><div><button id="tab-content" type="button" class="secondary" aria-pressed="true">Сайт</button> <button id="tab-comments" type="button" class="secondary" aria-pressed="false">Комментарии</button></div><div><button id="recovery-open" type="button" class="secondary">Код восстановления</button> <button id="logout" type="button" class="secondary">Выйти</button></div></div>
+<section id="recovery-panel" class="panel" hidden><h2>Код восстановления</h2>
+<p>Сохрани код отдельно от пароля. Он пригодится, если забудешь пароль. После создания нового старый перестанет работать.</p>
+<form id="recovery-form"><label>Текущий пароль<input id="recovery-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
+<button id="recovery-generate" type="submit">Создать код</button><button id="recovery-close" class="secondary" type="button">Закрыть</button>
+<label id="recovery-result" hidden>Одноразовый код<input id="recovery-value" type="text" readonly autocomplete="off" spellcheck="false"></label>
+<button id="recovery-copy" class="secondary" type="button" hidden>Скопировать код</button><p id="recovery-status" role="status" aria-live="polite"></p></form></section>
 <section id="site-editor" class="panel" hidden><h2>Содержимое сайта</h2><p>Черновик виден только тебе. На сайте изменения появятся после публикации.</p>
 <p id="editor-status" role="status" aria-live="polite"></p><button id="editor-fetch" type="button" class="secondary">Загрузить редактор</button><div id="editor-fields"></div>
 <div id="editor-actions" class="editor-actions" hidden><button id="editor-save" type="button" class="secondary">Сохранить черновик</button><button id="editor-publish" type="button">Опубликовать</button><button id="editor-rollback" type="button" class="secondary">Вернуть прошлую версию</button></div></section>

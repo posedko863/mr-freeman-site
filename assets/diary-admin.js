@@ -3,7 +3,8 @@ const by=id=>document.getElementById(id);
 const form=by("login-form"), loginName=by("login-name"), pass=by("password"), code=by("setup-code"), loginStatus=by("login-status"), select=by("entries"), list=by("rows"), result=by("result"), more=by("more");
 const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/diary-moderation";
 const key="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
-let setup=false, token="", generation=0, next=null;
+let loginStep="login",token="",generation=0,next=null,recoveryEpoch=0;
+const confirmPass=by("reset-confirm");
 const editor=window.makeFreemanEditor({getToken:()=>token,authLost:()=>lock("Сеанс закончился. Войди снова.")});
 function showTab(tab){by("site-editor").hidden=tab!=="content";by("moderation").hidden=tab!=="comments";by("tab-content").setAttribute("aria-pressed",String(tab==="content"));by("tab-comments").setAttribute("aria-pressed",String(tab==="comments"));if(tab==="content")void editor.open();else if(select.value)void load();}
 by("tab-content").onclick=()=>showTab("content");by("tab-comments").onclick=()=>showTab("comments");
@@ -16,20 +17,55 @@ async function api(params={}, method="GET", data){
  if(!res.ok){const e=new Error("Request failed");e.status=res.status;throw e;}
  return res.json();
 }
-const verification=makeVerification(()=>api({action:"challenge",mode:setup?"setup":"login"}));
+const verification=makeVerification(()=>api({action:"challenge",mode:loginStep}));
 form.insertBefore(verification.area,by("login-button"));
 void verification.load();
-function loginMode(on){
- setup=on;by("login-title").textContent=on?"Первый вход":"Вход";
- by("setup-label").hidden=!on;by("setup-help").hidden=!on;
- code.required=on;code.value="";pass.autocomplete=on?"new-password":"current-password";
- by("login-button").textContent=on?"Задать пароль и войти":"Войти";
- by("setup-mode").textContent=on?"Назад ко входу":"Первый вход";loginStatus.textContent="";void verification.load();
+function loginMode(mode){
+ loginStep=mode;const setup=mode==="setup",reset=mode==="reset";
+ by("login-title").textContent=setup?"Первый вход":reset?"Восстановление пароля":"Вход";
+ by("setup-label").hidden=!(setup||reset);by("setup-label-text").textContent=reset?"Код восстановления":"Одноразовый ключ";by("setup-help").hidden=!(setup||reset);
+ by("setup-help").textContent=reset?"Введи сохранённый код и задай новый пароль не короче 12 символов.":"Придумай пароль не короче 12 символов. Ключ используется один раз.";
+ by("password-label").textContent=reset?"Новый пароль":"Пароль";
+ by("reset-confirm-label").hidden=!reset;confirmPass.required=reset;confirmPass.value="";
+ code.required=setup||reset;code.value="";pass.value="";pass.autocomplete=setup||reset?"new-password":"current-password";
+ by("login-button").textContent=setup?"Задать пароль и войти":reset?"Сохранить новый пароль":"Войти";
+ by("setup-mode").hidden=reset;by("reset-mode").hidden=setup;
+ by("setup-mode").textContent=setup?"Назад ко входу":"Первый вход";by("reset-mode").textContent=reset?"Назад ко входу":"Забыл пароль";
+ loginStatus.textContent="";void verification.load();
 }
-by("setup-mode").onclick=()=>loginMode(!setup);
+by("setup-mode").onclick=()=>loginMode(loginStep==="setup"?"login":"setup");
+by("reset-mode").onclick=()=>loginMode(loginStep==="reset"?"login":"reset");
+function closeRecovery(){
+ recoveryEpoch++;by("recovery-panel").hidden=true;by("recovery-password").value="";by("recovery-value").value="";
+ by("recovery-result").hidden=true;by("recovery-copy").hidden=true;by("recovery-status").textContent="";by("recovery-generate").disabled=false;
+}
+by("recovery-open").onclick=()=>{if(token){by("recovery-panel").hidden=false;by("recovery-password").focus();}};
+by("recovery-close").onclick=closeRecovery;
+by("recovery-form").addEventListener("submit",async event=>{
+ event.preventDefault();const b=by("recovery-generate");if(!token||b.disabled)return;
+ const password=by("recovery-password"),out=by("recovery-value"),status=by("recovery-status");
+ if(!confirm("Создать новый код восстановления? Предыдущий код больше не подойдёт."))return;
+ b.disabled=true;status.textContent="Создаю код…";const run=++recoveryEpoch;
+ try{
+  const {recovery}=await api({action:"recovery"},"POST",{password:password.value});
+  if(run!==recoveryEpoch||!token)return;
+  if(!/^[a-f0-9]{64}$/.test(recovery))throw Error("Invalid response");
+  out.value=recovery;by("recovery-result").hidden=false;by("recovery-copy").hidden=false;
+  status.textContent="Сохрани код сейчас. После закрытия я не покажу его снова.";
+ }catch(e){
+  if(run!==recoveryEpoch)return;
+  if(e.status===401)lock("Сеанс закончился. Войди снова.");
+  else status.textContent=e.status===403?"Пароль не подошёл. После нескольких попыток подожди 5 минут.":"Код не удалось создать. Попробуй ещё раз.";
+ }finally{if(run===recoveryEpoch){password.value="";b.disabled=false;}}
+});
+by("recovery-copy").onclick=async()=>{
+ const out=by("recovery-value");if(!out.value)return;
+ try{await navigator.clipboard.writeText(out.value);by("recovery-status").textContent="Код скопирован. Сохрани его в надёжном месте.";}
+ catch{out.focus();out.select();by("recovery-status").textContent="Код выделен. Скопируй его через меню телефона.";}
+};
 function lock(message){
  token="";generation++;list.replaceChildren();select.replaceChildren();next=null;more.hidden=true;
- editor.clear();by("site-editor").hidden=true;by("admin-tabs").hidden=true;by("moderation").hidden=true;by("login").hidden=false;loginMode(false);
+ editor.clear();by("site-editor").hidden=true;by("admin-tabs").hidden=true;by("moderation").hidden=true;by("login").hidden=false;closeRecovery();loginMode("login");
  loginStatus.textContent=message||"";
 }
 function showError(e){
@@ -68,14 +104,17 @@ async function load(append=false){
 select.onchange=()=>load();more.onclick=()=>load(true);
 form.addEventListener("submit",async e=>{
  e.preventDefault();const button=by("login-button");if(button.disabled)return;
+ if(loginStep==="reset"&&pass.value!==confirmPass.value){loginStatus.textContent="Пароли не совпадают.";confirmPass.focus();return;}
  const proof=verification.answer();
  if(!proof){loginStatus.textContent="Ответь на короткий пример перед входом.";if(!verification.has())void verification.load();else verification.focus();return;}
  button.disabled=true;loginStatus.textContent="Проверяю…";
- const mode=setup?"setup":"login", input={login:loginName.value,password:pass.value,verification:proof};
+ const mode=loginStep, input={login:loginName.value,password:pass.value,verification:proof};
  let keepPassword=false;
- if(setup)input.code=code.value;
+ if(mode!=="login")input.code=code.value;
  try{
-  const auth=await api({action:mode},"POST",input);token=auth.token;
+  const auth=await api({action:mode},"POST",input);
+  if(mode==="reset"&&auth.reset){loginMode("login");loginStatus.textContent="Пароль изменён. Войди с новым паролем и создай новый код.";return;}
+  token=auth.token;
   const {entries}=await api();
   let titles=new Map();
   try{const r=await fetch("content.json",{cache:"no-store"});if(r.ok){const d=await r.json();titles=new Map((d.diary||[]).map(x=>[x.comment_id,x.title]));}}catch{}
@@ -83,8 +122,8 @@ form.addEventListener("submit",async e=>{
   by("login").hidden=true;by("admin-tabs").hidden=false;showTab("content");
  }catch(err){
   keepPassword=err.status===422;
-  token="";loginStatus.textContent=keepPassword?"Ответ не подошёл или время истекло. Реши новый пример.":err.status===401?(setup?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
- }finally{if(!keepPassword){pass.value="";code.value="";}button.disabled=false;if(token)verification.reset();else void verification.load();}
+  token="";loginStatus.textContent=keepPassword?"Ответ не подошёл или время истекло. Реши новый пример.":err.status===401?(mode==="reset"?"Код восстановления неверный или уже использован.":mode==="setup"?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
+ }finally{if(!keepPassword){pass.value="";code.value="";confirmPass.value="";}button.disabled=false;if(token)verification.reset();else void verification.load();}
 });
 by("logout").onclick=()=>{const p=api({action:"logout"},"POST");lock("Ты вышел.");void p.catch(()=>{});};
 
