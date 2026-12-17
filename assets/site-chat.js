@@ -569,6 +569,8 @@
   try{
    const r=await api(current,operation,payload,controller.signal);if(!canContinue(current))return;
    if(r.code===403&&r.data?.error==="muted"){const until=timeLabel(r.data.until),deadline=Date.parse(r.data.until||"");canSend=false;muteRefreshAt=Number.isFinite(deadline)?Math.max(Date.now()+700,deadline+200):0;report.textContent=until?"Отправка ограничена до "+until+".":"Сейчас можно читать чат, но нельзя отправлять сообщения.";return;}
+   if(r.code===403&&r.data?.error==="not_own_action"){report.textContent="Можно изменять или снимать только своё наказание.";return;}
+   if(r.code===403&&r.data?.error==="owner_protected"){report.textContent="Ограничение или скрытие владельца может отменить только владелец.";return;}
    if(r.code===403&&r.data?.error==="denied"){report.textContent="У тебя нет прав на это действие.";return;}
    if(showAccessProblem(r.code,r.data))return;
    if(!r.ok){if(r.data?.error==="reason_required"){report.textContent="Нужно указать причину. Если поля нет, обнови страницу.";return;}

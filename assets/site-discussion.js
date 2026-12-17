@@ -10,7 +10,7 @@
  const validTime=n=>Number.isSafeInteger(n)&&n>=5&&n<=maxTime;
  const dateFmt=new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"});
  const messages={mute:"Мут применён.",ban:"Публикация комментариев для участника заблокирована.",unmute:"Мут снят.",unban:"Бан снят.",hide:"Комментарий скрыт.",delete:"Комментарий удалён."};
- const errors={unauthorized:"Сеанс закончился. Войди снова.",denied:"Для команды нет прав.",reason_required:"Укажи причину действия.",not_found:"Комментарий больше не доступен.",already_hidden:"Комментарий уже скрыт вручную."};
+ const errors={not_own_action:"Можно изменять или снимать только своё наказание.",owner_protected:"Ограничение или скрытие владельца может отменить только владелец.",unauthorized:"Сеанс закончился. Войди снова.",denied:"Для команды нет прав.",reason_required:"Укажи причину действия.",not_found:"Комментарий больше не доступен.",already_hidden:"Комментарий уже скрыт вручную."};
  function mount({entry,list,getAuth,onStatus,onRefresh,onIdle}){
   if(!list||!/^diary-[1-9][0-9]{0,7}$/.test(entry||""))return null;
   let serial=0,lastIdentity;

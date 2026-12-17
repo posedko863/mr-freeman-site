@@ -24,6 +24,56 @@ function roleKey(account,pending=false){
  const role=pending?account.pending_role:account.role;
  return role==="custom"&&seniorPermissions.every(p=>permissions(account,pending).includes(p))?"senior":role;
 }
+const delegationPresets=["draft","moderation","draft_moderation","publish_moderation"];
+function seniorDelegationSection(session,isCurrent){
+ const box=create("details");box.className="team-custom-rights senior-delegation";
+ const body=create("div"),status=create("p"),reload=button("Обновить список",()=>void load());status.setAttribute("role","status");
+ box.append(create("summary","Выдать права участнику"),create("p","Можно только добавить права ниже своего уровня и в пределах решения владельца. Новые права вступают в силу после подтверждения почты и повторного входа."),reload,status,body);
+ let busy=false,first=true;
+ const id=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+ const login=/^[a-z0-9][a-z0-9_]{2,23}$/;
+ function setBusy(value){busy=value;reload.disabled=value;box.setAttribute("aria-busy",String(value));}
+ async function load(success=""){
+  if(busy||!isCurrent())return;
+  setBusy(true);body.replaceChildren();status.textContent="Проверяем доступные назначения…";
+  try{
+   const data=await request("senior-delegation-options",{team:session});if(!isCurrent())return;
+   const items=Array.isArray(data.accounts)?data.accounts:[];
+   for(const a of items){
+    if(!id.test(a?.id||"")||!login.test(a?.login||"")||typeof a.name!=="string"||!Array.isArray(a.options))continue;
+    const options=delegationPresets.filter(role=>a.options.includes(role));if(!options.length)continue;
+    const item=create("article"),heading=create("strong",a.name+" · @"+a.login);
+    const caption=create("p",["Текущие права: "+(roles[a.role]||"Индивидуальные права"),a.pending_role?"Ожидают входа: "+(roles[a.pending_role]||"Индивидуальные права"):""].filter(Boolean).join(" · "));
+    const label=create("label","Доступная роль"),select=create("select"),blank=create("option","Не выбрано");blank.value="";select.append(blank);
+    for(const role of options){const opt=create("option",roles[role]);opt.value=role;select.append(opt);}
+    label.append(select);item.className="panel";
+    const grant=button("Выдать права",async()=>{
+     const role=select.value;
+     if(busy||!isCurrent()||!options.includes(role)||!confirm("Выдать @"+a.login+" права: "+roles[role]+"?"))return;
+     grant.disabled=true;select.disabled=true;setBusy(true);status.textContent="Сохраняем назначение…";
+     let saved=false,stale=false;
+     try{
+      const out=await request("senior-delegate-role",{team:session,data:{id:a.id,login:a.login,role,confirm:true}});
+      if(!isCurrent())return;
+      if(out?.ok!==true)throw Error("invalid");
+      saved=true;
+     }catch(e){
+      if(!isCurrent())return;
+      stale=e.status===409;
+      status.textContent=e.status===403?"Нет доступа к назначению прав.":e.status===409?"Назначение изменилось или ограничено владельцем. Обновляем список.":"Не удалось подтвердить назначение. Обнови список перед повтором.";
+     }finally{setBusy(false);if(isCurrent()){select.disabled=false;grant.disabled=!options.includes(select.value);}}
+     if(isCurrent()&&(saved||stale))await load(saved?"Назначение сохранено. Новые права вступят в силу после подтверждения почты и повторного входа.":"Назначение не изменено.");
+    });
+    grant.disabled=true;select.addEventListener("change",()=>{grant.disabled=busy||!options.includes(select.value);});
+    item.append(heading,caption,label,grant);body.append(item);
+   }
+   status.textContent=success||(!body.children.length?"Нет участников, которым сейчас можно добавить права.":"Выбери участника и доступную роль.");
+  }catch(e){if(isCurrent())status.textContent=e.status===403?"Выдача прав доступна только администратору 4-го уровня.":"Не удалось загрузить список. Попробуй ещё раз.";}
+  finally{setBusy(false);}
+ }
+ box.addEventListener("toggle",()=>{if(box.open&&first){first=false;void load();}});
+ return box;
+}
 function roleLabel(account,pending=false){
  const role=roleKey(account,pending);
  return role==="custom"?("Индивидуальные права: "+permissions(account,pending).map(k=>choices[k]).join(", ")):(roles[role]||"Без доступа");
@@ -194,6 +244,35 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
     card.append(create("p",(a.signed_in===true?"Вошёл · ":"Вне сеанса · ")+"Последний вход: "+date(a.last_login_at)+" · Заявка: "+date(a.registered_at)));
     if(emailStatusLabel(a.email_status))card.append(create("p","Почта: "+emailStatusLabel(a.email_status)));
     card.append(create("p","Права: "+roleLabel(a)+(a.pending_role?" · Ожидают подтверждения почты и входа: "+roleLabel(a,true):"")));
+    if(a.role!=="blocked"&&roleKey(a)!=="senior"&&roleKey(a,true)!=="senior"&&!["mrfreeman","admin","administrator","owner"].includes(a.login)){
+     const ceiling=create("details");ceiling.className="team-custom-rights owner-delegation-ceiling";
+     ceiling.append(create("summary","Что 4-й уровень может назначить"));
+     const held=Array.isArray(a.owner_role_ceiling)?a.owner_role_ceiling.filter(x=>Object.hasOwn(choices,x)):null;
+     const cap=create("p",held?.length?"Разрешено назначать в пределах: "+held.map(k=>choices[k]).join("; ")+".":held?"Делегирование заблокировано решением владельца.":"Ты пока не разрешал назначать права этому аккаунту через 4-й уровень.");
+     ceiling.append(cap,create("p","Это ограничение для будущих назначений. Чтобы забрать уже выданные или ожидающие права, измени роль или используй снятие доступа."));
+     const selectCeiling=create("select"),labelCeiling=create("label","Предел назначения"),feedbackCeiling=create("p");feedbackCeiling.setAttribute("role","status");
+     const placeholder=create("option","Выбери предел");placeholder.value="";selectCeiling.append(placeholder);
+     const allowedCeilings=["pending",...delegationPresets];
+     function ceilingRights(role){return legacy[role]||[];}
+     for(const k of allowedCeilings){const option=create("option",k==="pending"?"Запретить выдачу через 4-й уровень":roles[k]);option.value=k;selectCeiling.append(option);}
+     if(held){selectCeiling.value=allowedCeilings.find(k=>ceilingRights(k).length===held.length&&held.every(x=>ceilingRights(k).includes(x)))||"";}
+     labelCeiling.append(selectCeiling);
+     const saveCeiling=button("Сохранить предел",async()=>{
+      const chosen=selectCeiling.value;
+      if(saveCeiling.disabled||g!==generation||getToken()!==token||!allowedCeilings.includes(chosen)||!confirm("Изменить, какие будущие права 4-й уровень может назначить @"+a.login+"? Текущая роль не изменится."))return;
+      saveCeiling.disabled=true;selectCeiling.disabled=true;feedbackCeiling.textContent="Сохраняем…";
+      const before=generation;
+      try{
+       const result=await request("owner-delegation-ceiling",{owner:token,data:{id:a.id,login:a.login,role:chosen,confirm:true}});
+       if(getToken()!==token||generation!==before||!result?.ok)return;
+       await load(true);
+       if(getToken()===token)status.textContent="Предел назначения для @"+a.login+" сохранён. Текущие права не изменились.";
+      }catch(e){if(getToken()===token&&generation===before)feedbackCeiling.textContent=e.status===409?"Этот аккаунт нельзя передать под управление 4-го уровня. Обнови список.":"Не удалось сохранить предел назначения.";}
+      finally{selectCeiling.disabled=false;saveCeiling.disabled=!allowedCeilings.includes(selectCeiling.value);}
+     });
+     selectCeiling.onchange=()=>{saveCeiling.disabled=!allowedCeilings.includes(selectCeiling.value);};selectCeiling.onchange();
+     ceiling.append(labelCeiling,saveCeiling,feedbackCeiling);card.append(ceiling);
+    }
     const appearance=create("details");appearance.className="team-appearance";
     appearance.append(create("summary","Имя и цвет администратора"));
     const nameField=create("input");nameField.type="text";nameField.maxLength=32;nameField.value=a.admin_name||"";nameField.placeholder=a.name;
@@ -480,18 +559,21 @@ function bindTeamDevice(session){
  boundSession=session;
  void request("bind-device",{team:session,data:{device}}).catch(()=>{if(boundSession===session)boundSession="";});
 }
+let renderedRights="";
+const effectiveRightsSignature=a=>roleKey(a)+":"+permissions(a).slice().sort().join(",");
 async function dashboard({openAdmin=false}={}){
  const k=++operation,session=token;if(!session)return;
  try{
   const {account}=await request("me",{team:session});if(k!==operation||session!==token)return;
   bindTeamDevice(session);
   const rights=new Set(permissions(account));
+  renderedRights=effectiveRightsSignature(account);
   const retained=sessionRetained(session);
   if(helperMode&&rights.size===0){leaveRestrictedPanel();return;}
   if(commentReturn&&retained){location.replace("./#"+commentReturn);return;}
   if(openAdmin&&!helperMode&&rights.size>0&&retained){location.replace(helperPage.href);return;}
   if(status.textContent==="Проверяю сохранённый вход…")status.textContent="";
-  $("team-sign").hidden=true;work.hidden=false;area.replaceChildren();$("team-profile").textContent=(adminNameRole(account)&&account.admin_name||account.name)+" · @"+account.login;
+  $("team-sign").hidden=true;work.hidden=false;area.replaceChildren();area.hidden=false;$("team-profile").textContent=(adminNameRole(account)&&account.admin_name||account.name)+" · @"+account.login;
   applyNameStyle($("team-profile"),adminNameRole(account),account.admin_color);
 
   if(accessDenied&&!helperMode&&rights.size===0&&status.dataset.denialShown!=="1"){
@@ -505,10 +587,15 @@ async function dashboard({openAdmin=false}={}){
   const pushProfile=create("div");area.append(pushProfile);window.freemanPushProfile?.(pushProfile,"team",session);
   const mentionInbox=create("div");area.append(mentionInbox);window.freemanMentionInbox?.(mentionInbox,"team",session);
   area.append(statsSection({label:"Моя статистика",fetchStats:()=>request("account-stats",{team:session})}));
-  if(helperMode&&Object.keys(choices).every(right=>rights.has(right))){
+  if(helperMode&&roleKey(account)==="senior"){
+   area.append(seniorDelegationSection(session,()=>token===session&&k===operation&&!work.hidden));
    area.append(statsSection({label:"Статистика аккаунтов",showMine:false,showAccounts:true,
     fetchStats:()=>request("member-stats",{team:session}),
     changeNetwork:(id,operation)=>request("network-block",{team:session,data:{id,operation}})}));
+  }
+  if(helperMode&&rights.size){
+   const ownFunctions=create("p","Доступные действия: "+Object.entries(choices).filter(([key])=>rights.has(key)).map(([,label])=>label.toLocaleLowerCase("ru")).join("; ")+".");
+   ownFunctions.className="meta";area.prepend(ownFunctions);
   }
   $("team-role").textContent=(account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roleLabel(account)+"."))+(account.pending_role?(" Новые права: "+roleLabel(account,true)+". Подтверди почту и прими условия обязательных писем в настройках. Затем выйди и войди снова."):"");
   if(rights.has("draft")||rights.has("publish")){
@@ -543,11 +630,14 @@ async function dashboard({openAdmin=false}={}){
    for(const c of comments){
     const item=create("article");item.className="panel";item.append(create("strong",c.nickname),create("p",c.body),create("p",date(c.created_at)+(c.approved?" · Публичный":" · Скрыт")));
     if(c.is_owner_comment===true)item.append(create("p","Комментарий владельца защищён."));
-    if(c.is_owner_comment!==true&&rights.has(c.approved?"hide":"show"))item.append(button(c.approved?"Скрыть":"Показать",async()=>{
+    else if(c.owner_hidden===true)item.append(create("p","Скрыто владельцем. Восстановить может только владелец."));
+    else if(c.other_staff_hidden===true)item.append(create("p","Скрыто другим администратором."));
+    else if(c.timed_hidden===true)item.append(create("p","Временное скрытие. Свои действия можно отменять в журнале."));
+    if(c.is_owner_comment!==true&&c.owner_hidden!==true&&c.other_staff_hidden!==true&&c.timed_hidden!==true&&rights.has(c.approved?"hide":"show"))item.append(button(c.approved?"Скрыть":"Показать",async()=>{
      try{await request("moderate",{team:session,data:{id:c.id,approved:!c.approved}});if(session===token)await dashboard();}
      catch(e){if(session===token)status.textContent=message(e,"Не удалось изменить видимость комментария.");}
     }));
-    if(c.is_owner_comment!==true&&rights.has("delete_comment")){
+    if(c.is_owner_comment!==true&&c.owner_hidden!==true&&c.other_staff_hidden!==true&&c.timed_hidden!==true&&rights.has("delete_comment")){
      const del=button("Удалить комментарий",async()=>{
       if(!confirm("Удалить комментарий навсегда?"))return;
       try{await request("moderate-delete",{team:session,data:{id:c.id}});if(session===token)await dashboard();}
@@ -690,12 +780,15 @@ if(helperMode){
   checking=true;
   try{
    const {account}=await request("me",{team:session});
-   if(token===session&&permissions(account).length===0)leaveRestrictedPanel();
+   if(token!==session)return;
+   if(permissions(account).length===0){leaveRestrictedPanel();return;}
+   if(effectiveRightsSignature(account)!==renderedRights){area.hidden=true;await dashboard();}
   }catch(e){
    if(e.status===401&&token===session)leave("Сеанс закончился. Войди снова.");
   }finally{checking=false;}
  }
  window.addEventListener("pageshow",event=>{if(event.persisted)void recheckPanel();});
+ setInterval(()=>{if(!document.hidden)void recheckPanel();},30000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void recheckPanel();});
 }
 function restoreOnRecovery(){
