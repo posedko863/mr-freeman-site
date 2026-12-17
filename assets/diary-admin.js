@@ -132,6 +132,13 @@ async function load(append=false){
  }catch(e){if(g===generation)showError(e);}
 }
 select.onchange=()=>load();more.onclick=()=>load(true);
+let boundOwner="";
+function bindOwnerDevice(session){
+ if(!session||boundOwner===session)return;
+ const device=window.freemanDeviceProof?.();if(!device)return;
+ boundOwner=session;
+ void api({action:"bind-device"},"POST",{device}).catch(()=>{if(boundOwner===session)boundOwner="";});
+}
 async function showOwner(current,newLogin=false){
  if(!/^[a-f0-9]{64}$/.test(current||""))throw Object.assign(Error("unauthorized"),{status:401});
  token=current;
@@ -142,6 +149,7 @@ async function showOwner(current,newLogin=false){
  if(token!==current)return;
  select.replaceChildren(...entries.map(entry=>{const opt=eld("option",titles.get(entry)||"Запись №"+entry.slice(6));opt.value=entry;return opt;}));
  try{sessionStorage.setItem(ownerAdminSession,current);}catch{}
+ bindOwnerDevice(current);
  let prior="";try{prior=sessionStorage.getItem("freeman-owner-comment-session-v1")||"";}catch{}
  if(newLogin||!/^[a-f0-9]{64}$/.test(prior))void startOwnerCommentSession(current).catch(()=>{});
  by("login").hidden=true;by("admin-tabs").hidden=false;showTab("content");
@@ -161,6 +169,7 @@ form.addEventListener("submit",async e=>{
  button.disabled=true;loginStatus.textContent="Проверяю…";
  verification.consume();
  const mode=loginStep, input={login:loginName.value,password:pass.value,verification:proof};
+ const device=window.freemanDeviceProof?.();if(device)input.device=device;
  let keepPassword=false;
  if(upgrading){input.newPassword=newValue;input.confirmPassword=passwordTools.repeat.value;}
  if(mode!=="login")input.code=code.value;

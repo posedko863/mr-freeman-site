@@ -56,3 +56,16 @@ window.FreemanPasswords={
  }
 };
 })();
+
+// This browser marker cannot sign in. The server also verifies the password,
+// CAPTCHA and trusted network before it can continue an existing session.
+window.freemanDeviceProof=()=>{
+ try{
+  const storageKey="freeman-browser-marker-v1";
+  const saved=localStorage.getItem(storageKey);
+  if(/^[a-f0-9]{64}$/.test(saved||""))return saved;
+  const marker=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,"0")).join("");
+  localStorage.setItem(storageKey,marker);
+  return localStorage.getItem(storageKey);
+ }catch{return null;}
+};

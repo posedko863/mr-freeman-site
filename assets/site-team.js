@@ -432,10 +432,18 @@ function restore(){
  status.textContent="Проверяю сохранённый вход…";
  void dashboard();
 }
+let boundSession="";
+function bindTeamDevice(session){
+ if(!session||boundSession===session)return;
+ const device=window.freemanDeviceProof?.();if(!device)return;
+ boundSession=session;
+ void request("bind-device",{team:session,data:{device}}).catch(()=>{if(boundSession===session)boundSession="";});
+}
 async function dashboard({openAdmin=false}={}){
  const k=++operation,session=token;if(!session)return;
  try{
   const {account}=await request("me",{team:session});if(k!==operation||session!==token)return;
+  bindTeamDevice(session);
   const rights=new Set(permissions(account));
   const retained=sessionRetained(session);
   if(helperMode&&rights.size===0){leaveRestrictedPanel();return;}
@@ -529,6 +537,7 @@ form.onsubmit=async e=>{
  const saved=nonce;nonce="";$("team-enter").disabled=true;$("team-switch").disabled=true;$("team-forgot").disabled=true;
  try{
   const data={login:$("team-login").value,password,nonce:saved,answer:$("team-answer").value};
+  const device=window.freemanDeviceProof?.();if(device)data.device=device;
   if(upgrading){data.newPassword=newValue;data.confirmPassword=passwordTools.repeat.value;}
   if(reset){data.resetCode=$("team-reset-code").value;data.confirmPassword=$("team-new-confirm").value;}
   else if(mode==="register")data.name=$("team-name").value;
