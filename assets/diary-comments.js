@@ -123,9 +123,12 @@
     const deleting=new Set();
     function renderComment(row){
       const li=element("li"),meta=element("div");meta.className="diary-comment-meta";
-      meta.append(element("strong",row.nickname));
+      const author=element("strong",row.nickname);
+      const admin=row.verified===true&&row.author_is_admin===true;
+      if(admin)author.className="diary-admin-author";
+      meta.append(author);
       const time=postedAt(row.created_at);if(time)meta.append(time);
-      if(row.verified===true){const badge=element("span","Из аккаунта");badge.className="diary-account-badge";meta.append(badge);}
+      if(row.verified===true){const badge=element("span",admin?"Администратор":"Из аккаунта");badge.className=admin?"diary-account-badge diary-admin-badge":"diary-account-badge";meta.append(badge);}
       if(row.hidden===true)meta.append(element("span","Скрыт"));
       li.append(meta,element("p",row.body));
       if(typeof row.own_id==="string"&&idPattern.test(row.own_id)&&(ownerKey()||teamSession())){

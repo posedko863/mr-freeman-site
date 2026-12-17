@@ -18,3 +18,5 @@
 .diary-comment-delete-status:empty{display:none}
 .diary-comments [hidden]{display:none!important}
 .verification-picture{display:block;width:min(100%,212px);height:auto;border-radius:8px;margin:.45rem 0;}
+.diary-comment-meta .diary-admin-author{color:#ff9ca8;text-shadow:0 0 5px #ff42558c,0 0 12px #ff243957}
+.diary-comment-meta .diary-admin-badge{color:#ffabb4;border-color:#e06f7d}
