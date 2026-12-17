@@ -6,3 +6,6 @@ textarea{display:block;width:100%;min-height:100px;resize:vertical;padding:.55re
 .admin-gallery-thumb{display:block;width:84px;height:84px;object-fit:cover;border-radius:8px;background:#0f1914}#editor-fields input[type=file]{padding:.5rem;max-width:100%}
 
 #backup-panel,#restore-panel{border-top:1px solid #375343;margin-top:.65rem;padding:.55rem 0}#backup-panel summary,#restore-panel summary{min-height:44px;padding:.55rem 0;cursor:pointer;color:#a8f6d9;font-weight:700}#backup-photos{display:inline-block;width:20px;min-height:20px;margin:0 .5rem 0 0;vertical-align:middle}
+.owner-identity{width:100%;margin:0}.owner-identity span{font-size:.9em;margin-inline-start:.4rem}
+.owner-name{color:#90c8ff;text-shadow:0 0 6px #57a8ff70}
+.team-admin-name{color:#ff9696;text-shadow:0 0 6px #ff5a5a52}

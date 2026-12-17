@@ -5,6 +5,7 @@ const $=id=>document.getElementById(id);
 const create=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
 const button=(label,fn)=>{const b=create("button",label);b.type="button";b.className="secondary";b.onclick=fn;return b;};
 const roles={pending:"Без доступа",draft:"Только свои черновики",moderation:"Только управление комментариями",draft_moderation:"Свои черновики и управление комментариями",publish_moderation:"Публикация своих постов и управление комментариями",blocked:"Заблокирован"};
+const adminNameRole=role=>["moderation","draft_moderation","publish_moderation"].includes(role);
 const timestamp=new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"});
 const date=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?timestamp.format(d):"—";};
 async function request(action,opts={}){
@@ -41,7 +42,8 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
    list.replaceChildren();draft.replaceChildren();status.textContent=data.accounts.length?"":"Новых аккаунтов пока нет.";
    filter.disabled=false;count.textContent="Аккаунтов: "+data.accounts.length+" · С действующим входом: "+data.accounts.filter(a=>a.signed_in===true).length;
    for(const a of data.accounts){
-    const card=create("article");card.className="panel";card.append(create("strong",a.name+" · @"+a.login));
+    const card=create("article");card.className="panel";
+    const display=create("strong",a.name+" · @"+a.login);display.classList.toggle("team-admin-name",adminNameRole(a.role));card.append(display);
     card.dataset.signedIn=String(a.signed_in===true);
     card.append(create("p",(a.signed_in===true?"Вошёл · ":"Вне сеанса · ")+"Последний вход: "+date(a.last_login_at)+" · Заявка: "+date(a.registered_at)));
     card.append(create("p","Права: "+roles[a.role]+(a.pending_role?" · Ожидается код для роли «"+roles[a.pending_role]+"»":"")));
@@ -110,6 +112,7 @@ async function dashboard(){
  try{
   const {account}=await request("me",{team:session});if(k!==operation||session!==token)return;
   $("team-sign").hidden=true;work.hidden=false;area.replaceChildren();$("team-profile").textContent=account.name+" · @"+account.login;
+  $("team-profile").classList.toggle("team-admin-name",adminNameRole(account.role));
   $("team-role").textContent=account.pending_role?"Сергей назначил роль «"+roles[account.pending_role]+"». Для активации нужен его одноразовый код.":account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roles[account.role]+".");
   $("team-activate").hidden=!account.pending_role;
   if(["draft","draft_moderation","publish_moderation"].includes(account.role)){
