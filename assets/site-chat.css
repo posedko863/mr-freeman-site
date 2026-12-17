@@ -120,3 +120,10 @@ button.nick{font:inherit;font-weight:850;display:inline-block;min-height:36px;ma
  #chat-text::placeholder{font-size:.88rem}
 }
 .nick-menu-handle{flex-basis:100%;font-size:.82rem;overflow-wrap:anywhere;user-select:text}
+
+.chat-delete-dialog{box-sizing:border-box;width:min(19.5rem,calc(100vw - 1.5rem));margin:auto;border:1px solid var(--border);border-radius:14px;background:var(--panel);color:inherit;padding:.85rem 1rem}
+.chat-delete-dialog::backdrop{background:#060d09aa}
+.chat-delete-dialog h2{font-size:1.06rem;line-height:1.25;margin:0}
+.chat-delete-dialog p{font-size:.92rem;color:var(--muted);line-height:1.38;margin:.45rem 0 .7rem}
+.chat-delete-actions{display:flex;justify-content:flex-end;gap:.45rem}
+.chat-delete-actions button.chat-mini{min-height:44px;min-width:54px;justify-content:center}

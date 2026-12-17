@@ -157,6 +157,7 @@
  function clearMessages(){showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];mentionNames.clear();action.textContent="";clearMentions();valid=false;canSend=false;}
  function controls(){if(!valid||!canSend)stopTyping();send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;}
  function gate(reason="",revoke=false){
+  document.getElementById("chat-delete-dialog")?.close();
   const old=auth;
   auth=null;blocked=false;blockedUntil=0;refreshPending=false;stop();stopLive();fetching?.controller.abort();clearMessages();if(old){text.value="";count();}
   by("chat-room").hidden=true;by("chat-unavailable").hidden=true;by("chat-signin").hidden=false;
@@ -174,6 +175,7 @@
   return new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"}).format(d);
  }
  function unavailable(reason,isBan=false){
+  document.getElementById("chat-delete-dialog")?.close();
   if(isBan){stop();blocked=true;refreshPending=false;stopLive();}
   clearMessages();by("chat-signin").hidden=true;by("chat-room").hidden=true;by("chat-unavailable").hidden=false;
   by("chat-unavailable-reason").textContent=reason;status.textContent="";controls();
@@ -426,6 +428,26 @@
   }
   return details;
  }
+
+ function askDeleteOwn(){
+  const warning="Удаление необратимо. Вернуть текст сообщения нельзя.";
+  if(typeof HTMLDialogElement==="undefined"||typeof HTMLDialogElement.prototype.showModal!=="function")return Promise.resolve(window.confirm(warning+" Удалить сообщение для всех?"));
+  if(document.getElementById("chat-delete-dialog"))return Promise.resolve(false);
+  const dialog=el("dialog");dialog.id="chat-delete-dialog";dialog.className="chat-delete-dialog";
+  const title=el("h2","Удалить сообщение?");title.id="chat-delete-title";
+  const detail=el("p",warning);detail.id="chat-delete-warning";
+  dialog.setAttribute("aria-labelledby",title.id);dialog.setAttribute("aria-describedby",detail.id);
+  const actions=el("div");actions.className="chat-delete-actions";
+  const no=mini("Нет",()=>dialog.close()),ok=mini("ОК",()=>dialog.close("ok"));
+  no.classList.add("secondary");ok.classList.add("danger");no.autofocus=true;
+  actions.append(no,ok);dialog.append(title,detail,actions);document.body.append(dialog);
+  return new Promise(resolve=>{
+   dialog.addEventListener("close",()=>{const agreed=dialog.returnValue==="ok";dialog.remove();resolve(agreed);},{once:true});
+   dialog.addEventListener("cancel",e=>{e.preventDefault();dialog.close();});
+   try{dialog.showModal();no.focus({preventScroll:true});}catch{dialog.remove();resolve(false);}
+  });
+ }
+
  function messageElement(row,me,remembered){
   const li=el("li");li.className="chat-message";li.dataset.messageId=row.id;
   const meta=el("div");meta.className="meta";
@@ -447,7 +469,7 @@
   if(row.can_delete_own&&row.handle&&row.handle.toLowerCase()===me.handle.toLowerCase()){
    const erase=mini("Удалить",async()=>{
     const current=auth;if(!current||posting||!valid||!canContinue(current)||!erase.isConnected)return;
-    if(!window.confirm("Удалить это сообщение для всех? В чате останется пометка «Сообщение удалено автором». Вернуть текст нельзя."))return;
+    if(!await askDeleteOwn()||!erase.isConnected||posting||!valid||!canContinue(current))return;
     erase.disabled=true;
     try{await post("delete-own",{id:row.id,confirm:true});}finally{if(erase.isConnected)erase.disabled=false;}
    });
