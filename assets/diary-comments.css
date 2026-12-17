@@ -17,3 +17,4 @@
 .diary-comments button.diary-delete-own{color:#ffd3d3;background:#482828;border-color:#d79090;padding:.35rem .72rem;font-size:.88rem}
 .diary-comment-delete-status:empty{display:none}
 .diary-comments [hidden]{display:none!important}
+.verification-picture{display:block;width:min(100%,212px);height:auto;border-radius:8px;margin:.45rem 0;}

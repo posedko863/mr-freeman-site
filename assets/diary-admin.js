@@ -120,7 +120,7 @@ form.addEventListener("submit",async e=>{
  e.preventDefault();const button=by("login-button");if(button.disabled)return;
  if(loginStep==="reset"&&pass.value!==confirmPass.value){loginStatus.textContent="Пароли не совпадают.";confirmPass.focus();return;}
  const proof=verification.answer();
- if(!proof){loginStatus.textContent="Ответь на короткий пример перед входом.";if(!verification.has())void verification.load();else verification.focus();return;}
+ if(!proof){loginStatus.textContent="Введи код с картинки перед входом.";if(!verification.has())void verification.load();else verification.focus();return;}
  button.disabled=true;loginStatus.textContent="Проверяю…";
  verification.consume();
  const mode=loginStep, input={login:loginName.value,password:pass.value,verification:proof};
@@ -137,18 +137,33 @@ form.addEventListener("submit",async e=>{
   by("login").hidden=true;by("admin-tabs").hidden=false;showTab("content");
  }catch(err){
   keepPassword=err.status===422;
-  token="";loginStatus.textContent=keepPassword?"Ответ не подошёл или время истекло. Реши новый пример.":err.status===401?(mode==="reset"?"Код восстановления неверный или уже использован.":mode==="setup"?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
+  token="";loginStatus.textContent=keepPassword?"Ответ не подошёл или время истекло. Введи цифры с новой картинки.":err.status===401?(mode==="reset"?"Код восстановления неверный или уже использован.":mode==="setup"?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
  }finally{if(!keepPassword){pass.value="";code.value="";confirmPass.value="";}button.disabled=false;if(token)verification.reset();else void verification.load(loginStep);}
 });
 by("logout").onclick=()=>{const p=api({action:"logout"},"POST");lock("Ты вышел.");void p.catch(()=>{});};
+
+const captchaImages=new WeakMap();
+function showCaptcha(prompt,input,data){
+ const old=captchaImages.get(prompt);if(old){URL.revokeObjectURL(old);captchaImages.delete(prompt);}
+ const image=typeof data.picture==="string"&&data.picture.length<=90000&&/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(data.picture);
+ prompt.textContent=data.question;
+ input.maxLength=image?4:2;input.pattern=image?"[0-9]{4}":"[0-9]{1,2}";
+ if(image){
+  const bytes=Uint8Array.from(atob(data.picture),b=>b.charCodeAt(0));
+  const url=URL.createObjectURL(new Blob([bytes],{type:"image/png"}));captchaImages.set(prompt,url);
+  const img=document.createElement("img");img.className="verification-picture";img.width=212;img.height=82;
+  img.alt="Проверочный код из четырёх цифр";img.src=url;prompt.append(img);
+ }
+ return image;
+}
 
 function makeVerification(getChallenge,initialScope){
  const area=document.createElement("div"), label=document.createElement("label"), prompt=document.createElement("span");
  const input=document.createElement("input"), refresh=document.createElement("button");
  const message=document.createElement("p");message.setAttribute("role","status");
  input.type="text";input.inputMode="numeric";input.autocomplete="off";input.maxLength=2;input.required=true;input.pattern="[0-9]{1,2}";input.disabled=true;
- area.hidden=true;prompt.textContent="Проверка: реши короткий пример";
- refresh.type="button";refresh.className="secondary";refresh.textContent="Другой пример";
+ area.hidden=true;prompt.textContent="Проверка: введи код с картинки";
+ refresh.type="button";refresh.className="secondary";refresh.textContent="Другая картинка";
  label.append(prompt,input);area.append(label,refresh,message);
  let active=initialScope, shown=null, renderEpoch=0, liveEpoch=0;
  const ready=new Map(),pending=new Map();
@@ -159,7 +174,7 @@ function makeVerification(getChallenge,initialScope){
   ready.delete(scope);const epoch=liveEpoch,start=Date.now();
   const p=Promise.resolve().then(()=>getChallenge(scope)).then(v=>{
    if(!/^[a-f0-9]{48}$/.test(v?.nonce||"")||typeof v.question!=="string")throw Error("Invalid verification");
-   const state={nonce:v.nonce,question:v.question,until:start+255000};
+   const state={nonce:v.nonce,question:v.question,picture:v.picture,until:start+255000};
    if(liveEpoch===epoch)ready.set(scope,state);return state;
   }).finally(()=>{if(pending.get(scope)===p)pending.delete(scope);});
   pending.set(scope,p);return p;
@@ -173,13 +188,13 @@ function makeVerification(getChallenge,initialScope){
   message.textContent="Загружаю проверку…";
   try{
    const v=await get(scope,force);if(run!==renderEpoch)return;
-   shown=v;prompt.textContent=v.question;input.disabled=false;message.textContent="";
-  }catch{if(run===renderEpoch)message.textContent="Проверка не загрузилась. Нажми «Другой пример».";}
+   shown=v;showCaptcha(prompt,input,v);input.disabled=false;message.textContent="";
+  }catch{if(run===renderEpoch)message.textContent="Проверка не загрузилась. Нажми «Другая картинка».";}
   finally{if(run===renderEpoch)refresh.disabled=false;}
  }
  refresh.onclick=()=>void load(active,true);
  return {area,load,prefetch(scope=active){void get(scope).catch(()=>{});},
-  answer(){return shown&&Date.now()<shown.until&&/^[0-9]{1,2}$/.test(input.value.trim())?{nonce:shown.nonce,answer:input.value.trim()}:null;},
+  answer(){return shown&&Date.now()<shown.until&&(input.maxLength===4?/^[0-9]{4}$/:/^[0-9]{1,2}$/).test(input.value.trim())?{nonce:shown.nonce,answer:input.value.trim()}:null;},
   has(){return Boolean(shown&&Date.now()<shown.until);},focus(){if(!input.disabled)input.focus();},
   consume(){ready.delete(active);shown=null;},
   reset(){renderEpoch++;liveEpoch++;ready.clear();pending.clear();shown=null;input.value="";input.disabled=true;refresh.disabled=false;message.textContent="";area.hidden=true;}

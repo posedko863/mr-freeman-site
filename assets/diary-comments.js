@@ -165,13 +165,13 @@
       if(button.disabled)return;
       if(!name.value.trim()||body.value.trim().length<3){status.textContent="Укажи имя и напиши хотя бы три символа.";return;}
       const proof=verification.answer();
-      if(!proof){status.textContent="Ответь на короткий пример перед публикацией.";if(!verification.has())void verification.load();else verification.focus();return;}
+      if(!proof){status.textContent="Введи код с картинки перед публикацией.";if(!verification.has())void verification.load();else verification.focus();return;}
       verification.consume();
       let sent=false;
       button.disabled=true;dirty();status.textContent="Отправляем…";
       try{
         const response=await request(url,{method:"POST",headers:{...ownerHeaders(true),"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({nickname:name.value.trim(),body:body.value.trim(),website:bot.value,verification:proof})});
-        if(response.status===422){status.textContent="Ответ не подошёл или время истекло. Реши новый пример.";return;}
+        if(response.status===422){status.textContent="Ответ не подошёл или время истекло. Введи цифры с новой картинки.";return;}
         if(response.status===429){status.textContent="Слишком много сообщений. Попробуй через несколько минут.";return;}
         if(response.status===400||response.status===413){status.textContent="Проверь имя и длину комментария: от 3 до 500 символов.";return;}
         if(response.status!==201&&response.status!==202)throw new Error("Unavailable");
@@ -188,13 +188,28 @@
   new MutationObserver(mount).observe(root,{childList:true});
   mount();
 
+const captchaImages=new WeakMap();
+function showCaptcha(prompt,input,data){
+ const old=captchaImages.get(prompt);if(old){URL.revokeObjectURL(old);captchaImages.delete(prompt);}
+ const image=typeof data.picture==="string"&&data.picture.length<=90000&&/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(data.picture);
+ prompt.textContent=data.question;
+ input.maxLength=image?4:2;input.pattern=image?"[0-9]{4}":"[0-9]{1,2}";
+ if(image){
+  const bytes=Uint8Array.from(atob(data.picture),b=>b.charCodeAt(0));
+  const url=URL.createObjectURL(new Blob([bytes],{type:"image/png"}));captchaImages.set(prompt,url);
+  const img=document.createElement("img");img.className="verification-picture";img.width=212;img.height=82;
+  img.alt="Проверочный код из четырёх цифр";img.src=url;prompt.append(img);
+ }
+ return image;
+}
+
 function makeVerification(getChallenge,initialScope){
  const area=document.createElement("div"), label=document.createElement("label"), prompt=document.createElement("span");
  const input=document.createElement("input"), refresh=document.createElement("button");
  const message=document.createElement("p");message.setAttribute("role","status");
  input.type="text";input.inputMode="numeric";input.autocomplete="off";input.maxLength=2;input.required=true;input.pattern="[0-9]{1,2}";input.disabled=true;
- area.hidden=true;prompt.textContent="Проверка: реши короткий пример";
- refresh.type="button";refresh.className="secondary";refresh.textContent="Другой пример";
+ area.hidden=true;prompt.textContent="Проверка: введи код с картинки";
+ refresh.type="button";refresh.className="secondary";refresh.textContent="Другая картинка";
  label.append(prompt,input);area.append(label,refresh,message);
  let active=initialScope, shown=null, renderEpoch=0, liveEpoch=0;
  const ready=new Map(),pending=new Map();
@@ -205,7 +220,7 @@ function makeVerification(getChallenge,initialScope){
   ready.delete(scope);const epoch=liveEpoch,start=Date.now();
   const p=Promise.resolve().then(()=>getChallenge(scope)).then(v=>{
    if(!/^[a-f0-9]{48}$/.test(v?.nonce||"")||typeof v.question!=="string")throw Error("Invalid verification");
-   const state={nonce:v.nonce,question:v.question,until:start+255000};
+   const state={nonce:v.nonce,question:v.question,picture:v.picture,until:start+255000};
    if(liveEpoch===epoch)ready.set(scope,state);return state;
   }).finally(()=>{if(pending.get(scope)===p)pending.delete(scope);});
   pending.set(scope,p);return p;
@@ -219,13 +234,13 @@ function makeVerification(getChallenge,initialScope){
   message.textContent="Загружаю проверку…";
   try{
    const v=await get(scope,force);if(run!==renderEpoch)return;
-   shown=v;prompt.textContent=v.question;input.disabled=false;message.textContent="";
-  }catch{if(run===renderEpoch)message.textContent="Проверка не загрузилась. Нажми «Другой пример».";}
+   shown=v;showCaptcha(prompt,input,v);input.disabled=false;message.textContent="";
+  }catch{if(run===renderEpoch)message.textContent="Проверка не загрузилась. Нажми «Другая картинка».";}
   finally{if(run===renderEpoch)refresh.disabled=false;}
  }
  refresh.onclick=()=>void load(active,true);
  return {area,load,prefetch(scope=active){void get(scope).catch(()=>{});},
-  answer(){return shown&&Date.now()<shown.until&&/^[0-9]{1,2}$/.test(input.value.trim())?{nonce:shown.nonce,answer:input.value.trim()}:null;},
+  answer(){return shown&&Date.now()<shown.until&&(input.maxLength===4?/^[0-9]{4}$/:/^[0-9]{1,2}$/).test(input.value.trim())?{nonce:shown.nonce,answer:input.value.trim()}:null;},
   has(){return Boolean(shown&&Date.now()<shown.until);},focus(){if(!input.disabled)input.focus();},
   consume(){ready.delete(active);shown=null;},
   reset(){renderEpoch++;liveEpoch++;ready.clear();pending.clear();shown=null;input.value="";input.disabled=true;refresh.disabled=false;message.textContent="";area.hidden=true;}

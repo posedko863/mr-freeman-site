@@ -96,6 +96,21 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
  $("owner-team-refresh").onclick=()=>void load();
  return {open:()=>void load(),clear};
 };
+const captchaImages=new WeakMap();
+function showCaptcha(prompt,input,data){
+ const old=captchaImages.get(prompt);if(old){URL.revokeObjectURL(old);captchaImages.delete(prompt);}
+ const image=typeof data.picture==="string"&&data.picture.length<=90000&&/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(data.picture);
+ prompt.textContent=data.question;
+ input.maxLength=image?4:2;input.pattern=image?"[0-9]{4}":"[0-9]{1,2}";
+ if(image){
+  const bytes=Uint8Array.from(atob(data.picture),b=>b.charCodeAt(0));
+  const url=URL.createObjectURL(new Blob([bytes],{type:"image/png"}));captchaImages.set(prompt,url);
+  const img=document.createElement("img");img.className="verification-picture";img.width=212;img.height=82;
+  img.alt="Проверочный код из четырёх цифр";img.src=url;prompt.append(img);
+ }
+ return image;
+}
+
 if(!$("team-form"))return;
 const adminHelper=$("admin-helper");
 const helperMode=Boolean(adminHelper)&&new URLSearchParams(location.search).get("mode")==="helper";
@@ -103,11 +118,12 @@ if(adminHelper&&!helperMode)return;
 if(helperMode){$("owner-workspace").hidden=true;adminHelper.hidden=false;}
 const form=$("team-form"),work=$("team-work"),status=$("team-status"),area=$("team-roles");
 let mode=helperMode?"login":"register",nonce="",token="",operation=0,proofRun=0;
-const message=(e,fallback)=>e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?"Логин или пароль не подошли, либо доступ закрыт.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422&&e.message==="reset_code"?"Код сброса не подошёл, истёк или больше не действует. Попроси у Сергея новый код.":e.status===422?"Проверка не прошла. Реши новый пример.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
+const message=(e,fallback)=>e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?"Логин или пароль не подошли, либо доступ закрыт.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422&&e.message==="reset_code"?"Код сброса не подошёл, истёк или больше не действует. Попроси у Сергея новый код.":e.status===422?"Проверка не прошла. Введи цифры с новой картинки.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
 async function challenge(){
  const k=++proofRun;nonce="";$("team-answer").value="";$("team-enter").disabled=true;$("team-challenge").textContent="Загружаем проверку…";
- try{const a=await request("challenge",{query:{stage:mode==="reset"?"login":mode}});if(k!==proofRun)return;nonce=a.nonce;$("team-challenge").textContent=a.question;$("team-enter").disabled=false;}
- catch(e){if(k===proofRun)status.textContent=message(e,"Не удалось загрузить пример. Нажми «Другой пример».");}
+ try{const a=await request("challenge",{query:{stage:mode==="reset"?"login":mode}});if(k!==proofRun)return;if(!/^[0-9a-f]{48}$/.test(a.nonce||"")||typeof a.question!=="string")throw Error();
+  nonce=a.nonce;showCaptcha($("team-challenge"),$("team-answer"),a);$("team-enter").disabled=false;}
+ catch(e){if(k===proofRun)status.textContent=message(e,"Не удалось загрузить проверку. Нажми «Другая картинка».");}
 }
 $("team-refresh-challenge").onclick=()=>void challenge();
 function renderMode(){
