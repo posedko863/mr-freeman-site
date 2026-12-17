@@ -265,6 +265,11 @@ function saveSession(value,remember=false){
 }
 token=readSession(sessionStorage)||readSession(localStorage);
 if(token)try{sessionStorage.setItem(accessKey,token);}catch{}
+if(!token&&!helperMode&&!commentReturn){
+ try{if(/^[0-9a-f]{64}$/.test(sessionStorage.getItem("freeman-owner-admin-window-v1")||"")){
+  $("team-sign").hidden=true;location.replace(ownerPage.href);return;
+ }}catch{}
+}
 if(commentReturn){
  const back=$("team-comment-return");back.href="./#"+commentReturn;back.hidden=false;
 }
@@ -309,6 +314,13 @@ $("team-logout").onclick=async()=>{
  catch{if(token===prev)status.textContent="Не удалось завершить сеанс. Проверь подключение и нажми «Выйти» ещё раз.";}
  finally{b.disabled=false;}
 };
+function restore(){
+ if(!token)return;
+ $("team-sign").hidden=true;
+ $("team-enter").disabled=true;
+ status.textContent="Проверяю сохранённый вход…";
+ void dashboard();
+}
 async function dashboard(){
  const k=++operation,session=token;if(!session)return;
  try{
@@ -317,6 +329,7 @@ async function dashboard(){
    const retained=readSession(sessionStorage)===session||readSession(localStorage)===session;
    if(retained){location.replace("./#"+commentReturn);return;}
   }
+  if(status.textContent==="Проверяю сохранённый вход…")status.textContent="";
   $("team-sign").hidden=true;work.hidden=false;area.replaceChildren();$("team-profile").textContent=(adminNameRole(account)&&account.admin_name||account.name)+" · @"+account.login;
   applyNameStyle($("team-profile"),adminNameRole(account),account.admin_color);
 
@@ -369,7 +382,13 @@ async function dashboard(){
     area.append(item);
    }
   }
- }catch(e){if(k===operation){if(e.status===401)leave("Сеанс закончился. Войди снова.");else status.textContent=message(e,"Не удалось обновить кабинет.");}}
+ }catch(e){if(k===operation){
+  if(e.status===401)leave("Сеанс закончился. Войди снова.");
+  else if(work.hidden){
+   status.textContent="Не удалось проверить сохранённый сеанс. ";
+   status.append(button("Повторить проверку",restore));
+  }else status.textContent=message(e,"Не удалось обновить кабинет.");
+ }}
 }
 $("team-reload").onclick=()=>void dashboard();
 $("team-activate").onsubmit=async ev=>{
@@ -379,6 +398,7 @@ $("team-activate").onsubmit=async ev=>{
 };
 form.onsubmit=async e=>{
  e.preventDefault();
+ if(token){restore();return;}
  if(reservedOwner()){location.assign(ownerPage.href);return;}
  if(!nonce)return;
  const reset=mode==="reset",password=$("team-password").value;
@@ -395,6 +415,10 @@ form.onsubmit=async e=>{
  }catch(error){status.textContent=message(error,reset?"Не удалось сменить пароль.":"Не удалось войти или создать аккаунт.");void challenge();}
  finally{$("team-switch").disabled=false;$("team-forgot").disabled=false;}
 };
-window.addEventListener("storage",event=>{if(event.key===accessKey&&token&&event.oldValue===token&&event.newValue!==token)leave();});
-renderMode();if(token){$("team-enter").disabled=true;void dashboard();}else void challenge();
+window.addEventListener("storage",event=>{
+ if(event.key!==accessKey)return;
+ if(token&&event.oldValue===token&&event.newValue!==token)leave();
+ if(!token){const saved=readSession(localStorage);if(saved){token=saved;try{sessionStorage.setItem(accessKey,saved);}catch{}restore();}}
+});
+renderMode();if(token)restore();else void challenge();
 })();

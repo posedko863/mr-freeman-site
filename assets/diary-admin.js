@@ -244,11 +244,21 @@ function makeVerification(getChallenge,initialScope){
 // Resume the owner only in this browser tab; never put the owner credential in localStorage.
 let previousOwner="";try{previousOwner=sessionStorage.getItem(ownerAdminSession)||"";}catch{}
 if(/^[a-f0-9]{64}$/.test(previousOwner)){
- const button=by("login-button");button.disabled=true;loginStatus.textContent="Проверяю сохранённый вход…";
- void showOwner(previousOwner).catch(e=>{
-  token="";
-  if(e.status===401)lock("Сеанс закончился. Войди снова.");
-  else{loginStatus.textContent="Не удалось проверить сеанс. Можно войти заново.";void verification.load();}
- }).finally(()=>{button.disabled=false;});
+ const login=by("login"),button=by("login-button"),status=document.createElement("p");
+ status.setAttribute("role","status");login.before(status);login.hidden=true;button.disabled=true;
+ const restore=async()=>{
+  status.textContent="Проверяю сохранённый вход…";
+  try{await showOwner(previousOwner);status.remove();button.disabled=false;}
+  catch(e){
+   token="";
+   if(e.status===401){status.remove();button.disabled=false;lock("Сеанс закончился. Войди снова.");}
+   else{
+    status.textContent="Не удалось проверить сохранённый сеанс. ";
+    const retry=document.createElement("button");retry.type="button";retry.textContent="Повторить проверку";
+    retry.onclick=()=>void restore();status.append(retry);
+   }
+  }
+ };
+ void restore();
 }else void verification.load();
 })();

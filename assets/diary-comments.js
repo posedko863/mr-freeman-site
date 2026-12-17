@@ -100,7 +100,12 @@
           };
           profileLine.append(" ",exit);
         }
-      }else profileLine.replaceChildren(profileLink);
+      }else{
+        const owner=storedSession("freeman-owner-admin-window-v1"), session=teamSession();
+        profileLink.textContent=owner||session?"Мой аккаунт":"Войти и комментировать из аккаунта";
+        profileLink.href=owner?"admin.html":session?"team.html":"team.html?comment="+encodeURIComponent(entry);
+        profileLine.replaceChildren(profileLink);
+      }
     }
     async function loadProfile(){
       const token=teamSession();
