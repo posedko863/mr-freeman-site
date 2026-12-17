@@ -23,8 +23,14 @@
     try{return await fetch(url,{...options,signal:control.signal});}
     finally{clearTimeout(timer);}
   }
-  const accessKey="freeman-team-session-v1";
-  function teamSession(){try{const t=sessionStorage.getItem(accessKey)||"";return /^[0-9a-f]{64}$/.test(t)?t:"";}catch{return "";}}
+
+  const accessKey="freeman-team-session-v1",ownerAccessKey="freeman-owner-comment-session-v1";
+  function storedSession(key){try{const t=sessionStorage.getItem(key)||"";return /^[0-9a-f]{64}$/.test(t)?t:"";}catch{return "";}}
+  function teamSession(){return storedSession(ownerAccessKey)||storedSession(accessKey);}
+  function authHeader(value){return value?{[storedSession(ownerAccessKey)===value?"x-owner-comment-token":"x-team-token"]:value}:{};}
+  function clearSession(token){
+   try{const key=storedSession(ownerAccessKey)===token?ownerAccessKey:accessKey;if(storedSession(key)===token)sessionStorage.removeItem(key);}catch{}
+  }
   const waiting=new Map();
   const near=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
     for(const e of entries)if(e.isIntersecting){near.unobserve(e.target);const fn=waiting.get(e.target);waiting.delete(e.target);if(e.target.isConnected&&fn)fn();}
@@ -48,7 +54,7 @@
     }
     function ownerHeaders(create=false,includeTeam=true){
       const value=ownerKey(create),session=includeTeam?teamSession():"";
-      return {...getHeaders,...(value?{"x-comment-owner":value}:{}),...(session?{"x-team-token":session}:{})};
+      return {...getHeaders,...(value?{"x-comment-owner":value}:{}),...authHeader(session)};
     }
     const panel=element("section");panel.className="diary-comments";panel.setAttribute("aria-labelledby","comments-title-"+entry);
     const title=element("h4","Комментарии");title.id="comments-title-"+entry;
@@ -78,8 +84,21 @@
       const known=profileToken===teamSession()&&profile!==null;
       const fromAccount=known&&(profile.authenticated===true||profile.verified===true);
       name.required=!fromAccount;name.disabled=fromAccount;nameLabel.hidden=fromAccount;
-      if(fromAccount)profileLine.textContent="Комментарий от имени: "+profile.name;
-      else profileLine.replaceChildren(profileLink);
+      if(fromAccount){
+        profileLine.textContent="Комментарий от имени: "+profile.name;
+        if(profile.owner===true){
+          const exit=element("button","Выйти из режима владельца");exit.type="button";exit.className="diary-exit-owner";
+          exit.onclick=()=>{
+            const active=storedSession(ownerAccessKey);
+            if(active){
+              const headers={...getHeaders,...authHeader(active)};clearSession(active);
+              void request(url+"&action=logout-owner",{method:"POST",headers,credentials:"omit"}).catch(()=>{});
+            }
+            profileToken=null;profile=null;showProfile();void loadProfile();void loadComments(true);
+          };
+          profileLine.append(" ",exit);
+        }
+      }else profileLine.replaceChildren(profileLink);
     }
     async function loadProfile(){
       const token=teamSession();
@@ -88,11 +107,11 @@
       if(profileRequest?.token===token)return profileRequest.result;
       const result=(async()=>{
        try{
-        const r=await request(url+"&action=account",{headers:{...getHeaders,"x-team-token":token},credentials:"omit",cache:"no-store"});
+        const r=await request(url+"&action=account",{headers:{...getHeaders,...authHeader(token)},credentials:"omit",cache:"no-store"});
         if(teamSession()!==token)return;
         if(r.status===401){
-         try{if(teamSession()===token)sessionStorage.removeItem(accessKey);}catch{}
-         profileToken="";profile=null;showProfile();return;
+         if(teamSession()===token)clearSession(token);
+         profileToken=null;profile=null;showProfile();return;
         }
         if(!r.ok)throw Error();
         const next=await r.json();
@@ -124,11 +143,12 @@
     function renderComment(row){
       const li=element("li"),meta=element("div");meta.className="diary-comment-meta";
       const author=element("strong",row.nickname);
+      const owner=row.verified===true&&row.author_is_owner===true;
       const admin=row.verified===true&&row.author_is_admin===true;
-      if(admin)author.className="diary-admin-author";
+      if(owner){author.className="diary-owner-author";author.title="Владелец";}
+      else if(admin){author.className="diary-admin-author";author.title="Администратор";}
       meta.append(author);
       const time=postedAt(row.created_at);if(time)meta.append(time);
-      if(row.verified===true){const badge=element("span",admin?"Администратор":"Из аккаунта");badge.className=admin?"diary-account-badge diary-admin-badge":"diary-account-badge";meta.append(badge);}
       if(row.hidden===true)meta.append(element("span","Скрыт"));
       li.append(meta,element("p",row.body));
       if(typeof row.own_id==="string"&&idPattern.test(row.own_id)&&(ownerKey()||teamSession())){
@@ -214,7 +234,7 @@
       let sent=false;
       button.disabled=true;dirty();status.textContent="Отправляем…";
       try{
-        const response=await request(url,{method:"POST",headers:{...(fromAccount?{...getHeaders,"x-team-token":session}:ownerHeaders(true,false)),"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({nickname:name.value.trim(),body:body.value.trim(),website:bot.value,verification:proof})});
+        const response=await request(url,{method:"POST",headers:{...(fromAccount?{...getHeaders,...authHeader(session)}:ownerHeaders(true,false)),"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({nickname:name.value.trim(),body:body.value.trim(),website:bot.value,verification:proof})});
         if(response.status===401||response.status===403){profileToken=null;status.textContent="Сеанс закончился. Текст сохранён; войди ещё раз.";void loadProfile();return;}
         if(response.status===422){status.textContent="Ответ не подошёл или время истекло. Введи цифры с новой картинки.";return;}
         if(response.status===429){status.textContent="Слишком много сообщений. Попробуй через несколько минут.";return;}

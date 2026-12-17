@@ -78,6 +78,7 @@ by("recovery-copy").onclick=async()=>{
  catch{out.focus();out.select();by("recovery-status").textContent="Код выделен. Скопируй его через меню телефона.";}
 };
 function lock(message){
+ try{sessionStorage.removeItem("freeman-owner-comment-session-v1");}catch{}
  token="";generation++;list.replaceChildren();select.replaceChildren();next=null;more.hidden=true;
  editor.clear();team?.clear();if(by("owner-team"))by("owner-team").hidden=true;by("site-editor").hidden=true;by("admin-tabs").hidden=true;by("moderation").hidden=true;by("login").hidden=false;closeRecovery();loginMode("login");
  loginStatus.textContent=message||"";
@@ -140,6 +141,23 @@ form.addEventListener("submit",async e=>{
   token="";loginStatus.textContent=keepPassword?"Ответ не подошёл или время истекло. Введи цифры с новой картинки.":err.status===401?(mode==="reset"?"Код восстановления неверный или уже использован.":mode==="setup"?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
  }finally{if(!keepPassword){pass.value="";code.value="";confirmPass.value="";}button.disabled=false;if(token)verification.reset();else void verification.load(loginStep);}
 });
+const commentEntry=by("owner-comment-entry");
+if(commentEntry)commentEntry.onclick=async()=>{
+ if(!token||commentEntry.disabled)return;
+ const status=by("owner-comment-status"),now=token;commentEntry.disabled=true;
+ status.textContent="Открываю комментарии…";
+ try{
+  const data=await api({action:"comment-session"},"POST",{});
+  if(now!==token||!token)return;
+  if(!/^[0-9a-f]{64}$/.test(data.token||""))throw Error();
+  sessionStorage.setItem("freeman-owner-comment-session-v1",data.token);
+  location.assign("./#diary");
+ }catch(e){
+  if(token!==now)return;
+  if(e.status===401)lock("Сеанс закончился. Войди снова.");
+  else status.textContent="Не удалось открыть комментарии владельца. Попробуй ещё раз.";
+ }finally{commentEntry.disabled=false;}
+};
 by("logout").onclick=()=>{const p=api({action:"logout"},"POST");lock("Ты вышел.");void p.catch(()=>{});};
 
 const captchaImages=new WeakMap();
