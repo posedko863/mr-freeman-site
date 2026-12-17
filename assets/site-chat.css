@@ -80,3 +80,11 @@ button.nick{font:inherit;font-weight:850;display:inline-block;min-height:36px;ma
 .chat-message .nick-actions{margin:.15rem 0}
 @media(pointer:coarse){button.nick{min-height:42px}}
 @media(max-height:420px){#chat-account-label{font-size:.75rem}.site-chat-top img{display:none}#chat-text{height:44px}}
+
+.chat-personal-hide>summary,.chat-tools details summary{cursor:pointer;color:#c3f3d9;font-weight:650}
+.chat-personal-hide>summary{min-height:36px;align-content:center;padding-inline:.25rem}
+.chat-personal-fields{display:flex;flex-wrap:wrap;gap:.35rem;margin:.2rem 0 .4rem}
+.chat-personal-fields input,.compact-fields input{min-width:0;width:8rem;border:1px solid #70ca98;border-radius:8px;padding:.25rem .45rem;background:#0b1710;color:inherit;font:inherit;font-size:16px}
+#chat-hidden-list{max-height:32dvh;overflow:auto}
+.chat-hidden-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:.35rem 0;overflow-wrap:anywhere}
+.chat-hidden-row button{min-height:36px;font-size:.83rem;padding:.15rem .45rem}

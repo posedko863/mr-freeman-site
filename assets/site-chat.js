@@ -17,10 +17,61 @@
  const patterns={handle:/^[a-z0-9_]{1,32}$/i,id:/^[A-Za-z0-9-]{1,80}$/};
  const palette=new Set(["red","pink","orange","gold","green","purple"]);
  const disconnectedRefresh=5000,watchdogRefresh=20000;
+ const personalMin=5,personalMax=86400,personalLimit=200;
+ const personalChoices=[[5,"5 секунд"],[30,"30 секунд"],[60,"1 минута"],[300,"5 минут"],[900,"15 минут"],[3600,"1 час"],[21600,"6 часов"],[43200,"12 часов"],[86400,"24 часа"]];
+ let lastChat=null,personalKey="",personalHidden=new Map(),personalTimer=null,personalDraw="";
+ function readPersonal(key){
+  try{
+   const data=JSON.parse(localStorage.getItem(key)||"[]");
+   if(!Array.isArray(data))return new Map();
+   const now=Date.now();
+   return new Map(data.filter(e=>Array.isArray(e)&&e.length===2&&typeof e[0]==="string"&&patterns.handle.test(e[0])&&Number.isSafeInteger(e[1])&&e[1]>now&&e[1]<=now+personalMax*1000).slice(0,personalLimit));
+  }catch{return new Map();}
+ }
+ function writePersonal(){
+  try{if(personalHidden.size)localStorage.setItem(personalKey,JSON.stringify([...personalHidden]));else localStorage.removeItem(personalKey);}catch{}
+ }
+ function resetPersonal(){
+  if(personalTimer!==null)clearTimeout(personalTimer);
+  personalTimer=null;lastChat=null;personalKey="";personalDraw="";personalHidden=new Map();by("chat-hidden-list").replaceChildren();by("chat-hidden-profiles").open=false;
+ }
+ function drawPersonal(){
+  if(!lastChat||!auth||!personalKey)return;
+  if(personalTimer!==null)clearTimeout(personalTimer);
+  personalTimer=null;
+  const now=Date.now();
+  let next=Infinity,expired=false;
+  for(const [handle,until] of personalHidden){
+   if(until<=now){personalHidden.delete(handle);expired=true;}else next=Math.min(next,until);
+  }
+  if(expired)writePersonal();
+  const box=by("chat-hidden-list"),hiddenBox=by("chat-hidden-profiles");
+  const stamp=JSON.stringify([...personalHidden]);
+  if(stamp!==personalDraw){
+  personalDraw=stamp;
+  hiddenBox.firstElementChild.textContent="Скрытые профили"+(personalHidden.size?" · "+personalHidden.size:"");
+  box.replaceChildren();
+  if(!personalHidden.size)box.append(el("p","Нет скрытых профилей."));
+  else for(const [handle,until] of personalHidden){
+   const item=el("div");item.className="chat-hidden-row";
+   const untilLabel=new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"medium"}).format(until);
+   const show=mini("Показать",()=>{
+    personalHidden.delete(handle);writePersonal();drawPersonal();
+    hiddenBox.firstElementChild.focus();action.textContent="Сообщения @"+handle+" снова видны.";
+   });
+   show.setAttribute("aria-label","Снова показать сообщения @"+handle);item.append(el("span","@"+handle+" · до "+untilLabel),show);box.append(item);
+  }
+  }
+  if(Number.isFinite(next))personalTimer=setTimeout(drawPersonal,Math.max(0,next-now));
+  drawMessages(lastChat.rows.filter(row=>!personalHidden.has(row.handle.toLowerCase())),lastChat.me);
+ }
+
  const renderedRows=new Map();
  const durations=[[5,"5 минут"],[15,"15 минут"],[60,"1 час"],[1440,"1 сутки"],[10080,"7 суток"],[null,"Навсегда"]];
+ const muteMax=2592000;
+ const muteChoices=[...personalChoices,[604800,"7 дней"],[1209600,"14 дней"],[2592000,"30 дней"]];
  const labels={mute:"Ограничить отправку",ban:"Заблокировать доступ",remove:"Скрыть / удалить"};
- let auth=null,valid=false,canSend=false,poll=null,fetching=null,posting=false,blocked=false,blockedUntil=0,lastDraw="",handles=[],mentionState=null,followNext=false;
+ let auth=null,valid=false,canSend=false,poll=null,fetching=null,posting=false,blocked=false,blockedUntil=0,muteRefreshAt=0,lastDraw="",handles=[],mentionState=null,followNext=false;
  let liveOnline=false,refreshPending=false;
  const live=window.makeFreemanLive?.({scope:"chat",getAuth:()=>auth,onChange:()=>requestRefresh(),onState:online=>{
   if(Boolean(online)===liveOnline)return;liveOnline=Boolean(online);
@@ -34,7 +85,7 @@
   if(fetching||posting){refreshPending=true;return;}
   refreshPending=false;void load();
  }
- function clearMessages(){window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];action.textContent="";clearMentions();valid=false;canSend=false;}
+ function clearMessages(){muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];action.textContent="";clearMentions();valid=false;canSend=false;}
  function controls(){send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);}
  function gate(reason="",revoke=false){
   const old=auth;
@@ -224,7 +275,28 @@
   if(!canMention&&!canModerate)return null;
   const details=el("div");details.className="moderation nick-actions compact-menu";details.id="nick-actions-"+row.id;details.hidden=!remembered;
   const content=el("div");content.className="compact-menu-content";
-  if(canMention){const mention=mini("Упомянуть",()=>mentionPerson(row.handle,details));mention.dataset.chatMention="";content.append(mention);}
+  if(canMention){
+   const mention=mini("Упомянуть",()=>mentionPerson(row.handle,details));mention.dataset.chatMention="";content.append(mention);
+   const personal=el("details");personal.className="chat-personal-hide";
+   const summary=el("summary","Скрыть для меня");
+   const fields=el("div");fields.className="chat-personal-fields";
+   const duration=el("select");duration.setAttribute("aria-label","На сколько скрыть профиль");
+   for(const [seconds,label] of personalChoices)duration.append(option(String(seconds),label));
+   duration.append(option("custom","Свой срок"));duration.value="900";
+   const custom=el("input");custom.type="number";custom.min=String(personalMin);custom.max=String(personalMax);custom.step="1";custom.inputMode="numeric";custom.placeholder="Секунды";custom.setAttribute("aria-label","Свой срок в секундах: от 5 до 86400");custom.hidden=true;
+   duration.onchange=()=>{custom.hidden=duration.value!=="custom";if(!custom.hidden)custom.focus();};
+   const apply=mini("Скрыть",()=>{
+    const seconds=Number(duration.value==="custom"?custom.value:duration.value);
+    if(!Number.isInteger(seconds)||seconds<personalMin||seconds>personalMax){action.textContent="Выбери срок от 5 секунд до 24 часов.";return;}
+    if(!personalKey||!valid)return;
+    const handle=row.handle.toLowerCase();
+    if(personalHidden.size>=personalLimit&&!personalHidden.has(handle)){action.textContent="Сначала покажи один из ранее скрытых профилей.";return;}
+    personalHidden.set(handle,Date.now()+seconds*1000);writePersonal();closeNickMenu(details);drawPersonal();
+    by("chat-hidden-profiles").parentElement.firstElementChild.focus({preventScroll:true});
+    action.textContent="Сообщения @"+handle+" скрыты только для тебя.";
+   });
+   fields.append(duration,custom,apply);personal.append(summary,fields);content.append(personal);
+  }
   details.append(content);
   if(!canModerate)return details;
   const command=el("select");command.dataset.duration="command";command.setAttribute("aria-label","Действие");
@@ -235,9 +307,9 @@
   if(row.can_remove_permanent)command.append(option("remove","Удалить навсегда"));
   if(canRights)command.append(option("chat-rights","Права чата"),option("site-role","Уровень на сайте"));
   const extras=el("div");extras.className="compact-fields";
-  let duration=null;
+  let duration=null,customMute=null;
   function reveal(){
-   extras.replaceChildren();duration=null;
+   extras.replaceChildren();duration=null;customMute=null;
    const kind=command.value;
    if(kind==="chat-rights"||kind==="site-role"){
     const pane=el("div");pane.className="rights-pane";extras.append(pane);void showRights(pane,row,kind);return;
@@ -245,17 +317,31 @@
    if(!kind)return;
    if(kind!=="remove"){
     duration=el("select");duration.dataset.duration="minutes";duration.setAttribute("aria-label","Срок действия");
-    for(const [n,label] of durations)if(n!==null)duration.append(option(String(n),label));
-    duration.value=Array.from(duration.options).some(o=>o.value===remembered?.minutes)?remembered.minutes:"15";
-    extras.append(duration);
+    if(kind==="mute"){
+     duration.dataset.duration="muteSeconds";
+     for(const [seconds,label] of muteChoices)duration.append(option(String(seconds),label));
+     duration.append(option("custom","Свой срок"));
+     duration.value=Array.from(duration.options).some(o=>o.value===remembered?.muteSeconds)?remembered.muteSeconds:"900";
+     customMute=el("input");customMute.type="number";customMute.inputMode="numeric";customMute.min="5";customMute.max=String(muteMax);customMute.step="1";customMute.placeholder="Секунды";
+     customMute.dataset.duration="muteCustom";customMute.setAttribute("aria-label","Свой срок мута в секундах: от 5 до 2592000");
+     customMute.value=remembered?.muteCustom||"";customMute.hidden=duration.value!=="custom";
+     duration.onchange=()=>{customMute.hidden=duration.value!=="custom";if(!customMute.hidden)customMute.focus();};
+     extras.append(duration,customMute);
+    }else{
+     for(const [n,label] of durations)if(n!==null)duration.append(option(String(n),label));
+     duration.value=Array.from(duration.options).some(o=>o.value===remembered?.minutes)?remembered.minutes:"15";
+     extras.append(duration);
+    }
    }
    const apply=mini("Применить",()=>{
-    const d=kind==="remove"?null:Number(duration?.value);
-    if(d!==null&&!durations.some(([n])=>n===d))return;
+    const d=kind==="remove"?null:Number(kind==="mute"&&duration?.value==="custom"?customMute?.value:duration?.value);
+    if(kind==="mute"?(!Number.isSafeInteger(d)||d<5||d>muteMax):(d!==null&&!durations.some(([n])=>n===d))){
+     action.textContent="Выбери срок мута от 5 секунд до 30 дней.";return;
+    }
     const title=command.options[command.selectedIndex].textContent;
-    const howLong=duration?.options[duration.selectedIndex]?.textContent;
+    const howLong=kind==="mute"&&duration?.value==="custom"?d+" сек.":duration?.options[duration.selectedIndex]?.textContent;
     if(window.confirm(title+" для @"+(row.handle||row.name)+(howLong?" на "+howLong:"")+"?")){
-     void post("moderate",{command:kind==="hide"?"remove":kind,id:row.id,minutes:d});
+     void post("moderate",{command:kind==="hide"?"remove":kind,id:row.id,...(kind==="mute"?{seconds:d}:{minutes:d})});
      closeNickMenu(details,true);
     }
    });
@@ -320,11 +406,11 @@
    let element=old?.el;
    if(!old||old.stamp!==stamp){
     const details=element?.querySelector(".nick-actions:not([hidden])");
-    const remembered=details?Object.fromEntries(Array.from(details.querySelectorAll("select"),x=>[x.dataset.duration,x.value])):null;
+    const remembered=details?Object.fromEntries(Array.from(details.querySelectorAll("[data-duration]"),x=>[x.dataset.duration,x.value])):null;
     const updated=messageElement(row,me,remembered);
     if(focusId===row.id&&oldFocus){
      const mode=oldFocus.dataset.duration;
-     if(mode)restoreFocus=Array.from(updated.querySelectorAll("select[data-duration]")).find(x=>x.dataset.duration===mode)||null;
+     if(mode)restoreFocus=Array.from(updated.querySelectorAll("[data-duration]:not([hidden])")).find(x=>x.dataset.duration===mode)||null;
      else if(oldFocus.matches("button.nick"))restoreFocus=updated.querySelector("button.nick");
     }
     if(element){
@@ -344,17 +430,29 @@
    list.scrollTop+=after-anchor.offset;
   }else list.scrollTop=oldTop;
  }
- function render(payload){
-  if(!Array.isArray(payload.messages)||typeof payload.me?.handle!=="string"||typeof payload.me?.name!=="string")throw Error("Invalid chat response");
-  const me={handle:payload.me.handle.slice(0,32),name:payload.me.name.slice(0,100)};
-  const rows=payload.messages.map(messageFrom).filter(Boolean);
+ function drawMessages(rows,me){
   const fromRecent=new Map();for(const row of rows.slice().reverse())if(row.handle&&!fromRecent.has(row.handle.toLowerCase()))fromRecent.set(row.handle.toLowerCase(),{handle:row.handle,name:row.name});handles=[...fromRecent.values()];
-  by("chat-signin").hidden=true;by("chat-unavailable").hidden=true;by("chat-room").hidden=false;
   const signature=JSON.stringify([rows,me]);
   if(signature!==lastDraw||followNext){reconcile(rows,me);lastDraw=signature;}
-  by("chat-account-label").textContent="Вы в чате как "+me.name+(patterns.handle.test(me.handle)?" (@"+me.handle+")":"");
   by("chat-empty").hidden=rows.length!==0;
+  by("chat-empty").textContent=lastChat?.rows.length&&!rows.length?"Сообщения скрыты твоими настройками.":"Здесь пока тихо. Можно написать первым.";
+  if(!suggestions.hidden)updateMentions();
+ }
+ function render(payload){
+  if(!Array.isArray(payload.messages)||typeof payload.me?.handle!=="string"||typeof payload.me?.name!=="string"||!patterns.handle.test(payload.me.handle))throw Error("Invalid chat response");
+  const me={handle:payload.me.handle.slice(0,32),name:payload.me.name.slice(0,100)};
+  const rows=payload.messages.map(messageFrom).filter(Boolean);
+  const key="freeman-chat-hidden-v1:"+auth.mode+":"+me.handle.toLowerCase();
+  if(key!==personalKey){resetPersonal();personalKey=key;personalHidden=readPersonal(key);}
+  lastChat={rows,me};
+  by("chat-signin").hidden=true;by("chat-unavailable").hidden=true;by("chat-room").hidden=false;
+  drawPersonal();
+  by("chat-account-label").textContent="Вы в чате как "+me.name+(patterns.handle.test(me.handle)?" (@"+me.handle+")":"");
+  const wasMuted=valid&&!canSend;
   valid=true;canSend=payload.can_send===true;
+  const deadline=Date.parse(payload.muted_until||""),serverNow=Date.parse(payload.server_now||"")||Date.now();
+  muteRefreshAt=!canSend&&Number.isFinite(deadline)?Date.now()+Math.max(700,deadline-serverNow+200):0;
+  if(canSend&&wasMuted)action.textContent="Мут закончился. Можно писать.";
   if(auth)window.freemanSessionClock?.(by("chat-session-clock"),auth.mode,auth.token);
   by("chat-signin").hidden=true;by("chat-unavailable").hidden=true;by("chat-room").hidden=false;
   status.textContent="";
@@ -365,6 +463,7 @@
  function schedule(delay=liveOnline?watchdogRefresh:disconnectedRefresh){
   stop();if(!auth||document.hidden)return;
   if(blocked){if(!blockedUntil)return;poll=setTimeout(()=>{poll=null;blocked=false;blockedUntil=0;startLive();requestRefresh();},Math.max(200,blockedUntil-Date.now()+200));return;}
+  if(muteRefreshAt)delay=Math.min(delay,Math.max(700,muteRefreshAt-Date.now()));
   poll=setTimeout(()=>{poll=null;requestRefresh();},delay);
  }
  async function load(){
@@ -390,7 +489,7 @@
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try{
    const r=await api(current,operation,payload,controller.signal);if(!canContinue(current))return;
-   if(r.code===403&&r.data?.error==="muted"){const until=timeLabel(r.data.until);canSend=false;action.textContent=until?"Отправка ограничена до "+until+".":"Сейчас можно читать чат, но нельзя отправлять сообщения.";return;}
+   if(r.code===403&&r.data?.error==="muted"){const until=timeLabel(r.data.until),deadline=Date.parse(r.data.until||"");canSend=false;muteRefreshAt=Number.isFinite(deadline)?Math.max(Date.now()+700,deadline+200):0;action.textContent=until?"Отправка ограничена до "+until+".":"Сейчас можно читать чат, но нельзя отправлять сообщения.";return;}
    if(r.code===403&&r.data?.error==="denied"){action.textContent="У тебя нет прав на это действие.";return;}
    if(showAccessProblem(r.code,r.data))return;
    if(!r.ok){if(r.code===429)action.textContent="Слишком много запросов. Попробуй чуть позже.";else if(r.code===409)action.textContent="Сообщение или права изменились. Обнови чат.";else if(r.code===422)action.textContent="Проверь текст или выбранный срок.";else action.textContent="Не удалось выполнить действие.";return;}
@@ -415,6 +514,7 @@
  by("chat-retry").onclick=()=>{blocked=false;blockedUntil=0;requestRefresh();startLive();};
  document.addEventListener("visibilitychange",()=>{if(document.hidden){stop();fetching?.controller.abort();}else if(auth&&canContinue(auth)){if(blocked)schedule();else requestRefresh();}});
  window.addEventListener("freeman-session-invalidated",event=>{if(event.detail?.mode===auth?.mode)gate("Сеанс завершён. Войди снова.");});
+ window.addEventListener("storage",event=>{if(lastChat&&personalKey&&(event.key===personalKey||event.key===null)){personalHidden=readPersonal(personalKey);drawPersonal();}});
  window.addEventListener("pageshow",event=>{if(event.persisted&&auth&&canContinue(auth)&&!blocked)requestRefresh();});
  void(async()=>{await window.FreemanSessionVault?.ready;auth=choose();if(!auth){gate();return;}if(auth.mode==="owner")by("chat-account").href="admin.html?mode=owner";requestRefresh();startLive();})();
 })();
