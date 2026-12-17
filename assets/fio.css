@@ -14,19 +14,12 @@
 .fio-top{display:flex;align-items:center;justify-content:space-between;gap:.35rem 1rem;flex-wrap:wrap;margin-bottom:1rem}
 .fio-top>a{display:inline-flex;align-items:center;min-height:44px}
 .fio-top .visitor-theme-picker{white-space:normal}
-.fio-hero{padding:clamp(1rem,5vw,2.4rem);border:1px solid var(--fio-line);border-radius:1.15rem;background:radial-gradient(ellipse at 85% 5%,var(--fio-glow),transparent 68%),var(--fio-hero)}
-.fio-brand{display:flex;align-items:center;gap:.7rem;margin:0 0 .85rem}
-.fio-brand img{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid var(--fio-line)}
 .fio-document .fio-wordmark{margin:0;color:var(--fio-accent)}
-.fio-brand-text{display:block;font-size:.8rem;color:var(--fio-muted);letter-spacing:.08em}
 .fio-document h1,.fio-document h2{font-family:Georgia,"Times New Roman",serif;color:var(--fio-strong)}
 .fio-document h1{font-size:clamp(2.05rem,7.6vw,3.7rem);line-height:1.12;letter-spacing:-.028em;margin:0 .02em .65rem;text-shadow:0 0 20px #70e9a32b}
 .fio-document h2{font-size:clamp(1.5rem,4.4vw,2.15rem);line-height:1.16;color:var(--fio-accent);margin:0 0 1rem;padding-bottom:.62rem;border-bottom:1px solid var(--fio-line)}
 .fio-document h3{font-size:1.11rem;font-weight:750;line-height:1.35;color:var(--fio-strong);margin:1.15rem 0 .5rem;padding-left:.7rem;border-left:2px solid var(--fio-focus)}
 .fio-document :is(a,a:visited){color:var(--fio-accent);text-underline-offset:.24em}
-.fio-document .fio-links{justify-content:flex-start;gap:.3rem .55rem;margin-top:1rem}
-.fio-document .fio-links a{padding:.22rem .62rem;border:1px solid var(--fio-line);border-radius:.63rem;background:var(--fio-panel);font-size:.9rem}
-.fio-document .fio-links a:hover{background:var(--fio-highlight)}
 .fio-version{margin:0;color:var(--fio-muted)}
 .fio-section{margin:.78rem 0;padding:clamp(1rem,4vw,1.9rem);border:1px solid var(--fio-line);border-radius:1rem;background:var(--fio-panel);scroll-margin-top:1rem}
 .fio-section:target{border-color:var(--fio-focus);box-shadow:0 0 0 1px var(--fio-focus)}
@@ -36,7 +29,7 @@
 .fio-key strong{font-weight:800;color:var(--fio-accent)}
 .fio-rules strong{font-weight:750;color:var(--fio-strong)}
 .fio-document footer{padding-block:.45rem 1.15rem}
-@media(max-width:440px){.fio-document .fio-links a{flex:1 1 8.6rem}.fio-footer .fio-links{gap:0 .45rem}}
+@media(max-width:440px){.fio-footer .fio-links{gap:0 .45rem}}
 
 /* Numbers stay legible without motion or gradient text. */
 .fio-heading-num{display:inline-block;white-space:nowrap;color:var(--fio-muted)}
@@ -52,3 +45,5 @@
 @keyframes fio-number-shimmer{0%{background-position:100% 50%}100%{background-position:0% 50%}}
 @media(prefers-reduced-motion:reduce){.fio-document .fio-num{animation:none}}
 @media(forced-colors:active){.fio-document .fio-num{animation:none;filter:none;color:CanvasText;background:none}}
+.fio-document h1.fio-list-title{font-size:clamp(1.55rem,5vw,2.25rem);color:var(--fio-accent);margin:0;text-shadow:none}
+.fio-document footer .fio-version{text-align:center;margin-top:.45rem}
