@@ -12,6 +12,8 @@
   const panel=node("details");panel.id="settings-email-notices";
   panel.append(node("summary","Уведомления на почту"),
     node("p","Выбери, о чём получать письма, даже когда сайт закрыт. Колокольчик сайта работает отдельно. В письмах будут ссылки, без текста сообщений."));
+  const enrol=node("button","Принимаю условия и подключаю обязательные письма");enrol.type="button";enrol.hidden=true;
+  const verifyLink=node("a","Открыть «Почту профиля»");verifyLink.href="#settings-email";verifyLink.hidden=true;
   const controls=node("fieldset");controls.hidden=true;controls.append(node("legend","Получать письма о событиях"));
   const boxes={},labels={};
   for(const [key,label] of [["chat","Мои @упоминания в чате"],["comments","Мои @упоминания в комментариях"],["posts","Новые записи и посты"],["support","Личные обращения ко мне как к администратору"]]){
@@ -19,15 +21,16 @@
    name.append(box,document.createTextNode(" "+label));row.append(name);controls.append(row);
   }
   const submit=node("button","Сохранить"),status=node("p");submit.type="button";status.setAttribute("role","status");
-  controls.append(submit);panel.append(controls,status);push.after(panel);
+  controls.append(submit);panel.append(verifyLink,enrol,controls,status);push.after(panel);
   let busy=false,dirty=false,loaded=false;
   async function request(data){
    const headers={apikey,[mode==="owner"?"x-moderator-key":"x-team-token"]:token};
    if(data)headers["Content-Type"]="application/json";
    const r=await (window.freemanServerFetch||fetch)(endpoints+"site-team?action=email-notifications",{method:data?"POST":"GET",
      headers,body:data?JSON.stringify(data):undefined,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(8000)});
-   if(!r.ok)throw Error(r.status===409?"verified":"network");
-   return await r.json();
+   const result=await r.json().catch(()=>null);
+   if(!r.ok||!result)throw Error(result?.error||"network");
+   return result;
   }
   async function run(data){
    if(busy||!panel.isConnected)return;busy=true;submit.disabled=true;controls.disabled=true;
@@ -37,14 +40,18 @@
     loaded=true;dirty=false;
     controls.hidden=!result.verified;
     labels.support.hidden=result.support_allowed!==true;
-    for(const key in boxes)boxes[key].checked=result[key]===true;
-    status.textContent=!result.verified?"Подтверди адрес в разделе «Почта профиля» и снова открой этот раздел.":!result.available?"Служба почты временно не отвечает. Выбор сохраняется, но доставка может задержаться.":data?"Выбор сохранён.":"Письма могут приходить с задержкой. Отказаться можно здесь же.";
-   }catch(e){if(panel.isConnected)status.textContent=e.message==="verified"?"Сначала подтверди адрес в профиле.":"Не удалось связаться с сервером. Попробуй ещё раз.";}
+    enrol.hidden=!(result.verified&&result.support_allowed&&!result.staff_enrolled);
+    verifyLink.hidden=result.verified===true;
+    for(const key in boxes){boxes[key].checked=result[key]===true;boxes[key].disabled=result.staff_enrolled===true&&key!=="posts";}
+    status.textContent=!result.verified?"Подтверди адрес в разделе «Почта профиля» и снова открой этот раздел.":!result.available?"Служба почты временно не отвечает. Выбор сохраняется, но доставка может задержаться.":result.staff_enrolled?"Личные обращения и @упоминания включены для админки. Публикации можно настроить отдельно.":result.support_allowed?"После подключения личные обращения и @упоминания будут приходить на этот адрес. Публикации — по выбору.":data?"Выбор сохранён.":"Письма могут приходить с задержкой. Отказаться можно здесь же.";
+   }catch(e){if(panel.isConnected)status.textContent=e.message==="email_unverified"?"Сначала подтверди адрес в профиле.":"Не удалось связаться с сервером. Попробуй ещё раз.";}
    finally{busy=false;controls.disabled=false;submit.disabled=!loaded||!dirty;}
   }
+  enrol.onclick=()=>{if(!busy)void run({chat:true,comments:true,support:true,posts:boxes.posts.checked,enroll_staff:true});};
   submit.disabled=true;submit.addEventListener("click",()=>{if(dirty)void run(Object.fromEntries(Object.entries(boxes).map(([key,box])=>[key,box.checked])));});
   controls.addEventListener("change",()=>{dirty=true;submit.disabled=!loaded||busy;});
   panel.addEventListener("toggle",()=>{if(panel.open&&!dirty)void run();});
+  if(location.hash==="#settings-email-notices"){panel.open=true;panel.scrollIntoView({block:"start"});}
  }
  async function sync(){
   let owner="",team="";

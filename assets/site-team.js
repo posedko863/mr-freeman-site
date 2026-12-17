@@ -193,7 +193,7 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
     }
     card.append(create("p",(a.signed_in===true?"Вошёл · ":"Вне сеанса · ")+"Последний вход: "+date(a.last_login_at)+" · Заявка: "+date(a.registered_at)));
     if(emailStatusLabel(a.email_status))card.append(create("p","Почта: "+emailStatusLabel(a.email_status)));
-    card.append(create("p","Права: "+roleLabel(a)+(a.pending_role?" · При следующем входе: "+roleLabel(a,true):"")));
+    card.append(create("p","Права: "+roleLabel(a)+(a.pending_role?" · Ожидают подтверждения почты и входа: "+roleLabel(a,true):"")));
     const appearance=create("details");appearance.className="team-appearance";
     appearance.append(create("summary","Имя и цвет администратора"));
     const nameField=create("input");nameField.type="text";nameField.maxLength=32;nameField.value=a.admin_name||"";nameField.placeholder=a.name;
@@ -232,7 +232,7 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
       if(before!==generation||getToken()!==token)return;
       await load();
       if(!getToken()||getToken()!==token||generation!==before+1)return;
-      status.textContent=r.requiresLogin?"Новые права @"+a.login+" вступят в силу при следующем входе. Код не нужен.":"Доступ изменён сразу.";
+      status.textContent=r.requiresLogin?"Новые права @"+a.login+" вступят в силу после принятия условий, подтверждения почты и повторного входа.":"Доступ изменён сразу.";
      }catch(e){if(before===generation)error(e);}
      finally{apply.disabled=select.value==="custom";}
     });
@@ -253,7 +253,7 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
        if(before!==generation||getToken()!==token)return;
        await load();
        if(generation!==before+1||getToken()!==token)return;
-       status.textContent=result.requiresLogin?"Новые права @"+a.login+" вступят в силу при следующем входе. Код не нужен.":"Права изменены сразу.";
+       status.textContent=result.requiresLogin?"Новые права @"+a.login+" вступят в силу после принятия условий, подтверждения почты и повторного входа.":"Права изменены сразу.";
       }catch(e){if(generation===before&&getToken()===token)error(e);}
       finally{save.disabled=false;}
      });
@@ -273,6 +273,34 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
       finally{reset.disabled=false;}
      });
      card.append(" ",reset);
+    }
+    if(a.can_revoke_staff_access===true){
+     const details=create("details");details.className="team-custom-rights";
+     details.append(create("summary","Снять административный доступ"));
+     const explanation=create("p","Участник @"+a.login+" получит личное уведомление с правилом и причиной. Его аккаунт, вход и публикации сохранятся.");
+     const ruleLabel=create("label","Нарушенное правило"),reasonLabel=create("label","Причина снятия доступа");
+     const rule=create("input"),reason=create("input");rule.type=reason.type="text";rule.maxLength=120;reason.maxLength=240;
+     rule.required=reason.required=true;ruleLabel.append(rule);reasonLabel.append(reason);
+     const revoke=button("Подтвердить снятие доступа",async()=>{
+      const r=rule.value.trim(),why=reason.value.trim();
+      if(revoke.disabled||!r||!why||getToken()!==token||!confirm("Снять административный доступ у @"+a.login+"? Правило и причина будут видны этому участнику и владельцу."))return;
+      revoke.disabled=rule.disabled=reason.disabled=true;
+      const before=generation;
+      try{
+       const result=await request("owner-revoke-staff-access",{owner:token,data:{id:a.id,login:a.login,rule:r,reason:why,confirm:true}});
+       if(result.ok!==true)throw Error("Access removal not confirmed");
+       if(before!==generation||getToken()!==token)return;
+       await load(true);
+       if(generation===before+1&&getToken()===token)status.textContent="Административный доступ @"+a.login+" снят. Личное уведомление добавлено.";
+      }catch(e){
+       if(before!==generation||getToken()!==token)return;
+       if(e.status===409){await load(true);if(generation===before+1&&getToken()===token)status.textContent="Доступ уже изменился. Список обновлён.";}
+       else error(e);
+      }finally{if(revoke.isConnected){rule.disabled=reason.disabled=false;updateRevoke();}}
+     });
+     const updateRevoke=()=>{revoke.disabled=!rule.value.trim()||!reason.value.trim();};
+     rule.oninput=reason.oninput=updateRevoke;updateRevoke();
+     details.append(explanation,ruleLabel,reasonLabel,revoke);card.append(details);
     }
     const dangerZone=create("div");dangerZone.className="team-delete-action";
     const warning=create("p","Удаление необратимо: аккаунт, сеансы и черновики будут удалены. Публикации и комментарии останутся.");
@@ -481,7 +509,7 @@ async function dashboard({openAdmin=false}={}){
     fetchStats:()=>request("member-stats",{team:session}),
     changeNetwork:(id,operation)=>request("network-block",{team:session,data:{id,operation}})}));
   }
-  $("team-role").textContent=(account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roleLabel(account)+"."))+(account.pending_role?(" Новые права: "+roleLabel(account,true)+". Выйди и войди снова, чтобы применить их. Код не нужен."):"");
+  $("team-role").textContent=(account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roleLabel(account)+"."))+(account.pending_role?(" Новые права: "+roleLabel(account,true)+". Подтверди почту и прими условия обязательных писем в настройках. Затем выйди и войди снова."):"");
   if(rights.has("draft")||rights.has("publish")){
    const title=create("input"),body=create("textarea"),heading=create("h3","Мои черновики");title.maxLength=160;body.maxLength=4000;body.rows=4;let editing=null;
    const l=create("label","Заголовок");l.append(title);const d=create("label","Текст");d.append(body);
