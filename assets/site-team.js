@@ -4,8 +4,18 @@ const apiKey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
 const $=id=>document.getElementById(id);
 const create=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
 const button=(label,fn)=>{const b=create("button",label);b.type="button";b.className="secondary";b.onclick=fn;return b;};
-const roles={pending:"Без доступа",draft:"Только свои черновики",moderation:"Только управление комментариями",draft_moderation:"Свои черновики и управление комментариями",publish_moderation:"Публикация своих постов и управление комментариями",blocked:"Заблокирован"};
-const adminNameRole=role=>["moderation","draft_moderation","publish_moderation"].includes(role);
+const roles={pending:"Уровень 0 · Без доступа",draft:"Уровень 1 · Автор",moderation:"Модератор · только комментарии",draft_moderation:"Уровень 2 · Редактор",publish_moderation:"Уровень 3 · Администратор",custom:"Индивидуальные права",blocked:"Заблокирован"};
+const choices={draft:"Создавать и редактировать свои черновики",publish:"Публиковать свои посты",hide:"Скрывать комментарии",show:"Возвращать скрытые комментарии",delete_comment:"Удалять комментарии навсегда"};
+const legacy={pending:[],blocked:[],draft:["draft"],moderation:["hide","show"],draft_moderation:["draft","hide","show"],publish_moderation:["draft","publish","hide","show"]};
+function permissions(account,pending=false){
+ const role=pending?account.pending_role:account.role,cfg=pending?account.pending_permissions:account.permissions;
+ return Array.isArray(cfg)?cfg.filter(k=>Object.hasOwn(choices,k)):(legacy[role]||[]);
+}
+const adminNameRole=a=>permissions(a).some(r=>["publish","hide","show","delete_comment"].includes(r));
+function roleLabel(account,pending=false){
+ const role=pending?account.pending_role:account.role;
+ return role==="custom"?("Индивидуальные права: "+permissions(account,pending).map(k=>choices[k]).join(", ")):(roles[role]||"Без доступа");
+}
 const timestamp=new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"});
 const date=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?timestamp.format(d):"—";};
 // A cached sign-in page can outlive an upgrade to the site verification form.
@@ -46,7 +56,17 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
  const filterLine=create("label","Только с действующим входом");filterLine.prepend(filter);
  const noMatch=create("p","Сейчас нет пользователей с действующим входом.");noMatch.hidden=true;
  const note=create("p","Действующий вход означает, что сеанс ещё не истёк. Это не обязательно открытая вкладка.");
- list.before(count,filterLine,note,noMatch);
+ const levels=create("details");levels.append(create("summary","Что разрешено на каждом уровне"));
+ const levelsList=create("ul");
+ for(const item of [
+  "0 · Без доступа: аккаунт может комментировать, админ-панель недоступна.",
+  "1 · Автор: создаёт и редактирует свои черновики.",
+  "2 · Редактор: права автора плюс скрытие и восстановление комментариев.",
+  "3 · Администратор: права редактора плюс публикация своих постов.",
+  "Отдельно: модератор управляет только видимостью комментариев.",
+  "Удаление комментариев навсегда включается только вручную. Управление аккаунтами и правами остаётся у владельца."
+ ])levelsList.append(create("li",item));
+ levels.append(levelsList);list.before(count,filterLine,note,noMatch,levels);
  let generation=0;
  function applyFilter(){
   let shown=0;
@@ -66,15 +86,15 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
    filter.disabled=false;count.textContent="Аккаунтов: "+data.accounts.length+" · С действующим входом: "+data.accounts.filter(a=>a.signed_in===true).length;
    for(const a of data.accounts){
     const card=create("article");card.className="panel";
-    const display=create("strong",a.name+" · @"+a.login);display.classList.toggle("team-admin-name",adminNameRole(a.role));card.append(display);
+    const display=create("strong",a.name+" · @"+a.login);display.classList.toggle("team-admin-name",adminNameRole(a));card.append(display);
     card.dataset.signedIn=String(a.signed_in===true);
     card.append(create("p",(a.signed_in===true?"Вошёл · ":"Вне сеанса · ")+"Последний вход: "+date(a.last_login_at)+" · Заявка: "+date(a.registered_at)));
-    card.append(create("p","Права: "+roles[a.role]+(a.pending_role?" · Ожидается код для роли «"+roles[a.pending_role]+"»":"")));
+    card.append(create("p","Права: "+roleLabel(a)+(a.pending_role?" · Ожидается активация: "+roleLabel(a,true):"")));
     const select=create("select"),label=create("label","Назначить права");label.append(select);
     for(const [k,v] of Object.entries(roles)){const o=create("option",v);o.value=k;select.append(o);}
     select.value=a.pending_role||a.role;
     const apply=button("Подтвердить выбор",async()=>{
-     const next=select.value;if(!confirm("Изменить права @"+a.login+" на «"+roles[next]+"»?"))return;
+     const next=select.value;if(next==="custom"||!confirm("Изменить права @"+a.login+" на «"+roles[next]+"»?"))return;
      apply.disabled=true;clearCode();const before=generation;
      try{
       const r=await request("owner-role",{owner:token,data:{id:a.id,role:next}});
@@ -84,9 +104,31 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
       if(r.code){code.value=r.code;code.hidden=false;code.focus();code.select();status.textContent="Код для @"+a.login+" действителен 30 минут. Передай его человеку лично. До ввода кода прав нет.";}
       else status.textContent="Доступ изменён сразу.";
      }catch(e){if(before===generation)error(e);}
-     finally{apply.disabled=false;}
+     finally{apply.disabled=select.value==="custom";}
     });
+    select.onchange=()=>{apply.disabled=select.value==="custom";};select.onchange();
     card.append(label,apply);
+    if(a.role!=="blocked"){
+     const custom=create("details");custom.className="team-custom-rights";custom.append(create("summary","Настроить права вручную"));
+     const current=permissions(a,Boolean(a.pending_role));const selected={};
+     for(const [key,labelText] of Object.entries(choices)){
+      const l=create("label",labelText);l.className="team-right-label";const input=create("input");input.type="checkbox";input.checked=current.includes(key);selected[key]=input;l.prepend(input);custom.append(l);
+     }
+     const save=button("Сохранить выбранные права",async()=>{
+      const wants=Object.keys(selected).filter(k=>selected[k].checked);
+      if(!confirm("Сохранить права @"+a.login+"? Снятые разрешения отключатся сразу."))return;
+      save.disabled=true;clearCode();const before=generation;
+      try{
+       const result=await request("owner-permissions",{owner:token,data:{id:a.id,permissions:wants}});
+       if(before!==generation||getToken()!==token)return;
+       await load(Boolean(result.code));
+       if(generation!==before+1||getToken()!==token)return;
+       if(result.code){code.value=result.code;code.hidden=false;code.focus();code.select();status.textContent="Код для @"+a.login+" действует 30 минут. Новые права откроются после его ввода.";}else status.textContent="Права изменены сразу.";
+      }catch(e){if(generation===before&&getToken()===token)error(e);}
+      finally{save.disabled=false;}
+     });
+     custom.append(save);card.append(custom);
+    }
     if(a.role!=="blocked"){
      const reset=button("Выдать код сброса пароля",async()=>{
       if(!confirm("Выдать код сброса пароля для @"+a.login+"? Передавай его только владельцу этого аккаунта."))return;
@@ -203,12 +245,6 @@ async function challenge(){
  catch(e){if(k===proofRun)status.textContent=message(e,"Не удалось загрузить проверку. Нажми «Другая картинка».");}
 }
 $("team-refresh-challenge").onclick=()=>void challenge();
-const keepLogin=$("team-remember");
-if(keepLogin)keepLogin.onclick=()=>{
- const keep=keepLogin.getAttribute("aria-pressed")!=="true";
- keepLogin.setAttribute("aria-pressed",String(keep));
- const state=$("team-remember-state");if(state)state.textContent=keep?"Включено":"Выключено";
-};
 function renderMode(){
  const register=mode==="register",reset=mode==="reset";
  $("team-name-label").hidden=!register;$("team-name").disabled=!register;
@@ -240,10 +276,12 @@ async function dashboard(){
    if(retained){location.replace("./#"+commentReturn);return;}
   }
   $("team-sign").hidden=true;work.hidden=false;area.replaceChildren();$("team-profile").textContent=account.name+" · @"+account.login;
-  $("team-profile").classList.toggle("team-admin-name",adminNameRole(account.role));
-  $("team-role").textContent=account.pending_role?"Сергей назначил роль «"+roles[account.pending_role]+"». Для активации нужен его одноразовый код.":account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roles[account.role]+".");
+  $("team-profile").classList.toggle("team-admin-name",adminNameRole(account));
+
+  const rights=new Set(permissions(account));
+  $("team-role").textContent=(account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roleLabel(account)+"."))+(account.pending_role?(" Новые права: "+roleLabel(account,true)+". Для активации нужен одноразовый код от Сергея."):"");
   $("team-activate").hidden=!account.pending_role;
-  if(["draft","draft_moderation","publish_moderation"].includes(account.role)){
+  if(rights.has("draft")||rights.has("publish")){
    const title=create("input"),body=create("textarea"),heading=create("h3","Мои черновики");title.maxLength=160;body.maxLength=4000;body.rows=4;let editing=null;
    const l=create("label","Заголовок");l.append(title);const d=create("label","Текст");d.append(body);
    const save=button("Сохранить черновик",async()=>{
@@ -253,13 +291,13 @@ async function dashboard(){
     catch(e){if(session===token)status.textContent=message(e,"Не удалось сохранить черновик.");}
     finally{save.disabled=false;}
    });
-   const box=create("div");area.append(heading,l,d,save,box);
+   const box=create("div");area.append(heading);if(rights.has("draft"))area.append(l,d,save);area.append(box);
    const {drafts}=await request("drafts",{team:session});if(k!==operation||session!==token)return;
    for(const p of drafts){
     const item=create("article");item.className="panel";item.append(create("strong",p.title),create("p",date(p.created_at)+(p.status==="published"?" · Опубликован":" · Черновик")));
     if(p.status==="pending"){
-     item.append(button("Редактировать",()=>{editing=p.id;title.value=p.title;body.value=p.body;title.focus();}));
-     if(account.role==="publish_moderation")item.append(button("Опубликовать",async()=>{
+     if(rights.has("draft"))item.append(button("Редактировать",()=>{editing=p.id;title.value=p.title;body.value=p.body;title.focus();}));
+     if(rights.has("publish"))item.append(button("Опубликовать",async()=>{
       if(!confirm("Опубликовать этот пост для всех?"))return;
       try{await request("publish",{team:session,data:{id:p.id}});if(session===token){await dashboard();status.textContent="Пост опубликован.";}}
       catch(e){if(session===token)status.textContent=message(e,"Не удалось опубликовать пост.");}
@@ -268,16 +306,25 @@ async function dashboard(){
     box.append(item);
    }
   }
-  if(["moderation","draft_moderation","publish_moderation"].includes(account.role)){
+  if(["hide","show","delete_comment"].some(right=>rights.has(right))){
    const {comments}=await request("comments",{team:session});if(k!==operation||session!==token)return;
    area.append(create("h3","Управление комментариями"));
    if(!comments.length)area.append(create("p","Комментариев пока нет."));
    for(const c of comments){
     const item=create("article");item.className="panel";item.append(create("strong",c.nickname),create("p",c.body),create("p",date(c.created_at)+(c.approved?" · Публичный":" · Скрыт")));
-    item.append(button(c.approved?"Скрыть":"Показать",async()=>{
+    if(c.is_owner_comment===true)item.append(create("p","Комментарий владельца защищён."));
+    if(c.is_owner_comment!==true&&rights.has(c.approved?"hide":"show"))item.append(button(c.approved?"Скрыть":"Показать",async()=>{
      try{await request("moderate",{team:session,data:{id:c.id,approved:!c.approved}});if(session===token)await dashboard();}
      catch(e){if(session===token)status.textContent=message(e,"Не удалось изменить видимость комментария.");}
-    }));area.append(item);
+    }));
+    if(c.is_owner_comment!==true&&rights.has("delete_comment")){
+     const del=button("Удалить комментарий",async()=>{
+      if(!confirm("Удалить комментарий навсегда?"))return;
+      try{await request("moderate-delete",{team:session,data:{id:c.id}});if(session===token)await dashboard();}
+      catch(e){if(session===token)status.textContent=message(e,"Не удалось удалить комментарий.");}
+     });del.className="danger";item.append(" ",del);
+    }
+    area.append(item);
    }
   }
  }catch(e){if(k===operation){if(e.status===401)leave();else status.textContent=message(e,"Не удалось обновить кабинет.");}}
@@ -300,7 +347,7 @@ form.onsubmit=async e=>{
   if(reset){data.resetCode=$("team-reset-code").value;data.confirmPassword=$("team-new-confirm").value;}
   else if(mode==="register")data.name=$("team-name").value;
   const r=await request(reset?"reset-password":mode,{data});
-  saveSession(r.token,$("team-remember")?.getAttribute("aria-pressed")==="true");$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
+  saveSession(r.token,$("team-remember")?.checked===true);$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
   if(reset){mode="login";renderMode();}
   status.textContent=reset?"Пароль изменён. Другие сеансы завершены.":"";await dashboard();
  }catch(error){status.textContent=message(error,reset?"Не удалось сменить пароль.":"Не удалось войти или создать аккаунт.");void challenge();}

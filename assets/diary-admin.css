@@ -13,3 +13,5 @@ textarea{display:block;width:100%;min-height:100px;resize:vertical;padding:.55re
 .owner-login-link{display:inline-flex;align-items:center;min-height:44px;padding:.5rem .85rem;border:1px solid #82b8ee;border-radius:.7rem;background:#122d43;color:#bfddff;font-weight:700;text-decoration:none}
 .owner-login-link:hover,.owner-login-link:focus-visible{text-decoration:underline}
 #team-owner-tip{color:#b6d8f7}
+.team-custom-rights{margin-top:.9rem}.team-right-label{display:flex;align-items:flex-start;gap:.65rem}
+.team-right-label input[type="checkbox"]{width:1.2rem;height:1.2rem;flex:0 0 1.2rem;margin:.3rem 0 0;display:inline-block;accent-color:#6ad1ae}
