@@ -9,7 +9,7 @@
  const link=el("a","Входящие обращения");link.href=new URL("staff-chat.html",site).href;
  const permit=el("button","Разрешить push");permit.type="button";permit.hidden=true;
  const status=el("span");status.setAttribute("role","status");bar.append(link,permit,status);document.body.append(bar);
- let timer=null,current=null,running=false,saving=false,setupBusy=false,attempt=0,registeredToken="",state=null,generation=0;
+ let timer=null,current=null,running=false,saving=false,setupBusy=false,attempt=0,registeredToken="",registeredAt=0,state=null,generation=0;
  function select(){
   try{
    const owner=sessionStorage.getItem("freeman-owner-admin-window-v1"),team=sessionStorage.getItem("freeman-team-session-v1")||localStorage.getItem("freeman-team-session-v1");
@@ -41,13 +41,13 @@
  async function setup(ask=false){
   const auth=current;
   if(!auth||!state?.enabled||!state?.staff||setupBusy||typeof window.freemanEnsureStaffPush!=="function")return;
-  if(!ask&&(registeredToken===auth.token||Date.now()-attempt<60000||!("Notification" in window)||Notification.permission!=="granted"))return;
+  if(!ask&&((registeredToken===auth.token&&Date.now()-registeredAt<120000)||Date.now()-attempt<20000||!("Notification" in window)||Notification.permission!=="granted"))return;
   setupBusy=true;attempt=Date.now();draw();
   const still=()=>same(auth,select())&&same(auth,current)&&state?.enabled===true;
   try{
    const result=await window.freemanEnsureStaffPush(auth.mode,auth.token,ask,still);
    if(!still())return;
-   if(result==="enabled"){registeredToken=auth.token;if(ask)status.textContent="Push разрешены до конца сеанса.";}
+   if(result==="enabled"){registeredToken=auth.token;registeredAt=Date.now();if(ask)status.textContent="Push разрешены до конца сеанса.";}
    else if(ask&&result==="denied")status.textContent="Браузер заблокировал push. Проверь разрешения сайта.";
   }catch{if(ask&&still())status.textContent="Не удалось подключить push. Попробуй ещё раз.";}
   finally{setupBusy=false;draw();}
@@ -65,7 +65,7 @@
  }
  function start(){
   const next=select();
-  if(!same(current,next)){generation++;running=false;saving=false;state=null;registeredToken="";status.textContent="";}
+  if(!same(current,next)){generation++;running=false;saving=false;state=null;registeredToken="";registeredAt=0;status.textContent="";}
   current=next;draw();if(current)void check();else clearTimeout(timer);
  }
  permit.onclick=()=>void setup(true);
@@ -81,8 +81,9 @@
   }catch{if(g===generation&&info)info.textContent="Не удалось сохранить настройку.";}
   finally{if(g===generation){saving=false;draw();void check();}}
  };
- document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(timer);else start();});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(timer);else {registeredAt=0;start();}});
  window.addEventListener("pageshow",start);
+ window.addEventListener("online",()=>{registeredAt=0;start();});
  window.addEventListener("storage",e=>{if(e.key===null||e.key==="freeman-team-session-v1")start();});
  window.addEventListener("freeman-session-invalidated",start);
  await window.FreemanSessionVault?.ready;start();

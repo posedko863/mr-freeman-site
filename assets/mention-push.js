@@ -176,9 +176,10 @@
     const current=()=>panels.get(host)===state&&host.isConnected;
     host.id="profile-push";
     const details=node("details"),summary=node("summary","Push-уведомления"),body=node("div");
-    const description=node("p","Уведомления об @упоминаниях приходят, даже если сайт закрыт. При выходе из аккаунта или окончании сеанса новые push отключатся.");
+    const description=node("p","Уведомления об @упоминаниях из комментариев и общего чата могут приходить при закрытой вкладке. При выходе из аккаунта или окончании сеанса новые push отключатся.");
+    const permissionHint=node("p","Разреши уведомления для этого сайта в настройках браузера. На телефоне отдельно разреши уведомления приложению браузера. На Android в Chrome: значок слева от адреса → Разрешения → Уведомления → Разрешить.");
     body.className="mention-push-controls";
-    details.append(summary,description,body);host.replaceChildren(details);host.classList.add("panel");host.hidden=false;
+    details.append(summary,description,permissionHint,body);host.replaceChildren(details);host.classList.add("panel");host.hidden=false;
     const open=()=>{if(location.hash==="#profile-push"){details.open=true;requestAnimationFrame(()=>{if(current())host.scrollIntoView({block:"start"});});}};
     details.addEventListener("toggle",()=>{if(details.open)window.freemanPushControls(body,mode,token,current);});
     window.addEventListener("hashchange",open,{once:true});open();

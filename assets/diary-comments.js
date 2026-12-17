@@ -232,14 +232,15 @@
       const buttons=[],seen=new Set();
       for(const [alias,person] of mentions){
         if(seen.has(person.key)||(!alias.startsWith(context.query)&&!person.name.toLowerCase().includes(context.query)))continue;
-        const added="@"+alias+" ";
+        const stable=person.key==="owner"?"mrfreeman":person.slug+"-"+person.key;
+        const added="@"+stable+" ";
         if(body.value.length-(context.end-context.start)+added.length>500)continue;
         seen.add(person.key);
         const duplicate=[...mentions.values()].some(x=>x.key!==person.key&&x.name===person.name);
         const option=element("button","@"+person.name+(duplicate?" · "+person.key.slice(-4):""));option.type="button";
         option.addEventListener("pointerdown",event=>event.preventDefault());
         option.onclick=()=>{
-          insertMention(alias,context);
+          insertMention(stable,context);
         };
         buttons.push(option);if(buttons.length===6)break;
       }
@@ -290,7 +291,8 @@
       const li=element("li"),meta=element("div");meta.className="diary-comment-meta";
       if(idPattern.test(row.comment_id||""))li.dataset.publicComment=row.comment_id;
       const candidates=row.verified===true?Array.from(mentions).filter(([,person])=>person.key===row.mention_key):[];
-      const alias=candidates[0]?.[0];
+      const target=candidates[0]?.[1];
+      const alias=target?(target.key==="owner"?"mrfreeman":target.slug+"-"+target.key):null;
       const author=element(alias?"button":"strong",row.verified===true?row.nickname:"Гость");
       const owner=row.verified===true&&row.author_is_owner===true;
       const admin=row.verified===true&&row.author_is_admin===true;
