@@ -418,6 +418,7 @@ if(commentReturn){
 }
 const message=(e,fallback)=>e.status===403&&e.message==="network_blocked"?"Вход из этой сети временно заблокирован.":e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?"Логин или пароль не подошли, либо доступ закрыт.":e.status===409&&e.message==="session_active"?"У этого аккаунта уже есть активный сеанс. Выйди из него на первом устройстве или дождись его окончания.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422&&e.message==="reset_code"?"Код сброса не подошёл, истёк или больше не действует. Попроси у Сергея новый код.":e.status===422?"Проверка не прошла. Введи цифры с новой картинки.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
 async function challenge(){
+ if(mailStep)return;
  const k=++proofRun;nonce="";$("team-answer").value="";$("team-enter").disabled=true;$("team-challenge").textContent="Загружаем проверку…";
  try{const a=await request("challenge",{query:{stage:mode==="reset"?"login":mode}});if(k!==proofRun)return;if(!/^[0-9a-f]{48}$/.test(a.nonce||"")||typeof a.question!=="string")throw Error();
   nonce=a.nonce;showCaptcha($("team-challenge"),$("team-answer"),a);$("team-enter").disabled=false;}
@@ -564,12 +565,82 @@ async function dashboard({openAdmin=false}={}){
   }else status.textContent=message(e,"Не удалось обновить кабинет.");
  }}
 }
+const mailForm=$("team-mail-step"),mailCode=$("team-mail-code"),mailVerify=$("team-mail-verify"),mailBack=$("team-mail-back");
+let mailStep=null,mailTimer=0,mailBusy=false,mailPageDevice="";
+function loginDevice(){
+ const current=window.freemanDeviceProof?.();
+ if(/^[a-f0-9]{64}$/.test(current||""))return current;
+ if(!mailPageDevice)mailPageDevice=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,"0")).join("");
+ return mailPageDevice;
+}
+function closeMailStep(){
+ clearTimeout(mailTimer);mailStep=null;mailBusy=false;
+ if(mailForm)mailForm.hidden=true;
+ if(mailCode)mailCode.value="";
+ if(mailVerify)mailVerify.disabled=false;
+ if(mailBack)mailBack.disabled=false;
+ form.hidden=false;
+}
+function showMailStep(r,device){
+ if(!mailForm||typeof r.challenge!=="string"||!/^[a-zA-Z0-9_-]{24,128}$/.test(r.challenge))throw Error("invalid_mail_response");
+ let seconds=Number(r.expiresIn??600);if(!Number.isFinite(seconds)||seconds<1||seconds>900)seconds=600;
+ clearTimeout(mailTimer);
+ mailStep={challenge:r.challenge,device,until:Date.now()+seconds*1000,remember:$("team-remember")?.getAttribute("aria-pressed")==="true"};
+ proofRun++;nonce="";
+ $("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";$("team-answer").value="";
+ if(passwordTools?.next)passwordTools.next.value="";if(passwordTools?.repeat)passwordTools.repeat.value="";
+ passwordTools?.set("off");
+ form.hidden=true;mailForm.hidden=false;mailCode.value="";mailVerify.disabled=false;
+ status.textContent="Запрос на отправку кода принят. Проверь почту и папку «Спам».";
+ mailCode.focus();
+ const step=mailStep;
+ mailTimer=setTimeout(()=>{if(mailStep===step&&!mailBusy){mailVerify.disabled=true;status.textContent="Срок действия кода истёк. Вернись ко входу и получи новый код.";}},seconds*1000);
+}
+if(mailBack)mailBack.onclick=()=>{
+ if(mailBusy)return;
+ closeMailStep();changeMode("login");$("team-login").focus();
+};
+if(mailForm)mailForm.onsubmit=async e=>{
+ e.preventDefault();
+ if(!mailStep||mailBusy||token)return;
+ const step=mailStep,code=mailCode.value.trim();
+ if(!/^\d{6}$/.test(code))return;
+ if(Date.now()>=step.until){mailVerify.disabled=true;status.textContent="Код истёк. Вернись ко входу, чтобы запросить новый.";return;}
+ mailBusy=true;mailVerify.disabled=mailBack.disabled=true;
+ status.textContent="Проверяю код…";
+ try{
+  const data={challenge:step.challenge,code},device=step.device;
+  if(device)data.device=device;
+  const r=await request("login-email-verify",{data});
+  if(mailStep!==step)return;
+  if(!/^[a-f0-9]{64}$/.test(r.token||""))throw Error("invalid_mail_response");
+  await saveSession(r.token,step.remember);
+  closeMailStep();
+  mode="login";renderMode();
+  status.textContent="";
+  await dashboard({openAdmin:true});
+ }catch(e){
+  if(mailStep!==step)return;
+  if(["email_code_expired","email_challenge_expired","email_attempt_limit","email_login_restart","challenge_expired","session_active","email_code_device"].includes(e.message)){
+   mailStep=null;clearTimeout(mailTimer);
+   status.textContent=e.message==="session_active"?message(e,"Другой сеанс уже активен."):"Этот код больше не действует. Вернись ко входу, чтобы запросить новый.";
+  }else if(["email_code_pending","email_code_not_delivered","email_code_not_sent","mail_not_sent"].includes(e.message)){
+   status.textContent="Письмо ещё отправляется. Дождись кода и попробуй снова.";
+  }else if(["email_code_invalid","invalid_code","invalid_email_code"].includes(e.message)||e.status===422){
+   status.textContent="Код не подошёл. Проверь цифры в последнем письме.";mailCode.select();
+  }else if(e.status===429)status.textContent="Слишком много попыток. Подожди или начни вход заново.";
+  else status.textContent="Не удалось проверить код. Можно попробовать ещё раз.";
+ }finally{
+  mailBusy=false;mailBack.disabled=false;
+  if(mailForm&&!mailForm.hidden)mailVerify.disabled=!mailStep||Date.now()>=step.until;
+ }
+};
 $("team-reload").onclick=()=>void dashboard();
 form.onsubmit=async e=>{
  e.preventDefault();
  if(token){restore();return;}
  if(reservedOwner()){location.assign(ownerPage.href);return;}
- if(!nonce)return;
+ if(!nonce||mailStep)return;
  const reset=mode==="reset",wasLogin=mode==="login",password=$("team-password").value;
  const upgrading=mode==="login"&&passwordTools?.mode==="upgrade";
  const newValue=upgrading?passwordTools.next.value:password;
@@ -581,11 +652,16 @@ form.onsubmit=async e=>{
  const saved=nonce;nonce="";$("team-enter").disabled=true;$("team-switch").disabled=true;$("team-forgot").disabled=true;
  try{
   const data={login:$("team-login").value,password,nonce:saved,answer:$("team-answer").value};
-  const device=window.freemanDeviceProof?.();if(device)data.device=device;
+  const device=wasLogin?loginDevice():window.freemanDeviceProof?.();if(device)data.device=device;
   if(upgrading){data.newPassword=newValue;data.confirmPassword=passwordTools.repeat.value;}
   if(reset){data.resetCode=$("team-reset-code").value;data.confirmPassword=$("team-new-confirm").value;}
   else if(mode==="register")data.name=$("team-name").value;
   const r=await request(reset?"reset-password":mode,{data});
+  if(wasLogin&&r.state==="email_code_required"){showMailStep(r,device);return;}
+  if(reset&&!r.token&&(r.state==="password_reset"||r.state==="password_reset_login_required"||r.requiresLogin===true||r.password_reset===true)){
+   changeMode("login");status.textContent="Пароль изменён, старые сеансы завершены. Войди заново с новым паролем.";return;
+  }
+  if(!/^[a-f0-9]{64}$/.test(r.token||""))throw Error("invalid_session_response");
   await saveSession(r.token,$("team-remember")?.getAttribute("aria-pressed")==="true");$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
   mode="login";renderMode();
   status.textContent=reset?"Пароль изменён. Другие сеансы завершены.":upgrading?"Пароль изменён.":"";await dashboard({openAdmin:wasLogin});
@@ -593,7 +669,9 @@ form.onsubmit=async e=>{
   if(error.status===409&&error.message==="password_upgrade"){
    if(passwordTools?.mode!=="upgrade")passwordTools?.set("upgrade");
    status.textContent="Старый пароль слишком простой. Задай новый и повтори вход с цифрами с новой картинки.";
-  }else if(error.status===422&&error.message==="weak_password")status.textContent=window.FreemanPasswords?.hint||"Новый пароль слишком простой.";
+  }else if(["login_email_unverified","staff_email_unverified","email_unverified"].includes(error.message))status.textContent="Для входа администратора нужна подтверждённая почта. Если доступа к аккаунту больше нет, обратись к владельцу.";
+  else if(["login_mail_unavailable","email_worker_unavailable","mail_not_configured"].includes(error.message))status.textContent="Почтовая служба сейчас не отвечает. Вход без кода не выполнен. Попробуй позже.";
+  else if(error.status===422&&error.message==="weak_password")status.textContent=window.FreemanPasswords?.hint||"Новый пароль слишком простой.";
   else status.textContent=message(error,reset?"Не удалось сменить пароль.":"Не удалось войти или создать аккаунт.");
   void challenge();
  }

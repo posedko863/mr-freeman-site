@@ -105,7 +105,7 @@
         else{
           if(e.message==="code_expired"){pending=false;code.value="";}
           if(e.message==="mail_not_configured")canSend=false;
-          const messages={invalid_email:"Проверь адрес: например, name@example.com.",invalid_code:"Код не подошёл. Проверь цифры или запроси новый код.",code_expired:"Код истёк или использованы все попытки. Запроси новый.",mail_rate:"Слишком много запросов. Подожди и попробуй позже.",mail_not_configured:"Отправка кодов пока не подключена.",mail_delivery:"Не удалось отправить письмо. Попробуй позже."};
+          const messages={staff_email_required:"Для этой роли нужен подтверждённый адрес. Если его надо сменить, обратись к владельцу сайта.",invalid_email:"Проверь адрес: например, name@example.com.",invalid_code:"Код не подошёл. Проверь цифры или запроси новый код.",code_expired:"Код истёк или использованы все попытки. Запроси новый.",mail_rate:"Слишком много запросов. Подожди и попробуй позже.",mail_not_configured:"Отправка кодов пока не подключена.",mail_delivery:"Не удалось отправить письмо. Попробуй позже."};
           status.textContent=messages[e.message]||(operation?"Не удалось сохранить изменение. Попробуй ещё раз.":"Не удалось загрузить почту.");
           retry.hidden=Boolean(data);
         }

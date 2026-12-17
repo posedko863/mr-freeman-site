@@ -14,6 +14,14 @@
 <button id="team-enter" type="submit">Создать аккаунт</button>
 <button id="team-switch" class="secondary" type="button">У меня уже есть аккаунт</button>
 <button id="team-forgot" class="secondary" type="button" hidden>Забыл пароль</button>
+</form>
+<form id="team-mail-step" hidden aria-labelledby="team-mail-step-title">
+<h3 id="team-mail-step-title">Подтверждение входа по почте</h3>
+<p class="meta" id="team-mail-step-hint">Открой подтверждённую почту и введи шестизначный код. Не пересылай его другим людям.</p>
+<label for="team-mail-code">Код из письма</label>
+<input id="team-mail-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required aria-describedby="team-mail-step-hint">
+<button type="submit" id="team-mail-verify">Подтвердить вход</button>
+<button class="secondary" type="button" id="team-mail-back">Вернуться ко входу</button>
 </form></section>
 <p id="team-status" role="status" aria-live="polite"></p>
 <section class="panel" id="team-work" hidden><h2 id="team-profile"></h2>

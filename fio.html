@@ -8,19 +8,22 @@ layout: null
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Политика конфиденциальности, правила и условия сайта «Жизнь от Mr. Freeman».">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#080f0a">
+<script src="assets/visitor-theme.js?v={{ site.time | date: '%s' }}" data-theme-scope="site"></script>
+<link rel="stylesheet" href="assets/visitor-theme.css?v={{ site.time | date: '%s' }}">
 <title>Fio • Правила и документы | MR. FREEMAN</title>
 <link rel="stylesheet" href="assets/fio.css?v={{ site.time | date: '%s' }}">
 <link rel="stylesheet" href="assets/compact-checkboxes.css?v={{ site.time | date: '%s' }}">
 </head>
 <body class="fio-document">
 <header class="fio-wrap fio-header">
-<a href="./">← На главную</a>
-<p class="fio-wordmark">Fio</p>
+<div class="fio-top"><a href="./">← На главную</a><label class="visitor-theme-picker" hidden><span>Тема сайта</span><select data-visitor-theme><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label></div>
+<div class="fio-hero"><div class="fio-brand"><img src="assets/emblem-header.webp" width="42" height="42" decoding="async" alt=""><div><span class="fio-wordmark">Fio</span><span class="fio-brand-text">Жизнь от Mr. Freeman</span></div></div>
 <h1>Правила и документы</h1>
-<p>«Жизнь от Mr. Freeman»</p>
-<p><small>Версия от <time datetime="2026-12-18">18 декабря 2026</time></small></p>
+<p class="fio-version"><small>Версия от <time datetime="2026-12-18">18 декабря 2026</time></small></p>
 <nav class="fio-links" aria-label="Документы сайта"><a href="#privacy">Политика конфиденциальности</a><a href="#rules">Правила сайта</a><a href="#administration">Правила администрации</a><a href="#operations">Порядок работы сайта</a><a href="#terms">Условия использования</a></nav>
+</div>
 </header>
 <main class="fio-wrap">
 <section class="fio-section" id="privacy" aria-labelledby="privacy-title"><h2 id="privacy-title">Политика конфиденциальности</h2><p class="fio-key"><strong>Главное:</strong> Почта и личные обращения не видны посетителям. Участников уведомляют о подключении владельца к служебному диалогу.</p><h3>Какие данные нужны сайту</h3>
@@ -42,7 +45,7 @@ layout: null
 </ol>
 <p>В зависимости от нарушения модератор может скрыть или удалить материал, ограничить отправку сообщений или заблокировать доступ. Если считаешь решение ошибочным, напиши владельцу через <a href="index.html#contact">«Контакты»</a> и укажи, что именно произошло.</p></section>
 <section class="fio-section" id="administration" aria-labelledby="administration-title"><h2 id="administration-title">Правила администрации</h2><p class="fio-key"><strong>Главное:</strong> До повышения прав нужно подтвердить почту и принять условия. Снимать права за нарушение может только владелец, с обязательной причиной.</p><ol class="fio-rules">
-<li><strong>A‑1. Допуск к роли.</strong> До активации повышенных прав участник принимает условия обязательных писем, подтверждает почту и заново входит в аккаунт. Уведомления о новых личных обращениях и @упоминаниях обязательны; письма о публикациях можно отключить. Владелец выбирает все категории почтовых уведомлений сам.</li>
+<li><strong>A‑1. Допуск к роли.</strong> До активации повышенных прав участник принимает условия обязательных писем, подтверждает почту и заново входит в аккаунт. Уведомления о новых личных обращениях и @упоминаниях обязательны; письма о публикациях можно отключить. При каждом новом входе администраторы 3-го и 4-го уровней подтверждают вход одноразовым кодом с привязанной почты. Действующий сеанс не требует кода при переходе по страницам. Владелец выбирает все категории почтовых уведомлений сам.</li>
 <li><strong>A‑2. Права только для работы.</strong> Используй выданные полномочия по назначению. Не модерируй из-за личного конфликта, не передавай доступ и не раскрывай служебные сведения. При конфликте интересов передай вопрос другому администратору или владельцу.</li>
 <li><strong>A‑3. Личные диалоги.</strong> Участник выбирает, кому написать. Не пересылай его сообщения третьим лицам без основания. Если нужен разбор, владелец может указать причину и подключиться к поддерживаемому диалогу на ограниченное время; оба собеседника получат уведомление.</li>
 <li><strong>A‑4. Решения с причиной.</strong> При нарушении владелец может указать код правила и причину, подтвердить снятие доступа и оставить участнику обычный аккаунт. Запись сохраняется в журнале, участнику приходит личное уведомление. Само наличие жалобы права автоматически не снимает.</li>
