@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "@supabase/realtime-js": "^2.120.1",
+    "esbuild": "^0.28.2"
+  }
+}
