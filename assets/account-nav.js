@@ -16,7 +16,7 @@
   const path = new URL(document.currentScript.src);
   const version = path.searchParams.get("v");
   await window.FreemanSessionVault?.ready;
-  let generation = 0, pending = null, checked = null, ownerCanModerate = false;
+  let generation = 0, pending = null, checked = null, ownerCanModerate = false, retryTimer=0, retryCount=0;
   window.freemanCanModerateComments = () =>
     Boolean(!leaving && checked?.mode === "owner" && same(checked,candidate()));
   const read = (storage, key) => {
@@ -76,15 +76,24 @@
     return team?{mode:"team",token:team}:null;
   }
   const same=(a,b)=>Boolean(a&&b&&a.token===b.token&&a.mode===b.mode);
+  function reconnect(){
+    clearTimeout(retryTimer);retryCount=0;
+    if(!document.hidden)refresh(true);
+  }
+  function scheduleRetry(active){
+    clearTimeout(retryTimer);
+    const delay=[2000,5000,12000][retryCount++];
+    if(delay)retryTimer=setTimeout(()=>{if(!document.hidden&&same(active,candidate()))refresh(true);},delay);
+  }
   function refresh(force=false) {
     if(leaving)return;
     const active=candidate();
     if(!active){
-      generation++;pending=checked=null;draw("");return;
+      clearTimeout(retryTimer);retryCount=0;generation++;pending=checked=null;draw("");return;
     }
     if(same(pending,active))return;
     if(!force&&same(checked,active)&&Date.now()<checked.until){draw(active.mode,true,checked.allowed);return;}
-    const checkedBefore=checked,id=++generation;pending=active;
+    clearTimeout(retryTimer);const checkedBefore=checked,id=++generation;pending=active;
     if(!same(checkedBefore,active)){draw(active.mode);say("Проверяю вход…");}
     const owner=active.mode==="owner",endpoint=owner?ownerEndpoint+"?action=session-status":teamEndpoint+"?action=me";
     void fetch(endpoint,{
@@ -114,9 +123,9 @@
       const allowed=!owner&&Array.isArray(data.account.permissions)&&data.account.permissions.some(p=>caps.includes(p));
       if(owner&&window.FreemanSessionVault?.ownerRemember())void window.FreemanSessionVault.remember("owner",active.token);
       checked={...active,allowed,until:Date.now()+45000};
-      draw(active.mode,true,allowed);say("");
+      retryCount=0;draw(active.mode,true,allowed);say("");
     }).catch(()=>{
-      if(id===generation&&!leaving&&same(active,candidate())){checked=null;draw(active.mode);say("Не удалось проверить вход. Открой «Мой аккаунт» или попробуй обновить страницу.");}
+      if(id===generation&&!leaving&&same(active,candidate())){checked=null;draw(active.mode);say("Не удалось связаться с сервером. Вход не сброшен. Проверяю снова…");scheduleRetry(active);}
     }).finally(()=>{if(id===generation)pending=null;});
   }
   async function logout() {
@@ -159,6 +168,8 @@
   } catch {}
   window.addEventListener("pageshow", event=>{if(event.persisted&&exit){leaving=false;exit.disabled=false;say("");}refresh(event.persisted);});
   window.addEventListener("storage", e => { if (e.key === teamKey || e.key === null) refresh(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(true); });
+  window.addEventListener("online",reconnect);
+  document.addEventListener("visibilitychange",reconnect);
   setInterval(()=>{if(!document.hidden)refresh();},45000);
 })();
+

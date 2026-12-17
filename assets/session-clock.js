@@ -46,9 +46,14 @@
     await window.FreemanSessionVault?.clear(s.mode,s.token);
     location.reload();
   }
+  function retry(s){
+    clearTimeout(s.retryTimer);
+    const delay=[2000,5000,12000][s.retries++];
+    if(delay)s.retryTimer=setTimeout(()=>{if(display===s&&!document.hidden)void sync(s,false);},delay);
+  }
   async function sync(s,touch){
     if(!s||s.pending||display!==s||!s.host.isConnected||liveToken(s.mode)!==s.token)return;
-    s.pending=true;s.lastAttempt=performance.now();
+    clearTimeout(s.retryTimer);s.pending=true;s.lastAttempt=performance.now();
     const headers={apikey:key,[s.mode==="owner"?"x-moderator-key":"x-team-token"]:s.token};
     if(touch)headers["Content-Type"]="application/json";
     const c=new AbortController(),timer=setTimeout(()=>c.abort(),8500);
@@ -60,18 +65,22 @@
       const data=await r.json();
       const idle=(new Date(data.expires_at)-new Date(data.server_now))/1000;
       if(!Number.isFinite(idle)||!Number.isInteger(data.active_seconds))throw Error();
-      s.timing={idle,active:86400-data.active_seconds,received:performance.now()};tick();
-    }catch{if(display===s&&!s.timing)s.host.textContent="Не удалось обновить таймер сеанса.";}
+      s.retries=0;s.timing={idle,active:86400-data.active_seconds,received:performance.now()};tick();
+    }catch{if(display===s){
+      if(!s.timing)s.host.textContent="Нет связи с сервером. Таймер обновится после подключения.";
+      retry(s);
+    }}
     finally{clearTimeout(timer);s.pending=false;}
   }
   window.freemanSessionClock=(host,mode,token)=>{
     if(!host)return;
     if(!/^[a-f0-9]{64}$/.test(token||"")||!["owner","team"].includes(mode)){
-      if(display?.host===host)display=null;
+      if(display?.host===host){clearTimeout(display.retryTimer);display=null;}
       host.replaceChildren();host.hidden=true;return;
     }
     if(display?.host===host&&display.token===token)return;
-    const s={host,mode,token,timing:null,lastAttempt:-Infinity,pending:false};
+    if(display)clearTimeout(display.retryTimer);
+    const s={host,mode,token,timing:null,lastAttempt:-Infinity,pending:false,retryTimer:0,retries:0};
     display=s;host.hidden=false;host.textContent="Загружаю таймер сеанса…";
     void sync(s,!document.hidden);
   };
@@ -90,6 +99,9 @@
     if(document.hidden)return;
     lastInteraction=performance.now();if(display)void sync(display,true);
   }
+  window.addEventListener("online",()=>{
+    if(display&&!document.hidden){display.retries=0;void sync(display,false);}
+  });
   document.addEventListener("visibilitychange",visit);
   window.addEventListener("pageshow",e=>{if(e.persisted)visit();});
   const active=()=>{lastInteraction=performance.now();};
@@ -99,3 +111,4 @@
     if(display&&!document.hidden)void sync(display,performance.now()-lastInteraction<=300000);
   },60000);
 })();
+
