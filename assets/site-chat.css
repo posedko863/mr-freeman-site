@@ -153,3 +153,22 @@ button.nick{font:inherit;font-weight:850;display:inline-block;min-height:36px;ma
 @media(pointer:coarse){.chat-voice-play>.chat-voice-action{min-block-size:34px}}
 
 .chat-voice-duration{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.79em}
+
+/* Keep native playback, the duration, and secondary actions together on phones. */
+@media(max-width:560px){
+ .chat-voice-play:has(>audio:not([hidden])){
+  display:grid;grid-template-columns:minmax(0,15rem) max-content max-content max-content;
+  gap:.2rem .32rem;align-items:center;justify-content:start;
+ }
+ .chat-voice-play:has(>audio:not([hidden]))>audio{min-inline-size:0;inline-size:100%;max-inline-size:none;height:34px}
+ .chat-voice-play:has(>audio:not([hidden]))>.chat-voice-action{min-inline-size:0;margin:0;padding-inline:.4rem}
+ .chat-voice-play:has(>audio:not([hidden]))>.chat-voice-speed select{margin:0;min-inline-size:0;min-block-size:34px;padding-inline:.28rem}
+ .chat-voice-play:has(>audio:not([hidden]))>[role="status"]{grid-column:1/-1}
+ .chat-voice-play:has(>audio:not([hidden]))>[role="status"]:empty{display:none}
+}
+@media(max-width:355px){
+ .chat-voice-play:has(>audio:not([hidden])){grid-template-columns:minmax(0,15rem) max-content max-content}
+ .chat-voice-play:has(>audio:not([hidden]))>.chat-voice-duration{grid-column:1;grid-row:2}
+ .chat-voice-play:has(>audio:not([hidden]))>.chat-voice-action:not([hidden]){grid-column:2;grid-row:1}
+ .chat-voice-play:has(>audio:not([hidden]))>.chat-voice-speed:not([hidden]){grid-column:3;grid-row:1}
+}
