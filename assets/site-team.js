@@ -4,7 +4,7 @@ const apiKey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
 const $=id=>document.getElementById(id);
 const create=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
 const button=(label,fn)=>{const b=create("button",label);b.type="button";b.className="secondary";b.onclick=fn;return b;};
-const roles={pending:"Без доступа",draft:"Только свои черновики",moderation:"Только модерация комментариев",draft_moderation:"Свои черновики и модерация",publish_moderation:"Публикация своих постов и модерация",blocked:"Заблокирован"};
+const roles={pending:"Без доступа",draft:"Только свои черновики",moderation:"Только управление комментариями",draft_moderation:"Свои черновики и управление комментариями",publish_moderation:"Публикация своих постов и управление комментариями",blocked:"Заблокирован"};
 const timestamp=new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"});
 const date=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?timestamp.format(d):"—";};
 async function request(action,opts={}){
@@ -139,7 +139,7 @@ async function dashboard(){
   }
   if(["moderation","draft_moderation","publish_moderation"].includes(account.role)){
    const {comments}=await request("comments",{team:session});if(k!==operation||session!==token)return;
-   area.append(create("h3","Недавние комментарии"));
+   area.append(create("h3","Управление комментариями"));
    if(!comments.length)area.append(create("p","Комментариев пока нет."));
    for(const c of comments){
     const item=create("article");item.className="panel";item.append(create("strong",c.nickname),create("p",c.body),create("p",date(c.created_at)+(c.approved?" · Публичный":" · Скрыт")));
