@@ -32,6 +32,22 @@
     if(!/^diary-[1-9][0-9]{0,7}$/.test(entry||"")||article.querySelector(".diary-comments"))return;
     const url=endpoint+"?entry="+encodeURIComponent(entry);
     const getHeaders={apikey:config.dataset.publishableKey};
+    const storeKey="freeman-comment-owner-v1:"+entry;
+    const tokenPattern=/^[0-9a-f]{64}$/;
+    const idPattern=/^[1-9][0-9]{0,17}$/;
+    let selfKey="";
+    function ownerKey(create=false){
+      try{const stored=localStorage.getItem(storeKey);if(stored&&tokenPattern.test(stored))selfKey=stored;}catch{}
+      if(!selfKey&&create){
+        selfKey=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
+        try{localStorage.setItem(storeKey,selfKey);}catch{}
+      }
+      return selfKey;
+    }
+    function ownerHeaders(create=false){
+      const value=ownerKey(create);
+      return value?{...getHeaders,"x-comment-owner":value}:getHeaders;
+    }
     const panel=element("section");panel.className="diary-comments";panel.setAttribute("aria-labelledby","comments-title-"+entry);
     const title=element("h4","Комментарии");title.id="comments-title-"+entry;
     const verification=makeVerification(async()=>{const r=await request(url+"&action=challenge",{headers:getHeaders,credentials:"omit",cache:"no-store"});if(!r.ok)throw Error();return r.json();},entry);
@@ -39,6 +55,15 @@
     const composeTitle=element("summary","Написать комментарий");
     const readStatus=element("p");readStatus.setAttribute("role","status");
     const list=element("ul");list.className="diary-comments-list";
+    const minePanel=element("details");minePanel.hidden=!ownerKey();
+    const mineSummary=element("summary","Мои комментарии");
+    const mineNote=element("p","Здесь видны и скрытые комментарии, оставленные в этом браузере.");
+    mineNote.className="diary-comment-help";
+    const mineStatus=element("p");mineStatus.setAttribute("role","status");
+    const mineList=element("ul");mineList.className="diary-comments-list";
+    const mineMore=element("button","Показать ещё");mineMore.type="button";mineMore.hidden=true;
+    minePanel.append(mineSummary,mineNote,mineStatus,mineList,mineMore);
+    const deleteStatus=element("p");deleteStatus.setAttribute("role","status");deleteStatus.className="diary-comment-delete-status";
     const form=element("form");form.autocomplete="off";
     const nameLabel=element("label","Имя или псевдоним");
     const name=element("input");name.maxLength=32;name.required=true;name.autocomplete="off";
@@ -53,29 +78,73 @@
     const button=element("button","Опубликовать");button.type="submit";
     const status=element("p");status.setAttribute("role","status");
     form.append(nameLabel,textLabel,botLabel,help,verification.area,button,status);
-    composer.append(composeTitle,form);panel.append(title,readStatus,list,composer);article.append(panel);
+    composer.append(composeTitle,form);panel.append(title,readStatus,list,minePanel,deleteStatus,composer);article.append(panel);
     function dirty(){form.toggleAttribute("data-comment-draft",Boolean(name.value.trim()||body.value.trim()||button.disabled));}
     const draftKey="freeman-comment-draft:"+entry;
     try{const draft=JSON.parse(sessionStorage.getItem(draftKey)||"null");if(draft){name.value=String(draft.name||"").slice(0,32);body.value=String(draft.body||"").slice(0,500);composer.open=Boolean(name.value||body.value);dirty();}}catch{}
     form.addEventListener("input",()=>{dirty();try{if(name.value||body.value)sessionStorage.setItem(draftKey,JSON.stringify({name:name.value,body:body.value}));else sessionStorage.removeItem(draftKey);}catch{}});
+    const deleting=new Set();
+    function renderComment(row){
+      const li=element("li"),meta=element("div");meta.className="diary-comment-meta";
+      meta.append(element("strong",row.nickname));
+      const time=postedAt(row.created_at);if(time)meta.append(time);
+      if(row.hidden===true)meta.append(element("span","Скрыт"));
+      li.append(meta,element("p",row.body));
+      if(typeof row.own_id==="string"&&idPattern.test(row.own_id)&&ownerKey()){
+        const id=row.own_id;
+        li.dataset.ownCommentId=id;
+        const remove=element("button","Удалить мой комментарий");remove.type="button";remove.className="diary-delete-own";
+        remove.disabled=deleting.has(id);
+        remove.onclick=async()=>{
+          if(deleting.has(id)||!confirm("Удалить этот комментарий? Отменить удаление не получится."))return;
+          deleting.add(id);deleteStatus.textContent="Удаляем комментарий…";
+          for(const row of panel.querySelectorAll('[data-own-comment-id="'+id+'"] button'))row.disabled=true;
+          try{
+            const res=await request(url+"&id="+encodeURIComponent(id),{method:"DELETE",headers:ownerHeaders(),credentials:"omit",cache:"no-store"});
+            if(res.status===404){
+              deleteStatus.textContent="Комментарий уже удалён или этот браузер не может его удалить.";
+              return;
+            }
+            if(!res.ok)throw Error();
+            for(const row of panel.querySelectorAll('[data-own-comment-id="'+id+'"]'))row.remove();
+            deleteStatus.textContent="Комментарий удалён.";
+            await loadComments(true);
+            if(minePanel.open&&!mineList.childElementCount)await loadMine();
+          }catch{deleteStatus.textContent="Удалить не удалось. Попробуй ещё раз.";}
+          finally{deleting.delete(id);for(const row of panel.querySelectorAll('[data-own-comment-id="'+id+'"] button'))row.disabled=false;}
+        };
+        li.append(remove);
+      }
+      return li;
+    }
+    let mineNext=null,mineLoading=false;
+    async function loadMine(more=false){
+      if(mineLoading||more&&!mineNext)return;
+      mineLoading=true;mineMore.disabled=true;mineStatus.textContent="Загружаем…";
+      try{
+        const suffix=more?"&before="+encodeURIComponent(mineNext):"";
+        const r=await request(url+"&action=mine"+suffix,{headers:ownerHeaders(),credentials:"omit",cache:"no-store"});
+        if(!r.ok)throw Error();
+        const data=await r.json();if(!Array.isArray(data.comments))throw Error();
+        const children=data.comments.map(renderComment);
+        if(more)mineList.append(...children);else mineList.replaceChildren(...children);
+        mineNext=typeof data.next==="string"&&idPattern.test(data.next)?data.next:null;
+        mineMore.hidden=!mineNext;mineStatus.textContent=mineList.childElementCount?"":"В этом браузере ещё нет твоих комментариев к записи.";
+      }catch{mineStatus.textContent="Не удалось загрузить список. Открой его ещё раз.";}
+      finally{mineLoading=false;mineMore.disabled=false;}
+    }
+    minePanel.addEventListener("toggle",()=>{if(minePanel.open)void loadMine();});
+    mineMore.onclick=()=>void loadMine(true);
     let viewing=false, refreshAgain=false, failed=false;
     async function loadComments(force=false){
       if(viewing){refreshAgain=refreshAgain||force;return;}
       viewing=true;if(!list.childElementCount)readStatus.textContent="Загружаем комментарии…";
       try{
-        const response=await request(url,{headers:getHeaders,credentials:"omit",cache:"no-store"});
+        const response=await request(url,{headers:ownerHeaders(),credentials:"omit",cache:"no-store"});
         if(!response.ok)throw new Error("Unavailable");
         const data=await response.json();
         if(!Array.isArray(data.comments))throw new Error("Invalid data");
-        list.replaceChildren(...data.comments.map(row=>{
-          const li=element("li");
-          const meta=element("div");meta.className="diary-comment-meta";
-          meta.append(element("strong",row.nickname));
-          const time=postedAt(row.created_at);
-          if(time)meta.append(time);
-          li.append(meta,element("p",row.body));
-          return li;
-        }));
+        list.replaceChildren(...data.comments.map(renderComment));
         failed=false;
         readStatus.textContent=data.comments.length?"":"Пока нет комментариев. Можешь оставить первый.";
       }catch{failed=true;readStatus.textContent="Не удалось обновить комментарии. Открой форму, чтобы попробовать снова.";}
@@ -101,12 +170,13 @@
       let sent=false;
       button.disabled=true;dirty();status.textContent="Отправляем…";
       try{
-        const response=await request(url,{method:"POST",headers:{...getHeaders,"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({nickname:name.value.trim(),body:body.value.trim(),website:bot.value,verification:proof})});
+        const response=await request(url,{method:"POST",headers:{...ownerHeaders(true),"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({nickname:name.value.trim(),body:body.value.trim(),website:bot.value,verification:proof})});
         if(response.status===422){status.textContent="Ответ не подошёл или время истекло. Реши новый пример.";return;}
         if(response.status===429){status.textContent="Слишком много сообщений. Попробуй через несколько минут.";return;}
         if(response.status===400||response.status===413){status.textContent="Проверь имя и длину комментария: от 3 до 500 символов.";return;}
         if(response.status!==201&&response.status!==202)throw new Error("Unavailable");
-        sent=true;
+        sent=true;minePanel.hidden=!ownerKey();
+        if(minePanel.open)void loadMine();
         form.reset();try{sessionStorage.removeItem(draftKey);}catch{}
         if(response.status===201){status.textContent="Комментарий опубликован.";await loadComments(true);}
         else{status.textContent="Комментарий сохранён, но пока не опубликован.";}
