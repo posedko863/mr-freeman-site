@@ -160,7 +160,7 @@ async function showOwner(current,newLogin=false){
  const {entries}=await api();if(token!==current)return;
  if(!Array.isArray(entries))throw Error("Invalid response");
  let titles=new Map();
- try{const r=await (window.freemanServerFetch||fetch)("content.json",{cache:"no-store"});if(r.ok){const d=await r.json();titles=new Map((d.diary||[]).map(x=>[x.comment_id,x.title]));}}catch{}
+ try{const r=await (window.freemanServerFetch||fetch)("content.json",{cache:"no-store",signal:AbortSignal.timeout(4000)});if(r.ok){const d=await r.json();titles=new Map((d.diary||[]).map(x=>[x.comment_id,x.title]));}}catch{}
  if(token!==current)return;
  select.replaceChildren(...entries.map(entry=>{const opt=eld("option",titles.get(entry)||"Запись №"+entry.slice(6));opt.value=entry;return opt;}));
  try{sessionStorage.setItem(ownerAdminSession,current);}catch{}
@@ -336,19 +336,38 @@ if(publicLogout&&/^[a-f0-9]{64}$/.test(previousOwner)){
 }else if(/^[a-f0-9]{64}$/.test(previousOwner)){
  const login=by("login"),button=by("login-button"),status=document.createElement("p");
  status.setAttribute("role","status");login.before(status);login.hidden=true;button.disabled=true;
+ let restoring=false,recoveredDuringCheck=false,done=false,retryTimer=0,retries=0;
+ const stillStored=()=>{try{return sessionStorage.getItem(ownerAdminSession)===previousOwner;}catch{return false;}};
+ const cleanup=()=>{
+  done=true;clearTimeout(retryTimer);
+  window.removeEventListener("online",wake);
+  window.removeEventListener("freeman-server-restored",wake);
+  document.removeEventListener("visibilitychange",wake);
+ };
  const restore=async()=>{
+  if(done||restoring||!stillStored()||document.hidden)return;
+  clearTimeout(retryTimer);restoring=true;
   status.textContent="Проверяю сохранённый вход…";
-  try{await showOwner(previousOwner);status.remove();button.disabled=false;}
-  catch(e){
+  try{
+   await showOwner(previousOwner);
+   if(token===previousOwner&&!by("admin-tabs").hidden){cleanup();status.remove();button.disabled=false;}
+  }catch(e){
    token="";
-   if(e.status===401){status.remove();button.disabled=false;lock("Сеанс закончился. Войди снова.",previousOwner);}
+   if(e.status===401){cleanup();status.remove();button.disabled=false;lock("Сеанс закончился. Войди снова.",previousOwner);}
    else{
-    status.textContent="Не удалось проверить сохранённый сеанс. ";
+    status.textContent="Сервер пока не ответил. Сохранённый вход не удалён. ";
     const retry=document.createElement("button");retry.type="button";retry.textContent="Повторить проверку";
     retry.onclick=()=>void restore();status.append(retry);
+    const delay=recoveredDuringCheck?300:[2500,6000,15000][retries++];
+    recoveredDuringCheck=false;
+    if(delay)retryTimer=setTimeout(()=>void restore(),delay);
    }
-  }
+  }finally{restoring=false;}
  };
+ function wake(){if(done||!stillStored()||document.hidden)return;retries=0;if(restoring)recoveredDuringCheck=true;else void restore();}
+ window.addEventListener("online",wake);
+ window.addEventListener("freeman-server-restored",wake);
+ document.addEventListener("visibilitychange",wake);
  void restore();
 }else void verification.load();
 })();

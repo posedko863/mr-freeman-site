@@ -12,7 +12,10 @@ window.freemanServerFetch=async(input,options)=>{
  if(typeof input!=="string"&&!(input instanceof URL))return fetch(input,options);
  let url;try{url=new URL(input,location.href);}catch{return fetch(input,options);}
  if(url.origin!==primary||url.username||url.password||!url.pathname.startsWith(prefix)||!allowed.has(url.pathname.slice(prefix.length)))return fetch(input,options);
- if(!chosen&&selection)await selection;
+ if(!chosen&&selection){
+  let cap;try{await Promise.race([selection,new Promise(resolve=>{cap=setTimeout(resolve,2500);})]);}
+  finally{clearTimeout(cap);}
+ }
  if(options?.signal?.aborted)throw options.signal.reason??new DOMException("Aborted","AbortError");
  if(chosen!==alternate)return fetch(input,options);
  const target=new URL(alternate);
@@ -25,29 +28,32 @@ const badge=document.createElement("p");
 badge.className="freeman-server-status";
 badge.setAttribute("role","status");badge.hidden=true;document.body.append(badge);
 let state="unknown",misses=0,timer=0,flight=null,hide=0,freshCheck=0,staticReachable=null;
-function show(text){clearTimeout(hide);badge.hidden=!text;badge.textContent=text;}
+function show(text,ms=3000){
+ clearTimeout(hide);badge.hidden=!text;badge.textContent=text;
+ if(text)hide=setTimeout(()=>show(""),ms);
+}
 function setState(next,routeChanged=false){
  if(state===next&&!routeChanged){if(next==="unreachable"&&Date.now()-freshCheck>=45000)checkPages();return;}
  const old=state;state=next;
  if(next==="online"){
   if(old==="offline"||old==="unreachable"||routeChanged){
    show("Связь с сервером восстановлена. Обновляем данные…");
-   hide=setTimeout(()=>show(""),3800);
+
    window.dispatchEvent(new Event("freeman-server-restored"));
   }else show("");
  }
  if(next==="offline")show("Нет подключения к интернету. Данные обновятся, когда сеть вернётся.");
  if(next==="unreachable"){
-  show("Сеть подключена, но сервер сайта не отвечает. Проверяем снова…");
+  show("Сеть подключена, но сервер сайта не отвечает.");
   if(Date.now()-freshCheck>=45000)checkPages();
-  else if(staticReachable===true)show("Страницы доступны, но сервер аккаунта и чата не отвечает. Проверяем снова…");
+  else if(staticReachable===true)show("Страницы доступны, но сервер аккаунта и чата не отвечает.");
  }
 }
 function checkPages(){
  freshCheck=Date.now();
  staticProbe().then(up=>{
   staticReachable=up;
-  if(state==="unreachable"&&up===true)show("Страницы доступны, но сервер аккаунта и чата не отвечает. Проверяем снова…");
+  if(state==="unreachable"&&up===true&&!badge.hidden&&badge.textContent.startsWith("Сеть подключена"))badge.textContent="Страницы доступны, но сервер аккаунта и чата не отвечает.";
  });
 }
 async function staticProbe(){
@@ -77,7 +83,8 @@ async function probe(){
  clearTimeout(timer);
  if(document.hidden||flight)return;
  if(navigator.onLine===false){setState("offline");return;}
- const ctrl=new AbortController(),deadline=setTimeout(()=>ctrl.abort(),5500);
+ if(state==="offline"||state==="unreachable")show("Переподключаемся к серверу…");
+ const ctrl=new AbortController(),deadline=setTimeout(()=>ctrl.abort(),12000);
  flight=ctrl;
  let wait=30000;
  try{
@@ -86,7 +93,7 @@ async function probe(){
   const settled=check.then(()=>{},()=>{});selection=settled;
   const next=await check;
   if(flight!==ctrl||document.hidden)return;
-  const changed=chosen!==null&&chosen!==next;
+  const changed=chosen!==next&&(chosen!==null||next===alternate);
   chosen=next;misses=0;setState("online",changed);
  }catch{
   if(flight!==ctrl||document.hidden)return;

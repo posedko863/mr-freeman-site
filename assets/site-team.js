@@ -432,12 +432,17 @@ $("team-logout").onclick=async()=>{
  catch{if(token===prev)status.textContent="Не удалось завершить сеанс. Проверь подключение и нажми «Выйти» ещё раз.";}
  finally{b.disabled=false;}
 };
+let restoringTeam=false,restoreAgain=false;
 function restore(){
- if(!token)return;
+ if(!token||restoringTeam||document.hidden)return;
  $("team-sign").hidden=true;
  $("team-enter").disabled=true;
  status.textContent="Проверяю сохранённый вход…";
- void dashboard();
+ restoringTeam=true;
+ void dashboard().finally(()=>{
+  restoringTeam=false;
+  if(restoreAgain){restoreAgain=false;if(token&&work.hidden&&!document.hidden)void restore();}
+ });
 }
 let boundSession="";
 function bindTeamDevice(session){
@@ -587,6 +592,13 @@ if(helperMode){
  window.addEventListener("pageshow",event=>{if(event.persisted)void recheckPanel();});
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void recheckPanel();});
 }
+function restoreOnRecovery(){
+ if(!token||!work.hidden||document.hidden)return;
+ if(restoringTeam)restoreAgain=true;else void restore();
+}
+window.addEventListener("online",restoreOnRecovery);
+window.addEventListener("freeman-server-restored",restoreOnRecovery);
+document.addEventListener("visibilitychange",restoreOnRecovery);
 window.addEventListener("freeman-session-invalidated",event=>{if(event.detail?.mode==="team"&&token)leave("Сеанс закончен в другой вкладке.");});
 renderMode();if(token)restore();else void challenge();
 })();
