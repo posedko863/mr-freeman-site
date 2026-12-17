@@ -4,7 +4,7 @@ const apiKey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
 const $=id=>document.getElementById(id);
 const create=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
 const button=(label,fn)=>{const b=create("button",label);b.type="button";b.className="secondary";b.onclick=fn;return b;};
-const roles={pending:"Уровень 0 · Без доступа",draft:"Уровень 1 · Автор",moderation:"Модератор · только комментарии",draft_moderation:"Уровень 2 · Редактор",publish_moderation:"Уровень 3 · Администратор",custom:"Индивидуальные права",blocked:"Заблокирован"};
+const roles={pending:"Уровень 0 · Без доступа",draft:"Уровень 1 · Автор",moderation:"Модератор · только комментарии",draft_moderation:"Уровень 2 · Редактор",publish_moderation:"Уровень 3 · Администратор",senior:"Уровень 4 · Старший администратор",custom:"Индивидуальные права",blocked:"Заблокирован"};
 const choices={draft:"Создавать и редактировать свои черновики",publish:"Публиковать свои посты",hide:"Скрывать комментарии",show:"Возвращать скрытые комментарии",delete_comment:"Удалять комментарии навсегда"};
 const legacy={pending:[],blocked:[],draft:["draft"],moderation:["hide","show"],draft_moderation:["draft","hide","show"],publish_moderation:["draft","publish","hide","show"]};
 function permissions(account,pending=false){
@@ -18,8 +18,13 @@ function applyNameStyle(el,active,color){
  el.classList.toggle("team-admin-name",active);
  el.dataset.adminColor=active?colorKey(color):"";
 }
-function roleLabel(account,pending=false){
+const seniorPermissions=Object.freeze(Object.keys(choices));
+function roleKey(account,pending=false){
  const role=pending?account.pending_role:account.role;
+ return role==="custom"&&seniorPermissions.every(p=>permissions(account,pending).includes(p))?"senior":role;
+}
+function roleLabel(account,pending=false){
+ const role=roleKey(account,pending);
  return role==="custom"?("Индивидуальные права: "+permissions(account,pending).map(k=>choices[k]).join(", ")):(roles[role]||"Без доступа");
 }
 const timestamp=new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"});
@@ -69,8 +74,9 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
   "1 · Автор: создаёт и редактирует свои черновики.",
   "2 · Редактор: права автора плюс скрытие и восстановление комментариев.",
   "3 · Администратор: права редактора плюс публикация своих постов.",
+  "4 · Старший администратор: все права уровня 3 плюс удаление комментариев, кроме комментариев владельца.",
   "Отдельно: модератор управляет только видимостью комментариев.",
-  "Удаление комментариев навсегда включается только вручную. Управление аккаунтами и правами остаётся у владельца."
+  "Удаление комментариев доступно на уровне 4 или после ручного назначения. Управление аккаунтами, правами и материалами владельца остаётся у владельца."
  ])levelsList.append(create("li",item));
  levels.append(levelsList);list.before(count,filterLine,note,noMatch,levels);
  let generation=0;
@@ -122,17 +128,19 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
     appearance.append(create("p","Пустое поле возвращает имя профиля. Цвет виден только пока действуют права администратора."),nameLabel,colorLabel,previewLine,save,feedback);
     card.append(appearance);
     const select=create("select"),label=create("label","Назначить права");label.append(select);
-    for(const [k,v] of Object.entries(roles)){const o=create("option",v);o.value=k;select.append(o);}
-    select.value=a.pending_role||a.role;
+    for(const [k,v] of Object.entries(roles)){const o=create("option",v);o.value=k;o.disabled=k==="senior"&&a.role==="blocked";select.append(o);}
+    select.value=roleKey(a,Boolean(a.pending_role));
     const apply=button("Подтвердить выбор",async()=>{
      const next=select.value;if(next==="custom"||!confirm("Изменить права @"+a.login+" на «"+roles[next]+"»?"))return;
      apply.disabled=true;clearCode();const before=generation;
      try{
-      const r=await request("owner-role",{owner:token,data:{id:a.id,role:next}});
+      const r=next==="senior"
+       ?await request("owner-permissions",{owner:token,data:{id:a.id,permissions:seniorPermissions}})
+       :await request("owner-role",{owner:token,data:{id:a.id,role:next}});
       if(before!==generation||getToken()!==token)return;
       await load(Boolean(r.code));
       if(!getToken()||getToken()!==token||generation!==before+1)return;
-      if(r.code){code.value=r.code;code.hidden=false;code.focus();code.select();status.textContent="Код для @"+a.login+" действителен 30 минут. Передай его человеку лично. До ввода кода прав нет.";}
+      if(r.code){code.value=r.code;code.hidden=false;code.focus();code.select();status.textContent="Код для @"+a.login+" действителен 30 минут. Передай его человеку лично. Новые права откроются после ввода кода.";}
       else status.textContent="Доступ изменён сразу.";
      }catch(e){if(before===generation)error(e);}
      finally{apply.disabled=select.value==="custom";}
