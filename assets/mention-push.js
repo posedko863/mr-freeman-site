@@ -107,8 +107,8 @@
       }
       const seconds=Math.ceil((run.at+12000-Date.now())/1000);
       if(seconds>0)backgroundStatus.textContent="Сверни сайт сейчас. Тест отправится через "+seconds+" с.";
-      else if(Date.now()-run.at<95000)backgroundStatus.textContent="Ждём, пока браузер получит push. Проверь шторку, затем вернись сюда.";
-      else {backgroundStatus.textContent="Браузер не подтвердил получение фонового push. Если локальный тест виден, переподключи push на этом устройстве.";return;}
+      else if(Date.now()-run.at<320000)backgroundStatus.textContent="Ждём, пока браузер получит push. Проверь шторку. Доставка может занять до 5 минут.";
+      else {backgroundStatus.textContent="За 5 минут браузер не подтвердил получение фонового push.";return;}
       bgTimer=setTimeout(checkBackground,1300);
     }
     const draw=()=>{
@@ -222,6 +222,7 @@
     };
     window.addEventListener("pageshow",()=>{if(isCurrent()){void sync();void checkBackground();}});
     window.addEventListener("focus",()=>{if(isCurrent()){void sync();void checkBackground();}});
+    window.addEventListener("freeman-server-restored",()=>{if(isCurrent()){void sync();void checkBackground();}});
     void sync();void checkBackground();
   };
   const panels=new WeakMap();
