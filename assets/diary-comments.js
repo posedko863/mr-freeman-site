@@ -17,8 +17,10 @@
     if(!/^diary-[1-9][0-9]{0,7}$/.test(entry||"")||article.querySelector(".diary-comments"))return;
     const url=endpoint+"?entry="+encodeURIComponent(entry);
     const getHeaders={apikey:config.dataset.publishableKey};
-    const panel=element("details");panel.className="diary-comments";
-    const title=element("summary","Комментарии");
+    const panel=element("section");panel.className="diary-comments";panel.setAttribute("aria-labelledby","comments-title-"+entry);
+    const title=element("h4","Комментарии");title.id="comments-title-"+entry;
+    const composer=element("details");composer.className="diary-comments-form";
+    const composeTitle=element("summary","Написать комментарий");
     const readStatus=element("p");readStatus.setAttribute("role","status");
     const list=element("ul");list.className="diary-comments-list";
     const form=element("form");form.autocomplete="off";
@@ -35,15 +37,15 @@
     const button=element("button","Опубликовать");button.type="submit";
     const status=element("p");status.setAttribute("role","status");
     form.append(nameLabel,textLabel,botLabel,help,button,status);
-    panel.append(title,readStatus,list,form);article.append(panel);
+    composer.append(composeTitle,form);panel.append(title,readStatus,list,composer);article.append(panel);
     function dirty(){form.toggleAttribute("data-comment-draft",Boolean(name.value.trim()||body.value.trim()||button.disabled));}
     const draftKey="freeman-comment-draft:"+entry;
-    try{const draft=JSON.parse(sessionStorage.getItem(draftKey)||"null");if(draft){name.value=String(draft.name||"").slice(0,32);body.value=String(draft.body||"").slice(0,500);dirty();}}catch{}
+    try{const draft=JSON.parse(sessionStorage.getItem(draftKey)||"null");if(draft){name.value=String(draft.name||"").slice(0,32);body.value=String(draft.body||"").slice(0,500);composer.open=Boolean(name.value||body.value);dirty();}}catch{}
     form.addEventListener("input",()=>{dirty();try{if(name.value||body.value)sessionStorage.setItem(draftKey,JSON.stringify({name:name.value,body:body.value}));else sessionStorage.removeItem(draftKey);}catch{}});
-    let viewing=false;
-    async function loadComments(){
-      if(!panel.open||viewing)return;
-      viewing=true;readStatus.textContent="Загружаем комментарии…";
+    let viewing=false, refreshAgain=false, failed=false;
+    async function loadComments(force=false){
+      if(viewing){refreshAgain=refreshAgain||force;return;}
+      viewing=true;if(!list.childElementCount)readStatus.textContent="Загружаем комментарии…";
       try{
         const response=await request(url,{headers:getHeaders,credentials:"omit",cache:"no-store"});
         if(!response.ok)throw new Error("Unavailable");
@@ -54,11 +56,13 @@
           li.append(element("strong",row.nickname),element("p",row.body));
           return li;
         }));
+        failed=false;
         readStatus.textContent=data.comments.length?"":"Пока нет комментариев. Можешь оставить первый.";
-      }catch{readStatus.textContent="Не удалось загрузить. Закрой и открой комментарии ещё раз.";}
-      finally{viewing=false;}
+      }catch{failed=true;readStatus.textContent="Не удалось обновить комментарии. Открой форму, чтобы попробовать снова.";}
+      finally{viewing=false;if(refreshAgain){refreshAgain=false;void loadComments();}}
     }
-    panel.addEventListener("toggle",loadComments);
+    composer.addEventListener("toggle",()=>{if(composer.open&&failed)void loadComments();});
+    void loadComments();
     form.addEventListener("submit",async event=>{
       event.preventDefault();
       if(button.disabled)return;
@@ -70,7 +74,7 @@
         if(response.status===400||response.status===413){status.textContent="Проверь имя и длину комментария: от 3 до 500 символов.";return;}
         if(response.status!==201&&response.status!==202)throw new Error("Unavailable");
         form.reset();try{sessionStorage.removeItem(draftKey);}catch{}
-        if(response.status===201){status.textContent="Комментарий опубликован.";await loadComments();}
+        if(response.status===201){status.textContent="Комментарий опубликован.";await loadComments(true);}
         else{status.textContent="Комментарий сохранён, но пока не опубликован.";}
       }catch{status.textContent="Подтверждение не пришло. Текст сохранён в форме; можно нажать «Опубликовать» ещё раз.";}
       finally{button.disabled=false;dirty();}
