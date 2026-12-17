@@ -140,14 +140,29 @@ const helperMode=Boolean(adminHelper)&&new URLSearchParams(location.search).get(
 if(adminHelper&&!helperMode)return;
 if(helperMode){$("owner-workspace").hidden=true;adminHelper.hidden=false;}
 const form=$("team-form"),work=$("team-work"),status=$("team-status"),area=$("team-roles");
+const ownerLink=$("team-owner-login"),ownerTip=$("team-owner-tip");
+const ownerPage=new URL("admin.html",location.href);
+if(Number.isSafeInteger(sourceBuild)&&sourceBuild>0)ownerPage.searchParams.set("v",String(sourceBuild));
+if(ownerLink)ownerLink.href=ownerPage.href;
+const reservedOwner=()=>($("team-login")?.value||"").trim().toLowerCase()==="mrfreeman";
 const nextComment=new URLSearchParams(location.search).get("comment")||"";
 const commentReturn=/^diary-[1-9][0-9]{0,7}$/.test(nextComment)?nextComment:"";
 const accessKey="freeman-team-session-v1";
 let mode=helperMode||commentReturn?"login":"register",nonce="",token="",operation=0,proofRun=0;
-function saveSession(value){
- token=value;try{if(value)sessionStorage.setItem(accessKey,value);else sessionStorage.removeItem(accessKey);}catch{}
+function readSession(storage){
+ try{const raw=storage.getItem(accessKey)||"";return /^[0-9a-f]{64}$/.test(raw)?raw:"";}catch{return "";}
 }
-try{const old=sessionStorage.getItem(accessKey)||"";if(/^[0-9a-f]{64}$/.test(old))token=old;}catch{}
+function saveSession(value,remember=false){
+ const previous=token;
+ token=value;
+ try{if(value)sessionStorage.setItem(accessKey,value);else if(readSession(sessionStorage)===previous)sessionStorage.removeItem(accessKey);}catch{}
+ try{
+  if(value&&remember)localStorage.setItem(accessKey,value);
+  else if(value||readSession(localStorage)===previous)localStorage.removeItem(accessKey);
+ }catch{}
+}
+token=readSession(sessionStorage)||readSession(localStorage);
+if(token)try{sessionStorage.setItem(accessKey,token);}catch{}
 if(commentReturn){
  const back=$("team-comment-return");back.href="./#"+commentReturn;back.hidden=false;
 }
@@ -176,7 +191,9 @@ function changeMode(next){
  renderMode();status.textContent="";void challenge();
 }
 $("team-switch").onclick=()=>changeMode(mode==="login"?"register":"login");
-$("team-forgot").onclick=()=>changeMode("reset");
+$("team-forgot").onclick=()=>{if(reservedOwner()){location.assign(ownerPage.href);return;}changeMode("reset");};
+$("team-login").addEventListener("input",()=>{if(ownerTip)ownerTip.hidden=!reservedOwner();});
+if(ownerTip)ownerTip.hidden=!reservedOwner();
 function leave(){const prev=token;saveSession("");operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;$("team-password").value="";$("team-code").value="";status.textContent="Вы вышли из аккаунта.";if(prev)void request("logout",{team:prev,data:{}}).catch(()=>{});void challenge();}
 $("team-logout").onclick=leave;
 async function dashboard(){
@@ -184,7 +201,7 @@ async function dashboard(){
  try{
   const {account}=await request("me",{team:session});if(k!==operation||session!==token)return;
   if(commentReturn){
-   let retained=false;try{retained=sessionStorage.getItem(accessKey)===session;}catch{}
+   const retained=readSession(sessionStorage)===session||readSession(localStorage)===session;
    if(retained){location.replace("./#"+commentReturn);return;}
   }
   $("team-sign").hidden=true;work.hidden=false;area.replaceChildren();$("team-profile").textContent=account.name+" · @"+account.login;
@@ -237,7 +254,9 @@ $("team-activate").onsubmit=async ev=>{
  catch(e){if(token===thisToken)status.textContent=message(e,"Не удалось активировать права.");}
 };
 form.onsubmit=async e=>{
- e.preventDefault();if(!nonce)return;
+ e.preventDefault();
+ if(reservedOwner()){location.assign(ownerPage.href);return;}
+ if(!nonce)return;
  const reset=mode==="reset",password=$("team-password").value;
  if(reset&&password!==$("team-new-confirm").value){status.textContent="Новые пароли не совпадают.";return;}
  const saved=nonce;nonce="";$("team-enter").disabled=true;$("team-switch").disabled=true;$("team-forgot").disabled=true;
@@ -246,11 +265,12 @@ form.onsubmit=async e=>{
   if(reset){data.resetCode=$("team-reset-code").value;data.confirmPassword=$("team-new-confirm").value;}
   else if(mode==="register")data.name=$("team-name").value;
   const r=await request(reset?"reset-password":mode,{data});
-  saveSession(r.token);$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
+  saveSession(r.token,$("team-remember")?.checked===true);$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
   if(reset){mode="login";renderMode();}
   status.textContent=reset?"Пароль изменён. Другие сеансы завершены.":"";await dashboard();
  }catch(error){status.textContent=message(error,reset?"Не удалось сменить пароль.":"Не удалось войти или создать аккаунт.");void challenge();}
  finally{$("team-switch").disabled=false;$("team-forgot").disabled=false;}
 };
+window.addEventListener("storage",event=>{if(event.key===accessKey&&token&&event.oldValue===token&&event.newValue!==token)leave();});
 renderMode();if(token){$("team-enter").disabled=true;void dashboard();}else void challenge();
 })();

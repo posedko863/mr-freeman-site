@@ -10,3 +10,6 @@ textarea{display:block;width:100%;min-height:100px;resize:vertical;padding:.55re
 .owner-name{color:#90c8ff;text-shadow:0 0 6px #57a8ff70}
 .team-admin-name{color:#ff9696;text-shadow:0 0 6px #ff5a5a52}
 .verification-picture{display:block;width:min(100%,212px);height:auto;border-radius:8px;margin:.45rem 0;}
+.owner-login-link{display:inline-flex;align-items:center;min-height:44px;padding:.5rem .85rem;border:1px solid #82b8ee;border-radius:.7rem;background:#122d43;color:#bfddff;font-weight:700;text-decoration:none}
+.owner-login-link:hover,.owner-login-link:focus-visible{text-decoration:underline}
+#team-owner-tip{color:#b6d8f7}

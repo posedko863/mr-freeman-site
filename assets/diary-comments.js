@@ -26,10 +26,12 @@
 
   const accessKey="freeman-team-session-v1",ownerAccessKey="freeman-owner-comment-session-v1";
   function storedSession(key){try{const t=sessionStorage.getItem(key)||"";return /^[0-9a-f]{64}$/.test(t)?t:"";}catch{return "";}}
-  function teamSession(){return storedSession(ownerAccessKey)||storedSession(accessKey);}
+  function rememberedTeam(){try{const t=localStorage.getItem(accessKey)||"";return /^[0-9a-f]{64}$/.test(t)?t:"";}catch{return "";}}
+  function teamSession(){return storedSession(ownerAccessKey)||storedSession(accessKey)||rememberedTeam();}
   function authHeader(value){return value?{[storedSession(ownerAccessKey)===value?"x-owner-comment-token":"x-team-token"]:value}:{};}
   function clearSession(token){
    try{const key=storedSession(ownerAccessKey)===token?ownerAccessKey:accessKey;if(storedSession(key)===token)sessionStorage.removeItem(key);}catch{}
+   try{if(rememberedTeam()===token)localStorage.removeItem(accessKey);}catch{}
   }
   const waiting=new Map();
   const near=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{

@@ -5,6 +5,7 @@ const form=by("login-form"), loginName=by("login-name"), pass=by("password"), co
 const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/diary-moderation";
 const key="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
 let loginStep="login",token="",generation=0,next=null,recoveryEpoch=0;
+const ownerAdminSession="freeman-owner-admin-window-v1";
 const confirmPass=by("reset-confirm");
 const editor=window.makeFreemanEditor({getToken:()=>token,authLost:()=>lock("Сеанс закончился. Войди снова.")});
 const team=window.makeFreemanTeamOwner?.({getToken:()=>token,authLost:()=>lock("Сеанс закончился. Войди снова.")});
@@ -28,7 +29,6 @@ async function api(params={}, method="GET", data){
 }
 const verification=makeVerification(mode=>api({action:"challenge",mode}),loginStep);
 form.insertBefore(verification.area,by("login-button"));
-void verification.load();
 function loginMode(mode){
  loginStep=mode;const setup=mode==="setup",reset=mode==="reset";
  by("login-title").textContent=setup?"Первый вход":reset?"Восстановление пароля":"Вход";
@@ -78,7 +78,7 @@ by("recovery-copy").onclick=async()=>{
  catch{out.focus();out.select();by("recovery-status").textContent="Код выделен. Скопируй его через меню телефона.";}
 };
 function lock(message){
- try{sessionStorage.removeItem("freeman-owner-comment-session-v1");}catch{}
+ try{sessionStorage.removeItem(ownerAdminSession);sessionStorage.removeItem("freeman-owner-comment-session-v1");}catch{}
  token="";generation++;list.replaceChildren();select.replaceChildren();next=null;more.hidden=true;
  editor.clear();team?.clear();if(by("owner-team"))by("owner-team").hidden=true;by("site-editor").hidden=true;by("admin-tabs").hidden=true;by("moderation").hidden=true;by("login").hidden=false;closeRecovery();loginMode("login");
  loginStatus.textContent=message||"";
@@ -117,6 +117,21 @@ async function load(append=false){
  }catch(e){if(g===generation)showError(e);}
 }
 select.onchange=()=>load();more.onclick=()=>load(true);
+async function showOwner(current,newLogin=false){
+ if(!/^[a-f0-9]{64}$/.test(current||""))throw Object.assign(Error("unauthorized"),{status:401});
+ token=current;
+ const {entries}=await api();if(token!==current)return;
+ if(!Array.isArray(entries))throw Error("Invalid response");
+ let titles=new Map();
+ try{const r=await fetch("content.json",{cache:"no-store"});if(r.ok){const d=await r.json();titles=new Map((d.diary||[]).map(x=>[x.comment_id,x.title]));}}catch{}
+ if(token!==current)return;
+ select.replaceChildren(...entries.map(entry=>{const opt=eld("option",titles.get(entry)||"Запись №"+entry.slice(6));opt.value=entry;return opt;}));
+ try{sessionStorage.setItem(ownerAdminSession,current);}catch{}
+ let prior="";try{prior=sessionStorage.getItem("freeman-owner-comment-session-v1")||"";}catch{}
+ if(newLogin||!/^[a-f0-9]{64}$/.test(prior))void startOwnerCommentSession(current).catch(()=>{});
+ by("login").hidden=true;by("admin-tabs").hidden=false;showTab("content");
+ verification.reset();
+}
 form.addEventListener("submit",async e=>{
  e.preventDefault();const button=by("login-button");if(button.disabled)return;
  if(loginStep==="reset"&&pass.value!==confirmPass.value){loginStatus.textContent="Пароли не совпадают.";confirmPass.focus();return;}
@@ -130,28 +145,31 @@ form.addEventListener("submit",async e=>{
  try{
   const auth=await api({action:mode},"POST",input);
   if(mode==="reset"&&auth.reset){loginMode("login");loginStatus.textContent="Пароль изменён. Войди с новым паролем и создай новый код.";return;}
-  token=auth.token;
-  const {entries}=await api();
-  let titles=new Map();
-  try{const r=await fetch("content.json",{cache:"no-store"});if(r.ok){const d=await r.json();titles=new Map((d.diary||[]).map(x=>[x.comment_id,x.title]));}}catch{}
-  select.replaceChildren(...entries.map(entry=>{const opt=eld("option",titles.get(entry)||"Запись №"+entry.slice(6));opt.value=entry;return opt;}));
-  by("login").hidden=true;by("admin-tabs").hidden=false;showTab("content");
+  await showOwner(auth.token,true);
  }catch(err){
   keepPassword=err.status===422;
   token="";loginStatus.textContent=keepPassword?"Ответ не подошёл или время истекло. Введи цифры с новой картинки.":err.status===401?(mode==="reset"?"Код восстановления неверный или уже использован.":mode==="setup"?"Ключ неверный, уже использован или истёк.":"Не удалось войти. Проверь логин и пароль; после нескольких попыток подожди 5 минут."):err.status===400?"Проверь логин и пароль. Пароль должен содержать от 12 до 128 символов.":"Сервис входа не ответил. Попробуй ещё раз.";
  }finally{if(!keepPassword){pass.value="";code.value="";confirmPass.value="";}button.disabled=false;if(token)verification.reset();else void verification.load(loginStep);}
 });
+let ownerCommentJob=null;
+function startOwnerCommentSession(current){
+ if(ownerCommentJob?.current===current)return ownerCommentJob.promise;
+ const promise=(async()=>{
+  const data=await api({action:"comment-session"},"POST",{});
+  if(token!==current)return false;
+  if(!/^[0-9a-f]{64}$/.test(data.token||""))throw Error();
+  sessionStorage.setItem("freeman-owner-comment-session-v1",data.token);
+  return true;
+ })().finally(()=>{if(ownerCommentJob?.promise===promise)ownerCommentJob=null;});
+ ownerCommentJob={current,promise};return promise;
+}
 const commentEntry=by("owner-comment-entry");
 if(commentEntry)commentEntry.onclick=async()=>{
  if(!token||commentEntry.disabled)return;
  const status=by("owner-comment-status"),now=token;commentEntry.disabled=true;
  status.textContent="Открываю комментарии…";
  try{
-  const data=await api({action:"comment-session"},"POST",{});
-  if(now!==token||!token)return;
-  if(!/^[0-9a-f]{64}$/.test(data.token||""))throw Error();
-  sessionStorage.setItem("freeman-owner-comment-session-v1",data.token);
-  location.assign("./#diary");
+  if(await startOwnerCommentSession(now))location.assign("./#diary");
  }catch(e){
   if(token!==now)return;
   if(e.status===401)lock("Сеанс закончился. Войди снова.");
@@ -218,4 +236,14 @@ function makeVerification(getChallenge,initialScope){
   reset(){renderEpoch++;liveEpoch++;ready.clear();pending.clear();shown=null;input.value="";input.disabled=true;refresh.disabled=false;message.textContent="";area.hidden=true;}
  };
 }
+// Resume the owner only in this browser tab; never put the owner credential in localStorage.
+let previousOwner="";try{previousOwner=sessionStorage.getItem(ownerAdminSession)||"";}catch{}
+if(/^[a-f0-9]{64}$/.test(previousOwner)){
+ const button=by("login-button");button.disabled=true;loginStatus.textContent="Проверяю сохранённый вход…";
+ void showOwner(previousOwner).catch(e=>{
+  token="";
+  if(e.status===401)lock("Сеанс закончился. Войди снова.");
+  else{loginStatus.textContent="Не удалось проверить сеанс. Можно войти заново.";void verification.load();}
+ }).finally(()=>{button.disabled=false;});
+}else void verification.load();
 })();
