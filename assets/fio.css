@@ -45,5 +45,7 @@
 @keyframes fio-number-shimmer{0%{background-position:100% 50%}100%{background-position:0% 50%}}
 @media(prefers-reduced-motion:reduce){.fio-document .fio-num{animation:none}}
 @media(forced-colors:active){.fio-document .fio-num{animation:none;filter:none;color:CanvasText;background:none}}
-.fio-document h1.fio-list-title{font-size:clamp(1.55rem,5vw,2.25rem);color:var(--fio-accent);margin:0;text-shadow:none}
+.fio-document h1.fio-list-title{font-size:clamp(1.55rem,5vw,2.25rem);color:#ff727c;font-weight:800;margin:0;text-shadow:0 0 .55em #fa294b62,0 0 .16em #ff69778c}
+:root[data-visitor-theme="light"] .fio-document h1.fio-list-title{color:#ab1533;text-shadow:0 0 .4em #ff485364}
+@media(forced-colors:active){.fio-document h1.fio-list-title{text-shadow:none}}
 .fio-document footer .fio-version{text-align:center;margin-top:.45rem}
