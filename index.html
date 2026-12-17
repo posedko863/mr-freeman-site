@@ -92,6 +92,24 @@ animation:quickNeonSweep 6s ease-in-out infinite}
 .lazy-map iframe{width:100%;height:100%;border:0;border-radius:inherit}.lazy-map button{font:inherit;min-height:44px;padding:.6rem 1rem;border:1px solid #68baca;border-radius:10px;color:#eaffff;background:#144354;cursor:pointer}
 
 #site-manual-posts{display:grid;gap:12px;margin:0 0 14px}.site-post time{color:#a6faff;font-size:.88rem}.site-post h3{margin:.2rem 0}.site-post p{white-space:pre-wrap;overflow-wrap:anywhere}
+
+#site-helper{position:fixed;right:max(.65rem,env(safe-area-inset-right));bottom:max(.65rem,env(safe-area-inset-bottom));z-index:30;width:min(24rem,calc(100vw - 1.3rem));pointer-events:none;color:#eafff8}
+#site-helper summary{pointer-events:auto;display:table;margin-left:auto;list-style:none;cursor:pointer;min-height:44px;padding:.65rem 1rem;border:1px solid #75efd0;border-radius:999px;background:#143c31;color:#f4fffc;font-weight:800;box-shadow:0 5px 20px #0009}
+#site-helper summary::-webkit-details-marker{display:none}#site-helper [hidden]{display:none!important}
+#site-helper-panel{pointer-events:auto;margin-top:.5rem;padding:.8rem;border:1px solid #557d6d;border-radius:16px;background:#11231c;max-height:min(29rem,72vh);max-height:min(29rem,72dvh);overflow:auto;box-shadow:0 8px 30px #000a}
+#site-helper-title{font-size:1.1rem;margin:0 0 .45rem;color:#eafff8}
+#site-helper-log{max-height:11rem;overflow:auto;overscroll-behavior:contain;margin:.4rem 0}
+#site-helper-log article{padding:.45rem .65rem;margin:.35rem 0;border-radius:9px;background:#193c30;overflow-wrap:anywhere}
+#site-helper-log article.site-helper-user{background:#243e58}
+#site-helper-log p,#site-helper-fallback p{margin:.15rem 0}
+#site-helper-panel a{color:#a7fff0}
+#site-helper-suggestions{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0}
+#site-helper-panel button{min-height:44px;border:1px solid #698e81;border-radius:9px;background:#14382d;color:#fff;font:inherit;font-weight:650;padding:.35rem .6rem;cursor:pointer}
+#site-helper-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem}
+#site-helper-form label{grid-column:1/-1;font-size:.9rem}
+#site-helper-question{min-width:0;width:100%;min-height:44px;border:1px solid #618a7b;border-radius:9px;background:#0d1c17;color:#fff;padding:.4rem .55rem;font:inherit;font-size:max(16px,1em)}
+#site-helper-privacy{margin:.45rem 0 0;color:#b9d8ce;font-size:.83rem}
+#site-helper :focus-visible{outline:2px solid #a7ffec;outline-offset:2px}
 </style><meta name="site-build" content="{{ site.time | date: '%s' }}"><script>(() => {
   const loaded = Number(document.querySelector('meta[name="site-build"]')?.content);
   const marker = '__site_fresh', stateKey = 'freeman-page-autorefresh-v2';
@@ -327,5 +345,27 @@ $('gallery').addEventListener('click',event=>{const b=event.target.closest?.('bu
  const idle=()=>{if(typeof requestIdleCallback==='function')requestIdleCallback(loadPresence,{timeout:1800});else setTimeout(loadPresence,800);};
  if(document.readyState==='complete')idle();else window.addEventListener('load',idle,{once:true});
  setTimeout(loadPresence,2500);
+})();</script>
+<details id="site-helper" data-src="assets/site-helper.js?v={{ site.time | date: '%s' }}">
+<summary>Помощник</summary>
+<section id="site-helper-panel" aria-labelledby="site-helper-title">
+<h2 id="site-helper-title">Помощник по сайту</h2>
+<div id="site-helper-fallback"><p><a href="#diary">Дневник</a> · <a href="#gallery">Фото</a> · <a href="#music">Музыка</a> · <a href="#contact">Контакты</a></p></div>
+<div id="site-helper-chat" hidden>
+<div id="site-helper-log" role="log" aria-live="polite" aria-label="Сообщения помощника"></div>
+<div id="site-helper-suggestions" aria-label="Популярные вопросы"></div>
+<form id="site-helper-form"><label for="site-helper-question">Что найти на сайте?</label><input id="site-helper-question" maxlength="180" autocomplete="off" required><button type="submit">Спросить</button></form>
+<p id="site-helper-privacy">Вопросы обрабатываются в этой вкладке и никуда не отправляются.</p>
+</div></section></details>
+<script>(()=>{const el=document.getElementById('site-helper');let loading=false;
+ if(!el)return;
+ function start(){
+  if(!el.open||loading)return;
+  loading=true;
+  const s=document.createElement('script');s.src=el.dataset.src;s.async=true;
+  s.onerror=()=>{loading=false;s.remove();};
+  document.head.append(s);
+ }
+ el.addEventListener('toggle',start);start();
 })();</script>
 </body></html>
