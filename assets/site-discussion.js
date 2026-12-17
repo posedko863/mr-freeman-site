@@ -1,0 +1,106 @@
+(() => {
+ "use strict";
+ if(location.origin!=="https://posedko863.github.io")return;
+ const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-discussion",key="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
+ const isId=id=>typeof id==="string"&&/^[1-9][0-9]{0,17}$/.test(id);
+ const el=(tag,text)=>{const x=document.createElement(tag);if(text)x.textContent=text;return x;};
+ const matched=(a,b)=>Boolean(a&&b&&a.header===b.header&&a.token===b.token);
+ const times=[[5,"5 минут"],[15,"15 минут"],[60,"1 час"],[1440,"1 сутки"],[10080,"7 суток"]];
+ const dateFmt=new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"short"});
+ const messages={mute:"Мут применён.",ban:"Публикация комментариев для участника заблокирована.",unmute:"Мут снят.",unban:"Бан снят.",hide:"Комментарий скрыт.",delete:"Комментарий удалён."};
+ const errors={unauthorized:"Сеанс закончился. Войди снова.",denied:"Для команды нет прав.",not_found:"Комментарий больше не доступен.",already_hidden:"Комментарий уже скрыт вручную."};
+ function mount({entry,list,getAuth,onStatus,onRefresh,onIdle}){
+  if(!list||!/^diary-[1-9][0-9]{0,7}$/.test(entry||""))return null;
+  let serial=0,lastIdentity;
+  const report=(m)=>{if(typeof onStatus==="function")onStatus(m);};
+  function identity(){
+   const x=getAuth?.();
+   return x&&["x-moderator-key","x-team-token"].includes(x.header)&&/^[a-f0-9]{64}$/.test(x.token||"")?x:null;
+  }
+  async function req(auth,ids=[],body){
+   const params=new URLSearchParams({entry});if(ids.length)params.set("ids",ids.join(","));
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
+   try{
+    const headers={apikey:key,[auth.header]:auth.token};if(body)headers["Content-Type"]="application/json";
+    const r=await fetch(endpoint+"?"+params,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:controller.signal});
+    const out=await r.json().catch(()=>null);
+    if(!r.ok||!out)throw Error(out?.error||"unavailable");return out;
+   }finally{clearTimeout(timer);}
+  }
+  async function guard(){
+   const auth=identity();if(!auth||auth.header!=="x-team-token")return "";
+   try{
+    const s=await req(auth);
+    if(!matched(auth,identity())||s.can_post!==false||!["mute","ban"].includes(s.restriction))return "";
+    const until=s.until?new Date(s.until):null;
+    const suffix=until&&!Number.isNaN(until.valueOf())?" до "+dateFmt.format(until):" без срока";
+    return (s.restriction==="mute"?"Для аккаунта действует мут в комментариях":"Публикация комментариев для аккаунта заблокирована")+suffix+". Текст сохранён в форме.";
+   }catch{return "";}
+  }
+  function choices(a){
+   const result=[];
+   if(a.can_mute===true){result.push(["mute","Мут"]);result.push(["unmute","Снять мут"]);}
+   if(a.can_ban===true){result.push(["ban","Бан комментариев"]);result.push(["unban","Снять бан"]);}
+   if(a.can_remove_timed===true)result.push(["hide","Скрыть на срок"]);
+   if(a.can_remove_permanent===true)result.push(["delete","Удалить навсегда"]);
+   return result;
+  }
+  function menu(row,auth,id,a,options){
+   const details=el("details"),summary=el("summary","⋯ Действия"),kind=el("select"),duration=el("select"),apply=el("button","Применить"),hint=el("p");
+   details.className="diary-discussion-commands";apply.type="button";apply.className="secondary";hint.setAttribute("role","status");
+   kind.setAttribute("aria-label","Команда модерации");duration.setAttribute("aria-label","Срок действия");
+   const initial=el("option","Выбрать действие");initial.value="";kind.append(initial);
+   for(const [value,label] of options){const o=el("option",label);o.value=value;kind.append(o);}
+   for(const [n,label] of times){const o=el("option",label);o.value=String(n);duration.append(o);}duration.value="15";
+   function showTimes(){const v=kind.value;duration.hidden=!["mute","ban","hide"].includes(v);apply.hidden=!v;}
+   showTimes();kind.addEventListener("change",()=>{hint.textContent="";showTimes();});
+   details.addEventListener("toggle",()=>{
+    if(details.open){for(const m of list.querySelectorAll(".diary-discussion-commands[open]"))if(m!==details)m.open=false;}
+    else onIdle?.();
+   });
+   let sending=false;
+   apply.onclick=async()=>{
+    const action=kind.value, command=["hide","delete"].includes(action)?"remove":action;
+    const minutes=duration.hidden?null:Number(duration.value);
+    if(sending||!action||!matched(auth,identity())||(minutes!==null&&!times.some(([n])=>minutes===n)))return;
+    const confirmation=kind.selectedOptions[0]?.textContent+(minutes!==null?" · "+duration.selectedOptions[0]?.textContent:"")+"?";
+    if(!window.confirm(confirmation))return;
+    sending=true;apply.disabled=kind.disabled=duration.disabled=true;hint.textContent="Применяю…";
+    try{
+     const data=await req(auth,[],{operation:"moderate",entry,id,command,minutes});
+     if(data.ok!==true)throw Error("unavailable");
+     if(!matched(auth,identity()))return;
+     hint.textContent=messages[action];report(hint.textContent);
+     if(command==="remove"){details.open=false;onRefresh?.();}
+    }catch(e){if(matched(auth,identity())){hint.textContent=errors[e.message]||"Команда не выполнена. Попробуй ещё раз.";report(hint.textContent);}}
+    finally{sending=false;apply.disabled=kind.disabled=duration.disabled=false;}
+   };
+   const controls=el("div");controls.className="diary-discussion-controls";controls.append(kind,duration,apply,hint);
+   details.append(summary,controls);row.prepend(details);
+  }
+  async function sync(){
+   const auth=identity(),r=++serial;
+   if(!matched(auth,lastIdentity))for(const old of list.querySelectorAll(".diary-discussion-commands"))old.remove();
+   lastIdentity=auth;
+   if(!auth||!list.isConnected)return;
+   const rows=Array.from(list.querySelectorAll("[data-public-comment]")).slice(0,30);
+   const ids=rows.map(x=>x.dataset.publicComment).filter(isId);
+   if(!ids.length)return;
+   let state;try{state=await req(auth,ids);}catch{return;}
+   if(r!==serial||!matched(auth,identity())||!list.isConnected)return;
+   for(const row of rows){
+    if(!row.isConnected||!list.contains(row))continue;
+    const id=row.dataset.publicComment,a=isId(id)?state.actions?.[id]:null;
+    const old=row.querySelector(".diary-discussion-commands"),opts=a?choices(a):[];
+    if(!opts.length){old?.remove();continue;}
+    const signature=JSON.stringify(a);
+    if(old?.dataset.signature===signature)continue;
+    const opened=old?.open===true;old?.remove();
+    menu(row,auth,id,a,opts);
+    const next=row.querySelector(".diary-discussion-commands");if(next){next.dataset.signature=signature;next.open=opened;}
+   }
+  }
+  return {sync,guard,isEditing:()=>Boolean(list.querySelector(".diary-discussion-commands[open]"))};
+ }
+ window.freemanDiscussion={mount};
+})();

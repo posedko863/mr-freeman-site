@@ -42,3 +42,12 @@
 .diary-mention-suggestions button{padding:.4rem .6rem;text-align:left;min-height:44px;overflow-wrap:anywhere}
 .diary-comments .diary-mention-link{display:inline;min-height:0;padding:.1em .15em;margin:0;border:0;border-radius:.2em;background:#1a3d35;color:#bbfff0;font:inherit;text-decoration:underline;cursor:pointer;overflow-wrap:anywhere}
 .diary-mention-target{outline:2px solid #8de3c1;outline-offset:3px;border-radius:.4rem;scroll-margin-block:7rem}
+
+.diary-comments details.diary-discussion-commands{margin:.2rem 0 .35rem;border:0}
+.diary-comments .diary-discussion-commands>summary{display:inline-flex;align-items:center;min-height:36px;padding:.1rem .55rem;border:1px solid #78bfb3;border-radius:.5rem;background:#15352e;font-size:.83rem;list-style:none}
+.diary-comments .diary-discussion-commands>summary::-webkit-details-marker{display:none}
+.diary-discussion-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.33rem;padding:.35rem;margin-top:.25rem;border:1px solid #436a60;border-radius:.5rem;background:#132b24}
+.diary-discussion-controls select,.diary-comments .diary-discussion-controls button{min-height:36px;width:auto;max-width:100%;padding:.25rem .45rem;border:1px solid #77bfb0;border-radius:.45rem;background:#183b32;color:#e6f9f3;font:700 .82rem/1.2 system-ui,sans-serif}
+.diary-discussion-controls [role=status]{flex-basis:100%;margin:0;font-size:.82rem}
+.diary-discussion-controls [role=status]:empty{display:none}
+@media(pointer:coarse){.diary-comments .diary-discussion-commands>summary,.diary-discussion-controls select,.diary-comments .diary-discussion-controls button{min-height:40px}}

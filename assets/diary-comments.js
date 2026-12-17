@@ -307,7 +307,7 @@
       const moderator=moderatorSession(), own=li.dataset.ownCommentId;
       const id=moderator?li.dataset.commentRow:own;
       const existing=li.querySelector(".diary-delete-own");
-      if(!id||(!moderator&&!ownerKey()&&!teamSession())){existing?.remove();return;}
+      if(!id||(moderator&&!own&&window.freemanDiscussion)||(!moderator&&!ownerKey()&&!teamSession())){existing?.remove();return;}
       if(existing){existing.disabled=deleting.has(id);return;}
       const remove=element("button","Удалить");remove.type="button";remove.className="diary-delete-own";
       remove.setAttribute("aria-label","Удалить комментарий");
@@ -349,6 +349,18 @@
       };
       li.append(remove);
     }
+    const discussion=window.freemanDiscussion?.mount({
+      entry,list,
+      getAuth(){
+        const owner=moderatorSession();
+        if(owner)return {header:"x-moderator-key",token:owner};
+        const member=storedSession(accessKey)||rememberedTeam();
+        return member?{header:"x-team-token",token:member}:null;
+      },
+      onStatus:message=>{deleteStatus.textContent=message;},
+      onRefresh:()=>void loadComments(true),
+      onIdle:()=>flushLive()
+    });
     accessUpdates.set(panel,invalidated=>{
       if(invalidated){
         for(const row of panel.querySelectorAll("[data-own-comment-id]"))delete row.dataset.ownCommentId;
@@ -356,6 +368,7 @@
         if(started)void loadComments(true);
       }
       for(const row of panel.querySelectorAll("[data-comment-row]"))syncRemove(row);
+      void discussion?.sync();
     });
     let mineNext=null,mineLoading=false;
     async function loadMine(more=false){
@@ -406,6 +419,7 @@
             if(nextFocus){if(nextFocus===nextRow)nextFocus.tabIndex=-1;nextFocus.focus({preventScroll:true});}
           }
         }
+        void discussion?.sync();
         if(focus&&!focused){
           focused=true;
           const target=list.querySelector('[data-public-comment="'+focus+'"]');
@@ -423,7 +437,7 @@
     }
     let started=false;
     const flushLive=()=>{
-      if(!liveDirty||!started||button.disabled||!isPanelVisible(panel))return;
+      if(!liveDirty||!started||button.disabled||discussion?.isEditing()||!isPanelVisible(panel))return;
       liveDirty=false;void loadComments(true);
     };
     const start=()=>{
@@ -450,16 +464,25 @@
       if(body.value.trim().length<3){status.textContent="Напиши хотя бы три символа.";return;}
       const proof=verification.answer();
       if(!proof){status.textContent="Введи код с картинки перед публикацией.";if(!verification.has())void verification.load();else verification.focus();return;}
-      verification.consume();
-      let sent=false;
+      let sent=false,usedProof=false;
       button.disabled=true;dirty();status.textContent="Отправляем…";
       try{
+        if(fromAccount){
+          const restricted=await discussion?.guard();
+          if(restricted){status.textContent=restricted;return;}
+          if(session!==teamSession()){status.textContent="Вход изменился. Текст комментария сохранён.";return;}
+        }
+        verification.consume();usedProof=true;
         const response=await request(url,{method:"POST",headers:{...(fromAccount?{...getHeaders,...authHeader(session)}:ownerHeaders(true,false)),"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({body:body.value.trim(),website:bot.value,verification:proof})});
         if(response.status===403&&(await response.clone().json().catch(()=>null))?.error==="network_blocked"){status.textContent="Отправка комментариев из этой сети временно заблокирована.";return;}
         if(response.status===401||response.status===403){profileToken=null;status.textContent="Сеанс закончился. Текст сохранён; войди ещё раз.";void loadProfile();return;}
         if(response.status===422){status.textContent="Ответ не подошёл или время истекло. Введи цифры с новой картинки.";return;}
         if(response.status===429){status.textContent="Слишком много сообщений. Попробуй через несколько минут.";return;}
         if(response.status===400||response.status===413){status.textContent="Проверь длину комментария: от 3 до 500 символов.";return;}
+        if(response.status===503&&fromAccount){
+          const restricted=await discussion?.guard();
+          if(restricted){status.textContent=restricted;return;}
+        }
         if(response.status!==201&&response.status!==202)throw new Error("Unavailable");
         sent=true;minePanel.hidden=!ownerKey()&&!teamSession();
         if(minePanel.open)void loadMine();
@@ -467,7 +490,7 @@
         if(response.status===201){status.textContent="Комментарий опубликован.";await loadComments(true);}
         else{status.textContent="Комментарий сохранён, но пока не опубликован.";}
       }catch{status.textContent="Подтверждение не пришло. Текст сохранён в форме; можно нажать «Опубликовать» ещё раз.";}
-      finally{button.disabled=false;dirty();flushLive();if(composer.open&&!sent)void verification.load();else verification.reset();}
+      finally{button.disabled=false;dirty();flushLive();if(usedProof){if(composer.open&&!sent)void verification.load();else verification.reset();}}
     });
   }
   let resumed=false;
