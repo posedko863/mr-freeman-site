@@ -1,0 +1,51 @@
+:root[data-theme-scope]{color-scheme:dark}
+.site-hero-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem 1rem;flex-wrap:wrap}
+.visitor-theme-picker:not([hidden]){display:inline-flex;align-items:center;gap:.5rem;font-size:.86rem;color:var(--muted);white-space:nowrap}
+.visitor-theme-picker select{min-height:42px;font:inherit;font-size:16px;padding:.24rem .45rem;border-radius:10px;border:1px solid #669282;background:#173228;color:#effaf2;cursor:pointer}
+.chat-tools .visitor-theme-picker{margin:.2rem 0 .35rem}
+:root[data-visitor-theme="light"]{color-scheme:light;--bg:#f1f7f3;--panel:#fff;--cyan:#175b34;--accent:#155a34;--muted:#42594d;--border:#9fb7a9;background:#f1f7f3;color:#162922}
+:root[data-visitor-theme="light"] body{color:#162922}
+:root[data-visitor-theme="light"] :is(.visitor-theme-picker select){background:#e7f1e9;color:#153629;border-color:#739988}
+:root[data-visitor-theme="light"][data-theme-scope="site"] :is(header,.card,footer){border-color:#bbcec0}
+:root[data-visitor-theme="light"][data-theme-scope="site"] header{background:#f5fbf8f5}
+:root[data-visitor-theme="light"][data-theme-scope="site"] .hero{background:radial-gradient(ellipse at 80% 20%,#d3ebdc,transparent 68%),linear-gradient(135deg,#f6fbf7,#edf6f0)}
+:root[data-visitor-theme="light"][data-theme-scope="site"] .hero h1 span{color:#175b34;text-shadow:0 0 18px #55ad8080}
+:root[data-visitor-theme="light"][data-theme-scope="site"] .tile{background:linear-gradient(145deg,#f1f8f3,#e3f2e9);border-color:#a9c6b5}
+:root[data-visitor-theme="light"][data-theme-scope="site"] :is(.tile strong,.diary-entry h3,.quote,.gallery-card figcaption,#site-account-status,#site-account-signed){color:#193429}
+:root[data-visitor-theme="light"][data-theme-scope="site"] :is(.meta,footer,.gallery-upload-date){color:#486256}
+:root[data-visitor-theme="light"][data-theme-scope="site"] :is(.diary-entry time,.site-post time,#vk-feed-list a,.diary-comment-meta time,.diary-comments summary){color:#006372}
+:root[data-visitor-theme="light"][data-theme-scope="site"] :is(.diary-comments h4,.diary-comments label,.diary-comment-help,.diary-comment-delete-status,.diary-comments-list li,.site-post-author){color:#27483b}
+:root[data-visitor-theme="light"][data-theme-scope="site"] :is(.diary-comments input,.diary-comments textarea,.share-site input){background:#fff;color:#162922;border-color:#719685}
+:root[data-visitor-theme="light"][data-theme-scope="site"] .diary-discussion-controls{background:#e0efe7;border-color:#7f9d90}
+:root[data-visitor-theme="light"][data-theme-scope="site"] .diary-discussion-commands>summary{color:#fff}
+:root[data-visitor-theme="light"][data-theme-scope="site"] .share-site [role=status]{color:#294d57}
+:root[data-visitor-theme="light"][data-theme-scope="site"] .diary-account-badge{background:#d9eee4;color:#1e4936}
+:root[data-visitor-theme="light"][data-theme-scope="chat"] .site-chat-top{background:#f6fbf8}
+:root[data-visitor-theme="light"][data-theme-scope="chat"] a{color:#16583b}
+:root[data-visitor-theme="light"][data-theme-scope="chat"] #chat-messages{background:#fbfdfb}
+:root[data-visitor-theme="light"][data-theme-scope="chat"] .chat-message+.chat-message{border-color:#c2d4ca}
+:root[data-visitor-theme="light"][data-theme-scope="chat"] :is(#chat-text,#chat-command-text,.compact-fields input,.chat-personal-fields input){background:#fff;color:#162922;border-color:#7f9d90}
+:root[data-visitor-theme="light"][data-theme-scope="chat"] :is(.chat-tools>div,.chat-command-menu,.compact-menu-content){background:#edf7ef;color:#162922;border-color:#8ab19d;box-shadow:0 5px 20px #22443226}
+:root[data-visitor-theme="light"][data-theme-scope="chat"] :is(.chat-tools summary,.chat-command-menu p,.chat-personal-hide>summary,.handle,.chat-message .own){color:#3b584a}
+:root[data-visitor-theme="light"][data-theme-scope="chat"] :is(.mention,.level){color:#134b3a;background:#def1e6;border-color:#80a592}
+:root[data-visitor-theme="light"][data-theme-scope="chat"] :is(button.secondary,.button.secondary,select,.chat-mini){background:#e7f1e9;color:#153629;border-color:#739988}
+:root[data-visitor-theme="light"][data-theme-scope="chat"] button.danger{background:#fee5e5;color:#742a32;border-color:#b96871}
+:root[data-visitor-theme="light"] :focus-visible{outline-color:#116448}
+:root[data-visitor-theme="light"] :is(.diary-comment-meta .diary-guest-author,.diary-comment-meta .diary-signed-author,.chat-message .nick){color:#1d332c}
+:root[data-visitor-theme="light"] .chat-message button.nick{background-color:transparent}
+:root[data-visitor-theme="light"] :is(.diary-comment-meta .diary-owner-author,.nick[data-kind="owner"]){color:#134f99}
+:root[data-visitor-theme="light"] :is(.diary-admin-author,.site-post-author .diary-admin-author,.nick[data-kind="admin"]){color:#9b2236}
+:root[data-visitor-theme="light"] :is(.diary-admin-author[data-admin-color="pink"],.nick[data-color="pink"]){color:#8b275c}
+:root[data-visitor-theme="light"] :is(.diary-admin-author[data-admin-color="orange"],.nick[data-color="orange"]){color:#8b4318}
+:root[data-visitor-theme="light"] :is(.diary-admin-author[data-admin-color="gold"],.nick[data-color="gold"]){color:#6d540c}
+:root[data-visitor-theme="light"] :is(.diary-admin-author[data-admin-color="green"],.nick[data-color="green"]){color:#236424}
+:root[data-visitor-theme="light"] :is(.diary-admin-author[data-admin-color="purple"],.nick[data-color="purple"]){color:#692e93}
+@supports (background-clip:text) and (color:color-mix(in srgb,white,black)){
+  @media (prefers-reduced-motion:no-preference) and (forced-colors:none){
+    :root[data-visitor-theme="light"] :is(.chat-message .nick,.diary-comment-meta :is(.diary-signed-author,.diary-owner-author,.diary-admin-author),.site-post-author .diary-admin-author){
+      background-image:linear-gradient(110deg,currentColor 37%,color-mix(in srgb,currentColor 78%,white) 50%,currentColor 63%);
+      filter:drop-shadow(0 0 .12em color-mix(in srgb,currentColor 20%,transparent));
+    }
+  }
+}
+.site-settings-link{font-size:.9rem;color:var(--cyan);font-weight:700}

@@ -71,8 +71,8 @@
     const seconds=duration.hidden?null:Number(duration.value==="custom"?custom.value:duration.value);
     if(sending||!action||!matched(auth,identity()))return;
     const note=reason.value.trim();
-    if((!owner&&!note)||[...note].length>240){hint.textContent=!note?"Укажи причину действия.":"Причина должна быть не длиннее 240 символов.";reason.focus();return;}
-    if(seconds!==null&&!validTime(seconds)){hint.textContent="Укажи срок от 5 секунд до 999 дней.";return;}
+    if((!owner&&!note)||[...note].length>240){hint.textContent=!note?"Укажи причину действия.":"Причина должна быть не длиннее 240 символов.";void req(auth,[],{operation:"command-feedback",command,code:note?"input":"reason_required"}).catch(()=>{});reason.focus();return;}
+    if(seconds!==null&&!validTime(seconds)){hint.textContent="Укажи срок от 5 секунд до 999 дней.";void req(auth,[],{operation:"command-feedback",command,code:"duration"}).catch(()=>{});return;}
     const confirmation=kind.selectedOptions[0]?.textContent+(seconds!==null?" · "+(duration.value==="custom"?seconds+" сек.":duration.selectedOptions[0]?.textContent):"")+"?";
     if(!window.confirm(confirmation))return;
     sending=true;apply.disabled=kind.disabled =duration.disabled=custom.disabled=reason.disabled=true;hint.textContent="Применяю…";

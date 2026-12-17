@@ -28,3 +28,12 @@ summary{color:#b9ffd0;font-size:.9rem;font-weight:650;cursor:pointer;min-height:
 .note-form label{display:block}
 .form-status{font-size:.85rem;color:#c2e9d2}
 @media(max-width:460px){.event-head time{margin-inline-start:0}.event-head{gap:.18rem .45rem}}
+.event-details{margin:0!important}
+.event-summary{min-height:38px;display:flex;align-items:center;gap:.55rem;color:#edf9f1}
+.event-summary .event-head{flex:1}
+.event-summary::before{content:"▸";color:#aaffca}
+.event-details[open]>.event-summary::before{content:"▾"}
+.event-detail-body{border-top:1px solid var(--line);margin-top:.4rem;padding-top:.35rem}
+.log-danger{border-color:#e29d9e;color:#ffe4e4;background:#542a2e}
+.hide-entry{margin:.4rem 0 0}
+.form-status:empty{display:none}

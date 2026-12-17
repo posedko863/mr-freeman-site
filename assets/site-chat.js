@@ -3,6 +3,7 @@
  if(location.origin!=="https://posedko863.github.io")return;
  const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-chat";
  const apikey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
+ if(location.hash==="#chat-preferences")document.getElementById("chat-preferences")?.setAttribute("open","");
  const keys={owner:"freeman-owner-admin-window-v1",team:"freeman-team-session-v1"};
  const by=id=>document.getElementById(id), list=by("chat-messages"), form=by("chat-form"), text=by("chat-text"), send=by("chat-send"), status=by("chat-status"), action=by("chat-action"), refresh=by("chat-refresh"), suggestions=by("chat-suggestions");
  if(!list||!form||!text||!send)return;
@@ -362,10 +363,10 @@
    const owner=auth?.mode==="owner";note.placeholder=owner?"Причина (необязательно)":"Причина (обязательно)";note.setAttribute("aria-label",note.placeholder);note.required=!owner;extras.append(note);
    const apply=mini("Применить",()=>{
     const reason=note.value.trim();
-    if(!owner&&!reason){action.textContent="Укажи причину действия.";note.focus();return;}
+    if(!owner&&!reason){action.textContent="Укажи причину действия.";signalCommandError(kind,"reason_required");note.focus();return;}
     if(reason&&[...reason].length>240){action.textContent="Причина должна быть не длиннее 240 символов.";note.focus();return;}
     const seconds=duration?Number(duration.value==="custom"?customTime.value:duration.value):null;
-    if(seconds!==null&&!validPenalty(seconds)){action.textContent="Выбери срок от 5 секунд до 999 дней.";return;}
+    if(seconds!==null&&!validPenalty(seconds)){action.textContent="Выбери срок от 5 секунд до 999 дней.";signalCommandError(kind,"duration");return;}
     const title=command.options[command.selectedIndex].textContent;
     if(window.confirm(title+" для @"+(row.handle||row.name)+(seconds===null?"":" на "+durationLabel(seconds))+"?")){
      void post("moderate",{command:kind==="hide"?"remove":kind,id:row.id,...(reason?{reason}:{}),...(seconds===null?{minutes:null}:{seconds})});
@@ -489,7 +490,7 @@
  }
  function schedule(delay=liveOnline?watchdogRefresh:disconnectedRefresh){
   stop();if(!auth||document.hidden)return;
-  if(blocked){if(!blockedUntil)return;poll=setTimeout(()=>{poll=null;if(Date.now()<blockedUntil){schedule();return;}blocked=false;blockedUntil=0;startLive();requestRefresh();},Math.min(43200000,Math.max(200,blockedUntil-Date.now()+200)));return;}
+  if(blocked){if(!blockedUntil)return;poll=setTimeout(()=>{poll=null;if(document.hidden)return;blocked=false;blockedUntil=0;requestRefresh();},Math.min(20000,Math.max(200,blockedUntil-Date.now()+200)));return;}
   if(muteRefreshAt)delay=Math.min(delay,Math.max(700,muteRefreshAt-Date.now()));
   poll=setTimeout(()=>{poll=null;requestRefresh();},delay);
  }
@@ -502,7 +503,7 @@
    const r=await api(current,null,null,controller.signal);if(!canContinue(current))return;
    if(showAccessProblem(r.code,r.data))return;
    if(!r.ok)throw Error("Chat unavailable");
-   render(r.data);
+   render(r.data);startLive();
   }catch{
    if(same(auth,current)&&!document.hidden){if(!valid)unavailable("Не удалось открыть чат. Попробуй ещё раз.");else status.textContent="Не удалось обновить чат. Попробуем ещё раз.";}
   }finally{
@@ -529,6 +530,12 @@
   }catch{if(canContinue(current))report.textContent=operation==="send"?"Не удалось подтвердить отправку. Сначала обнови чат, чтобы не отправить дважды.":"Не удалось подтвердить действие. Обнови чат.";}
   finally{clearTimeout(timer);posting=false;controls();if(same(auth,current)){if(blocked)schedule();else requestRefresh();}}
  }
+ function signalCommandError(verb,code){
+  if(!auth||!valid)return;
+  const command=["hide","delete"].includes(verb)?"remove":verb;
+  if(!["mute","ban","remove","unmute","unban"].includes(command))return;
+  void api(auth,"command-feedback",{command,code},AbortSignal.timeout(5000)).catch(()=>{});
+ }
  const slashNames={ban:"Бан",mute:"Мут",hide:"Скрыть последнее видимое сообщение",delete:"Удалить последнее видимое сообщение навсегда",unban:"Снять бан",unmute:"Снять мут"};
  const units={с:1,сек:1,s:1,m:60,м:60,мин:60,h:3600,ч:3600,d:86400,д:86400,дн:86400};
  function submitSlash(value,fromMenu=false){
@@ -536,20 +543,20 @@
   const first=/^\/([a-z]+)(?=\s|$)/i.exec(value);
   const verb=first?.[1].toLowerCase();if(!verb||!Object.hasOwn(slashNames,verb)){if(fromMenu)report.textContent="Выбери команду из меню.";return false;}
   if(!valid||(!fromMenu&&!canSend)||posting)return true;
-  if(!staffCommands.includes(verb)){report.textContent="У тебя нет прав на эту команду.";return true;}
+  if(!staffCommands.includes(verb)){report.textContent="У тебя нет прав на эту команду.";signalCommandError(verb,"denied");return true;}
   const target=/^\s+@([a-z0-9][a-z0-9_]{2,23})(?=\s|$)/i.exec(value.slice(first[0].length));
   const timed=["ban","mute","hide"].includes(verb);
   const syntax="Формат: /"+verb+" @ник "+(timed?"30м ":"")+"причина.";
-  if(!target){report.textContent=syntax;return true;}
+  if(!target){report.textContent=syntax;signalCommandError(verb,"syntax");return true;}
   let rest=value.slice(first[0].length+target[0].length).trim(),seconds=null;
   if(timed){
    const t=/^(\d{1,8})\s*(сек|мин|дн|[смчдsmhd])(?=\s|$)/i.exec(rest);
-   if(!t){report.textContent=syntax+" Единицы: с, м, ч, д.";return true;}
+   if(!t){report.textContent=syntax+" Единицы: с, м, ч, д.";signalCommandError(verb,"syntax");return true;}
    seconds=Number(t[1])*units[t[2].toLowerCase()];rest=rest.slice(t[0].length).trim();
-   if(!validPenalty(seconds)){report.textContent="Укажи срок от 5 секунд до 999 дней.";return true;}
+   if(!validPenalty(seconds)){report.textContent="Укажи срок от 5 секунд до 999 дней.";signalCommandError(verb,"duration");return true;}
   }
   const reason=rest.replace(/^причина\s*:\s*/i,"").trim();
-  if(!reason||Array.from(reason).length>240||/[\p{Cc}\p{Cf}]/u.test(reason)){report.textContent="Укажи причину в одну строку, до 240 символов.";return true;}
+  if(!reason||Array.from(reason).length>240||/[\p{Cc}\p{Cf}]/u.test(reason)){report.textContent="Укажи причину в одну строку, до 240 символов.";signalCommandError(verb,reason?"input":"reason_required");return true;}
   const handle=target[1].toLowerCase();
   const title=slashNames[verb]+" · @"+handle+(timed?" · "+durationLabel(seconds):"");
   if(!window.confirm(title+"?"))return true;

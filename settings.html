@@ -1,0 +1,41 @@
+---
+layout: null
+---
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#080f0a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://verbdiztsyltevzshobd.supabase.co; img-src 'self' blob: data:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Настройки • MR. FREEMAN</title>
+<link rel="stylesheet" href="assets/settings.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="assets/visitor-theme.css?v={{ site.time | date: '%s' }}">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="assets/visitor-theme.js?v={{ site.time | date: '%s' }}" data-theme-scope="settings"></script>
+<script defer src="assets/session-vault.js?v={{ site.time | date: '%s' }}"></script>
+<script defer src="assets/profile-contact.js?v={{ site.time | date: '%s' }}"></script>
+<script defer src="assets/mention-push.js?v={{ site.time | date: '%s' }}"></script>
+<script defer src="assets/settings.js?v={{ site.time | date: '%s' }}"></script>
+</head><body>
+<header><a href="./">← На сайт</a><a href="chat.html">К чату →</a></header>
+<main>
+<h1>Настройки</h1>
+<section class="panel" aria-labelledby="appearance-title">
+<h2 id="appearance-title">Внешний вид</h2><p>Темы сохраняются в этом браузере и не меняют сайт для других.</p>
+<div class="settings-themes">
+<label class="visitor-theme-picker" hidden><span>Тема сайта</span><select data-visitor-theme="site"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label>
+<label class="visitor-theme-picker" hidden><span>Тема чата</span><select data-visitor-theme="chat"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label>
+</div></section>
+<section class="panel" id="account" aria-labelledby="account-title">
+<h2 id="account-title">Аккаунт</h2><p id="settings-auth" role="status">Проверяем вход…</p>
+<div id="settings-sign" hidden><a href="team.html">Войти или зарегистрироваться</a> · <a href="admin.html?mode=owner">Вход владельца</a></div>
+<div id="settings-private" hidden>
+<div id="settings-email"></div><div id="settings-push"></div>
+<p><a href="team.html" id="settings-profile">Мой аккаунт и сеанс</a> · <a href="chat.html#chat-preferences">Скрытые профили в чате</a></p>
+</div></section>
+<section class="panel" id="feedback" aria-labelledby="feedback-title">
+<h2 id="feedback-title">Обратная связь</h2><p>О проблеме с сайтом или с предложением можно написать Сергею во ВКонтакте.</p>
+<div class="settings-links"><a id="feedback-vk" href="https://vk.com/sposedko" target="_blank" rel="noopener noreferrer">Написать во ВКонтакте ↗</a><a id="feedback-tiktok" href="https://www.tiktok.com/@mr_freeman869" target="_blank" rel="noopener noreferrer">Мой TikTok ↗</a></div>
+</section>
+<noscript><p>Для сохранения настроек нужен JavaScript.</p></noscript>
+</main></body></html>

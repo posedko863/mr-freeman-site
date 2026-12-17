@@ -3,9 +3,10 @@
  if(location.origin!=="https://posedko863.github.io")return;
  const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-moderation-log", apikey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
  const by=id=>document.getElementById(id), section=by("log-section"), items=by("log-items"), status=by("log-status"), more=by("log-more"), refresh=by("log-refresh");
- const rooms={chat:"Чат",comments:"Комментарии"};
- const commands={ban:"Бан",mute:"Мут",unban:"Бан снят",unmute:"Мут снят",remove:"Удаление"};
- const errors={unauthorized:"Войди в аккаунт, чтобы открыть журнал.",denied:"Журнал доступен с уровня редактора.",rate:"Слишком много уточнений подряд. Попробуй через минуту.",limit:"Достигнут предел уточнений к этой записи.",not_found:"Запись больше недоступна.",input:"Введи текст уточнения, до 240 символов."};
+ const rooms={chat:"Чат",comments:"Комментарии",chat_error:"Чат",comments_error:"Комментарии"};
+ const commandErrors={input:"Неверные параметры",denied:"Недостаточно прав",reason_required:"Не указана причина",not_found:"Профиль или сообщение не найдены",already_hidden:"Комментарий уже скрыт",banned:"Аккаунт заблокирован в чате",unavailable:"Не удалось выполнить команду",syntax:"Неверный формат команды",duration:"Срок вне допустимого диапазона"};
+ const commands={ban:"Бан",mute:"Мут",unban:"Бан снят",unmute:"Мут снят",remove:"Удаление",restore:"Сообщение возвращено"};
+ const errors={unauthorized:"Войди в аккаунт, чтобы открыть журнал.",denied:"Журнал доступен с уровня редактора.",rate:"Слишком много уточнений подряд. Попробуй через минуту.",limit:"Достигнут предел уточнений к этой записи.",not_found:"Запись больше недоступна.",input:"Укажи причину или уточнение, до 240 символов.",reason_required:"Укажи причину отмены.",superseded:"Есть более новое действие. Эту запись отменять нельзя.",inactive:"Наказание уже не действует.",not_reversible:"Это действие нельзя отменить."};
  const timeframe=new Intl.DateTimeFormat("ru-RU",{dateStyle:"medium",timeStyle:"medium"});
  const el=(tag,text)=>{const e=document.createElement(tag);if(typeof text==="string")e.textContent=text;return e;};
  function choose(){
@@ -46,25 +47,37 @@
   details.append(list);return details;
  }
  function entry(record,auth){
-  const card=el("li");card.className="event";
-  const head=el("div"),meta=el("p");head.className="event-head";meta.className="event-meta";
+  const card=el("li");card.className="event";card.dataset.logKey=record.source+":"+record.id;
+  const head=el("span"),meta=el("p");head.className="event-head";meta.className="event-meta";
   const label=commands[record.command]||"Действие";
   const command=record.command==="remove"&&record.duration_seconds?"Временное скрытие":label;
   const pill=el("span",rooms[record.source]);pill.className="tag";
   const stamp=el("time",when(record.created_at));stamp.dateTime=String(record.created_at);
   head.append(el("strong",command),pill,stamp);
-  meta.append(el("span","Кто: "+person(record.actor_is_owner,record.actor)),el("span",record.target?"Кого: @"+record.target:"Цель: гость или удалённый аккаунт"));
+  meta.append(el("span","Кто: "+person(record.actor_is_owner,record.actor)));
+  if(record.error_code){
+   const flag=el("span","Не выполнено");flag.className="tag";head.insertBefore(flag,stamp);
+   meta.append(el("span",commandErrors[record.error_code]||"Ошибка команды"));
+   if(record.phase==="form")meta.append(el("span","Проверка формы"));
+  }else meta.append(el("span",record.target?"Кого: @"+record.target:"Цель: гость или удалённый аккаунт"));
   const span=duration(record.duration_seconds);if(span)meta.append(el("span","Срок: "+span));
-  card.append(head,meta);
-  if(typeof record.reason==="string"&&record.reason)card.append(el("p","Причина: "+record.reason));
-  const notes=noteList(record);if(record.notes.length||record.can_note)card.append(notes);
+  const view=el("details"), title=el("summary"), body=el("div");
+  view.className="event-details";title.className="event-summary";body.className="event-detail-body";title.append(head);
+  const info=el("p");info.className="form-status";info.setAttribute("role","status");
+  view.append(title,body);card.append(view);body.append(meta);
+  const ref=record.item_id?" · "+(record.source==="chat"?"сообщение":"комментарий")+" №"+record.item_id:"";
+  body.append(el("p","Запись №"+record.id+ref));
+  if(record.reversed)body.append(el("p","Действие отменено."));
+  if(record.reversal_of)body.append(el("p","Отмена записи №"+record.reversal_of+"."));
+  if(typeof record.reason==="string"&&record.reason)body.append(el("p","Причина: "+record.reason));
+  const notes=noteList(record);if(record.notes.length||record.can_note)body.append(notes);
   if(record.can_note){
    const panel=el("details"),form=el("form"),summary=el("summary","Добавить уточнение"),label=el("label","Уточнение (без личных данных)");
    form.className="note-form";
    const field=el("input");field.type="text";field.className="note-text";field.required=true;field.maxLength=240;
    const submit=el("button","Сохранить");submit.type="submit";
    const info=el("p");info.className="form-status";info.setAttribute("role","status");
-   label.append(field);form.append(label,submit,info);panel.append(summary,form);card.append(panel);
+   label.append(field);form.append(label,submit,info);panel.append(summary,form);body.append(panel);
    form.onsubmit=async event=>{
     event.preventDefault();const body=field.value.trim();if(!body||submit.disabled||!same(auth,choose()))return;
     submit.disabled=true;info.textContent="Сохраняем…";
@@ -77,6 +90,30 @@
     finally{submit.disabled=false;}
    };
   }
+  if(record.can_undo){
+   const d=el("details"),toggle=el("summary","Отменить действие"),form=el("form"),label=el("label","Причина отмены");
+   const input=el("input");input.type="text";input.maxLength=240;input.required=true;input.className="note-text";label.append(input);
+   const button=el("button","Подтвердить отмену");button.type="submit";button.className="log-danger";
+   form.className="note-form";form.append(label,button);d.append(toggle,form);body.append(d);
+   form.onsubmit=async event=>{
+    event.preventDefault();const reason=input.value.trim();if(!reason||button.disabled||!same(auth,choose()))return;
+    if(!confirm("Отменить это действие модерации?"))return;
+    button.disabled=true;
+    try{await request(auth,0,{operation:"undo",source:record.source,event_id:record.id,body:reason});await load();if(same(auth,choose())&&!section.hidden)status.textContent="Действие отменено. Отмена добавлена в журнал.";}
+    catch(err){info.textContent=errors[err.message]||"Не удалось отменить действие.";}finally{button.disabled=false;}
+   };
+  }
+  if(record.can_delete){
+   const button=el("button","Удалить из журнала");button.type="button";button.className="log-danger hide-entry";
+   button.onclick=async()=>{
+    if(button.disabled||!same(auth,choose())||!confirm("Убрать эту запись из журнала? Наказание останется без изменений."))return;
+    button.disabled=true;
+    try{await request(auth,0,{operation:"delete-entry",source:record.source,event_id:record.id});await load();if(same(auth,choose())&&!section.hidden)status.textContent="Запись убрана из журнала. Наказание не изменилось.";}
+    catch(err){info.textContent=errors[err.message]||"Не удалось убрать запись.";}finally{button.disabled=false;}
+   };
+   body.append(button);
+  }
+  body.append(info);
   return card;
  }
  async function load(offset=0){
@@ -88,7 +125,11 @@
    if(!same(auth,choose())){start();return;}
    if(!Array.isArray(data.records))throw Error("invalid");
    const rendered=data.records.filter(r=>Object.hasOwn(rooms,r.source)&&Array.isArray(r.notes)).map(r=>entry(r,auth));
-   if(offset===0)items.replaceChildren(...rendered);else items.append(...rendered);
+   if(offset===0){
+    const opened=new Set(Array.from(items.querySelectorAll(".event-details[open]"),n=>n.parentElement.dataset.logKey));
+    for(const item of rendered)if(opened.has(item.dataset.logKey))item.firstChild.open=true;
+    items.replaceChildren(...rendered);
+   }else items.append(...rendered);
    next=Number.isSafeInteger(data.next)?data.next:null;more.hidden=next===null;
    section.hidden=false;status.textContent=items.childElementCount?"":"В журнале пока нет действий.";
   }catch(err){
