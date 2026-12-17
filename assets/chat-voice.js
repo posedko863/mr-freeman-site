@@ -1,8 +1,8 @@
 (()=>{
 "use strict";
-const limit=30000,max=393216,formats=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"],allowed=/^audio\/(?:webm|ogg|mp4)$/;
+const maxSeconds=60,limit=maxSeconds*1000,max=393216,formats=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"],allowed=/^audio\/(?:webm|ogg|mp4)$/;
 const mime=x=>String(x||"").toLowerCase().split(";")[0];
-function describe(v){const d=Number(v?.duration),m=mime(v?.mime);return Number.isFinite(d)&&d>0&&d<=30&&allowed.test(m)?{duration:d,mime:m}:null;}
+function describe(v){const d=Number(v?.duration),m=mime(v?.mime);return Number.isFinite(d)&&d>0&&d<=maxSeconds&&allowed.test(m)?{duration:d,mime:m}:null;}
 const el=(tag,value)=>Object.assign(document.createElement(tag),value===undefined?{}:{textContent:value});
 function create(o){
  let serial=0,s=null,active=null,readable=false;
@@ -42,7 +42,7 @@ function create(o){
    run.rec.ondataavailable=e=>{if(s!==run||!e.data?.size)return;size+=e.data.size;if(size>max){reset("Запись слишком большая.");sync();return;}chunks.push(e.data);};
    run.rec.onstop=()=>{
     tracks(stream);if(s!==run)return;
-    const type=mime(run.rec.mimeType||codec),duration=run.duration||Math.min(30,(performance.now()-run.started)/1000);
+    const type=mime(run.rec.mimeType||codec),duration=run.duration||Math.min(maxSeconds,(performance.now()-run.started)/1000);
     const blob=new Blob(chunks,{type});chunks=[];
     if(!blob.size||duration<.35||!allowed.test(type)||blob.size>max){reset("Запись слишком короткая или недоступна.");sync();return;}
     run.blob=blob;run.duration=duration;run.url=URL.createObjectURL(blob);run.phase="ready";preview.src=run.url;
@@ -50,13 +50,13 @@ function create(o){
    };
    run.rec.onerror=()=>{if(s===run){reset("Не удалось записать звук.");sync();}};
    run.rec.start(250);run.stop=setTimeout(finish,limit);
-   run.tick=setInterval(()=>{note.textContent="Запись: "+Math.min(30,Math.floor((performance.now()-run.started)/1000))+" / 30 с";},500);
-   note.textContent="Запись: 0 / 30 с";sync();
+   run.tick=setInterval(()=>{note.textContent="Запись: "+Math.min(maxSeconds,Math.floor((performance.now()-run.started)/1000))+" / "+maxSeconds+" с";},500);
+   note.textContent="Запись: 0 / "+maxSeconds+" с";sync();
   }catch{tracks(stream);if(s===run){reset("Микрофон недоступен или нет разрешения.");sync();}}
  }
  function finish(){
   const run=s;if(run?.phase!=="record")return;
-  run.duration=Math.min(30,Math.max(0,(performance.now()-run.started)/1000));run.phase="stopping";
+  run.duration=Math.min(maxSeconds,Math.max(0,(performance.now()-run.started)/1000));run.phase="stopping";
   clearTimeout(run.stop);clearInterval(run.tick);try{run.rec.stop();}catch{reset("Не удалось завершить запись.");}tracks(run.stream);sync();
  }
  async function upload(){
