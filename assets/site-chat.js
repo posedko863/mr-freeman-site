@@ -67,9 +67,12 @@
  }
 
  const renderedRows=new Map();
- const durations=[[5,"5 минут"],[15,"15 минут"],[60,"1 час"],[1440,"1 сутки"],[10080,"7 суток"],[null,"Навсегда"]];
- const muteMax=2592000;
- const muteChoices=[...personalChoices,[604800,"7 дней"],[1209600,"14 дней"],[2592000,"30 дней"]];
+ const penaltyMax=86313600;
+ const penaltyChoices=[...personalChoices,[604800,"7 дней"],[2592000,"30 дней"],[7776000,"90 дней"],[86313600,"999 дней"]];
+ const validPenalty=n=>Number.isSafeInteger(n)&&n>=5&&n<=penaltyMax;
+ function durationLabel(seconds){
+  for(const [unit,label] of [[86400,"дн."],[3600,"ч."],[60,"мин."],[1,"сек."]])if(seconds%unit===0)return seconds/unit+" "+label;
+ }
  const labels={mute:"Ограничить отправку",ban:"Заблокировать доступ",remove:"Скрыть / удалить"};
  let auth=null,valid=false,canSend=false,poll=null,fetching=null,posting=false,blocked=false,blockedUntil=0,muteRefreshAt=0,lastDraw="",handles=[],mentionState=null,followNext=false;
  let liveOnline=false,refreshPending=false;
@@ -203,7 +206,7 @@
    info.textContent="Уровень сайта: "+roleName(account.role,account.permissions)+(account.pending_role?" · после следующего входа: "+roleName(account.pending_role,account.pending_permissions):"");
    if(account.role==="blocked"){host.append(el("p","Разблокировать аккаунт можно в разделе «Администраторы»."));return;}
    if(type==="chat-rights"){
-    const props=Object.keys(rightsNames), inherited=account.chat_rights===null,
+    const props=Object.keys(rightsNames).filter(right=>right!=="ban"||account.level==="4"), inherited=account.chat_rights===null,
       activeRights=Array.isArray(account.chat_rights)?account.chat_rights:defaultChat(account);
     const hint=el("p",inherited?"Права чата наследуются от уровня.":"Для чата заданы индивидуальные права.");
     const checks=[];
@@ -302,46 +305,37 @@
   const command=el("select");command.dataset.duration="command";command.setAttribute("aria-label","Действие");
   command.append(option("","Выбрать действие"));
   if(row.can_mute)command.append(option("mute","Мут"));
-  if(row.can_ban)command.append(option("ban","Бан"));
+  if(row.can_ban)command.append(option("ban","Бан"),option("unban","Снять бан"));
+  if(row.can_mute)command.append(option("unmute","Снять мут"));
   if(row.can_remove&&row.can_remove_timed!==false)command.append(option("hide","Скрыть сообщение"));
   if(row.can_remove_permanent)command.append(option("remove","Удалить навсегда"));
   if(canRights)command.append(option("chat-rights","Права чата"),option("site-role","Уровень на сайте"));
   const extras=el("div");extras.className="compact-fields";
-  let duration=null,customMute=null;
+  let duration=null,customTime=null;
   function reveal(){
-   extras.replaceChildren();duration=null;customMute=null;
+   extras.replaceChildren();duration=null;customTime=null;
    const kind=command.value;
    if(kind==="chat-rights"||kind==="site-role"){
     const pane=el("div");pane.className="rights-pane";extras.append(pane);void showRights(pane,row,kind);return;
    }
    if(!kind)return;
-   if(kind!=="remove"){
-    duration=el("select");duration.dataset.duration="minutes";duration.setAttribute("aria-label","Срок действия");
-    if(kind==="mute"){
-     duration.dataset.duration="muteSeconds";
-     for(const [seconds,label] of muteChoices)duration.append(option(String(seconds),label));
-     duration.append(option("custom","Свой срок"));
-     duration.value=Array.from(duration.options).some(o=>o.value===remembered?.muteSeconds)?remembered.muteSeconds:"900";
-     customMute=el("input");customMute.type="number";customMute.inputMode="numeric";customMute.min="5";customMute.max=String(muteMax);customMute.step="1";customMute.placeholder="Секунды";
-     customMute.dataset.duration="muteCustom";customMute.setAttribute("aria-label","Свой срок мута в секундах: от 5 до 2592000");
-     customMute.value=remembered?.muteCustom||"";customMute.hidden=duration.value!=="custom";
-     duration.onchange=()=>{customMute.hidden=duration.value!=="custom";if(!customMute.hidden)customMute.focus();};
-     extras.append(duration,customMute);
-    }else{
-     for(const [n,label] of durations)if(n!==null)duration.append(option(String(n),label));
-     duration.value=Array.from(duration.options).some(o=>o.value===remembered?.minutes)?remembered.minutes:"15";
-     extras.append(duration);
-    }
+   if(["mute","ban","hide"].includes(kind)){
+    duration=el("select");duration.dataset.duration="seconds";duration.setAttribute("aria-label","Срок действия");
+    for(const [n,label] of penaltyChoices)duration.append(option(String(n),label));
+    duration.append(option("custom","Свой срок"));
+    duration.value=Array.from(duration.options).some(o=>o.value===remembered?.seconds)?remembered.seconds:"900";
+    customTime=el("input");customTime.type="number";customTime.inputMode="numeric";customTime.min="5";customTime.max=String(penaltyMax);customTime.step="1";customTime.placeholder="Секунды";
+    customTime.dataset.duration="customSeconds";customTime.setAttribute("aria-label","Свой срок в секундах");
+    customTime.value=remembered?.customSeconds||"";customTime.hidden=duration.value!=="custom";
+    duration.onchange=()=>{customTime.hidden=duration.value!=="custom";if(!customTime.hidden)customTime.focus();};
+    extras.append(duration,customTime);
    }
    const apply=mini("Применить",()=>{
-    const d=kind==="remove"?null:Number(kind==="mute"&&duration?.value==="custom"?customMute?.value:duration?.value);
-    if(kind==="mute"?(!Number.isSafeInteger(d)||d<5||d>muteMax):(d!==null&&!durations.some(([n])=>n===d))){
-     action.textContent="Выбери срок мута от 5 секунд до 30 дней.";return;
-    }
+    const seconds=duration?Number(duration.value==="custom"?customTime.value:duration.value):null;
+    if(seconds!==null&&!validPenalty(seconds)){action.textContent="Выбери срок от 5 секунд до 999 дней.";return;}
     const title=command.options[command.selectedIndex].textContent;
-    const howLong=kind==="mute"&&duration?.value==="custom"?d+" сек.":duration?.options[duration.selectedIndex]?.textContent;
-    if(window.confirm(title+" для @"+(row.handle||row.name)+(howLong?" на "+howLong:"")+"?")){
-     void post("moderate",{command:kind==="hide"?"remove":kind,id:row.id,...(kind==="mute"?{seconds:d}:{minutes:d})});
+    if(window.confirm(title+" для @"+(row.handle||row.name)+(seconds===null?"":" на "+durationLabel(seconds))+"?")){
+     void post("moderate",{command:kind==="hide"?"remove":kind,id:row.id,...(seconds===null?{minutes:null}:{seconds})});
      closeNickMenu(details,true);
     }
    });
@@ -462,7 +456,7 @@
  }
  function schedule(delay=liveOnline?watchdogRefresh:disconnectedRefresh){
   stop();if(!auth||document.hidden)return;
-  if(blocked){if(!blockedUntil)return;poll=setTimeout(()=>{poll=null;blocked=false;blockedUntil=0;startLive();requestRefresh();},Math.max(200,blockedUntil-Date.now()+200));return;}
+  if(blocked){if(!blockedUntil)return;poll=setTimeout(()=>{poll=null;if(Date.now()<blockedUntil){schedule();return;}blocked=false;blockedUntil=0;startLive();requestRefresh();},Math.min(43200000,Math.max(200,blockedUntil-Date.now()+200)));return;}
   if(muteRefreshAt)delay=Math.min(delay,Math.max(700,muteRefreshAt-Date.now()));
   poll=setTimeout(()=>{poll=null;requestRefresh();},delay);
  }
@@ -483,7 +477,7 @@
    controls();if(same(auth,current)&&!posting){if(refreshPending&&!blocked&&!document.hidden)requestRefresh();else schedule();}
   }
  }
- async function post(operation,payload){
+ async function post(operation,payload,commandDraft=null){
   const current=auth;if(!current||posting||!valid||!canContinue(current)||(operation==="send"&&!canSend))return;
   stop();posting=true;fetching?.controller.abort();controls();action.textContent=operation==="send"?"Отправляем…":"Применяем действие…";
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
@@ -492,13 +486,40 @@
    if(r.code===403&&r.data?.error==="muted"){const until=timeLabel(r.data.until),deadline=Date.parse(r.data.until||"");canSend=false;muteRefreshAt=Number.isFinite(deadline)?Math.max(Date.now()+700,deadline+200):0;action.textContent=until?"Отправка ограничена до "+until+".":"Сейчас можно читать чат, но нельзя отправлять сообщения.";return;}
    if(r.code===403&&r.data?.error==="denied"){action.textContent="У тебя нет прав на это действие.";return;}
    if(showAccessProblem(r.code,r.data))return;
-   if(!r.ok){if(r.code===429)action.textContent="Слишком много запросов. Попробуй чуть позже.";else if(r.code===409)action.textContent="Сообщение или права изменились. Обнови чат.";else if(r.code===422)action.textContent="Проверь текст или выбранный срок.";else action.textContent="Не удалось выполнить действие.";return;}
+   if(!r.ok){if(r.data?.error==="command_not_message"){action.textContent="Команда не отправлена как сообщение. Обнови страницу, чтобы выполнить её.";return;}
+   if(r.code===404&&operation==="moderate"){action.textContent="Подходящий профиль или сообщение не найдено.";return;}
+   if(r.code===429)action.textContent="Слишком много запросов. Попробуй чуть позже.";else if(r.code===409)action.textContent="Сообщение или права изменились. Обнови чат.";else if(r.code===422)action.textContent="Проверь текст или выбранный срок.";else action.textContent="Не удалось выполнить действие.";return;}
    if(operation==="send"){if(text.value.trim()===payload.text)text.value="";clearMentions();count();followNext=true;action.textContent="Сообщение отправлено.";}
-   else action.textContent="Действие выполнено.";
+   else {if(commandDraft!==null&&text.value===commandDraft){text.value="";clearMentions();count();}action.textContent="Действие выполнено.";}
   }catch{if(canContinue(current))action.textContent=operation==="send"?"Не удалось подтвердить отправку. Сначала обнови чат, чтобы не отправить дважды.":"Не удалось подтвердить действие. Обнови чат.";}
   finally{clearTimeout(timer);posting=false;controls();if(same(auth,current)){if(blocked)schedule();else requestRefresh();}}
  }
- form.addEventListener("submit",event=>{event.preventDefault();const value=text.value.trim();if(value&&value.length<=600)void post("send",{text:value});});
+ const slashNames={ban:"Бан",mute:"Мут",hide:"Скрыть последнее видимое сообщение",delete:"Удалить последнее видимое сообщение навсегда",unban:"Снять бан",unmute:"Снять мут"};
+ const units={с:1,сек:1,s:1,m:60,м:60,мин:60,h:3600,ч:3600,d:86400,д:86400,дн:86400};
+ function submitSlash(value){
+  const first=/^\/([a-z]+)(?=\s|$)/i.exec(value);
+  const verb=first?.[1].toLowerCase();if(!verb||!Object.hasOwn(slashNames,verb))return false;
+  if(!valid||!canSend||posting)return true;
+  const target=/^\s+@([a-z0-9][a-z0-9_]{2,23})(?=\s|$)/i.exec(value.slice(first[0].length));
+  const timed=["ban","mute","hide"].includes(verb);
+  const syntax="Формат: /"+verb+" @ник "+(timed?"30м ":"")+"причина.";
+  if(!target){action.textContent=syntax;return true;}
+  let rest=value.slice(first[0].length+target[0].length).trim(),seconds=null;
+  if(timed){
+   const t=/^(\d{1,8})\s*(сек|мин|дн|[смчдsmhd])(?=\s|$)/i.exec(rest);
+   if(!t){action.textContent=syntax+" Единицы: с, м, ч, д.";return true;}
+   seconds=Number(t[1])*units[t[2].toLowerCase()];rest=rest.slice(t[0].length).trim();
+   if(!validPenalty(seconds)){action.textContent="Укажи срок от 5 секунд до 999 дней.";return true;}
+  }
+  const reason=rest.replace(/^причина\s*:\s*/i,"").trim();
+  if(!reason||Array.from(reason).length>240||/[\p{Cc}\p{Cf}]/u.test(reason)){action.textContent="Укажи причину в одну строку, до 240 символов.";return true;}
+  const handle=target[1].toLowerCase();
+  const title=slashNames[verb]+" · @"+handle+(timed?" · "+durationLabel(seconds):"");
+  if(!window.confirm(title+"?"))return true;
+  void post("moderate",{command:["hide","delete"].includes(verb)?"remove":verb,handle,reason,...(timed?{seconds}:{minutes:null})},text.value);
+  return true;
+ }
+ form.addEventListener("submit",event=>{event.preventDefault();const value=text.value.trim();if(value&&value.length<=600&&!submitSlash(value))void post("send",{text:value});});
  text.addEventListener("input",()=>{count();updateMentions();});text.addEventListener("click",updateMentions);
  text.addEventListener("keyup",event=>{if(event.key==="Escape")clearMentions();else if(event.key==="ArrowLeft"||event.key==="ArrowRight")updateMentions();});
  document.addEventListener("click",event=>{

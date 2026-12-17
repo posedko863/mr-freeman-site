@@ -31,7 +31,7 @@ layout: null
 <h2 id="chat-unavailable-title">Чат пока недоступен</h2><p id="chat-unavailable-reason"></p><button type="button" id="chat-retry">Проверить ещё раз</button>
 </section>
 <section id="chat-room" class="panel" hidden aria-labelledby="chat-title">
-<div class="chat-room-bar"><p id="chat-account-label" class="muted"></p><details class="chat-tools"><summary>Настройки</summary><div><p id="chat-session-clock" class="muted" hidden></p><button type="button" class="secondary" id="chat-refresh">Обновить</button><details id="chat-hidden-profiles"><summary>Скрытые профили</summary><div id="chat-hidden-list"></div></details></div></details></div>
+<div class="chat-room-bar"><p id="chat-account-label" class="muted"></p><details class="chat-tools"><summary>Настройки</summary><div><p id="chat-session-clock" class="muted" hidden></p><button type="button" class="secondary" id="chat-refresh">Обновить</button><details class="chat-command-help"><summary>Команды модерации</summary><p><code>/ban @ник 30м причина</code><br><code>/mute @ник 5с причина</code><br><code>/hide @ник 1ч причина</code><br><code>/delete @ник причина</code><br><code>/unban @ник причина</code><br><code>/unmute @ник причина</code></p><p>Срок: от 5с до 999д. Скрытие и удаление по нику применяются к последнему видимому сообщению автора.</p></details><details id="chat-hidden-profiles"><summary>Скрытые профили</summary><div id="chat-hidden-list"></div></details></div></details></div>
 <ol id="chat-messages" tabindex="0" aria-label="Последние сообщения"></ol><p id="chat-empty" hidden>Здесь пока тихо. Можно написать первым.</p>
 <form id="chat-form" autocomplete="off">
 <label for="chat-text">Сообщение</label>

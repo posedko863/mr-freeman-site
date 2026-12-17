@@ -88,3 +88,6 @@ button.nick{font:inherit;font-weight:850;display:inline-block;min-height:36px;ma
 #chat-hidden-list{max-height:32dvh;overflow:auto}
 .chat-hidden-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:.35rem 0;overflow-wrap:anywhere}
 .chat-hidden-row button{min-height:36px;font-size:.83rem;padding:.15rem .45rem}
+.chat-tools>div{max-height:65dvh;overflow:auto}
+.chat-command-help{margin:.35rem 0}
+.chat-command-help code{font-size:.86em;overflow-wrap:anywhere}

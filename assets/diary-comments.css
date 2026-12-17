@@ -76,3 +76,5 @@
 @media (forced-colors:active){
   :is(.diary-comment-meta,.site-post-author) :is(.diary-signed-author,.diary-owner-author,.diary-admin-author){text-shadow:none}
 }
+.diary-comments .diary-discussion-controls input{display:block;width:8rem;max-width:100%;min-height:36px;margin:0;font-size:16px}
+.diary-comments .diary-discussion-controls input[hidden]{display:none}
