@@ -8,11 +8,13 @@
   const status = document.getElementById("site-account-status");
   const teamEndpoint = "https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-team";
   const noticeKey = "freeman-logout-notice-v1";
+  const ownerEndpoint = "https://verbdiztsyltevzshobd.supabase.co/functions/v1/diary-moderation";
+  const badge = document.getElementById("site-account-signed");
   let leaving = false;
   const key = document.getElementById("online-count")?.dataset.publishableKey;
   const path = new URL(document.currentScript.src);
   const version = path.searchParams.get("v");
-  let generation = 0, pending = "", nextCheck = 0, checked = "", allowed = false;
+  let generation = 0, pending = null, checked = null;
   const read = (storage, key) => {
     try {
       const val = window[storage].getItem(key) || "";
@@ -30,11 +32,12 @@
       try { if (read(storage,teamKey) === token) window[storage].removeItem(teamKey); } catch {}
     }
   }
-  function draw(mode) {
+  function draw(mode, confirmed=false, allowed=false) {
     if (exit) exit.hidden = !mode;
+    if (badge) badge.hidden = !confirmed;
     const brand=document.querySelector("a.brand-admin");
     if(brand){
-      const canOpen=mode==="owner"||(mode==="team"&&checked===teamToken()&&allowed);
+      const canOpen=confirmed&&(mode==="owner"||(mode==="team"&&allowed));
       if(canOpen){
         const panel=new URL("admin.html",location.href);
         panel.searchParams.set("mode",mode==="team"?"helper":"owner");
@@ -47,39 +50,59 @@
     }
     for (const a of links) {
       const url = new URL(mode === "owner" ? "admin.html" : "team.html", location.href);
+      if(mode==="owner")url.searchParams.set("mode","owner");
       if (/^\d+$/.test(version || "")) url.searchParams.set("v", version);
       a.href = url.href;
       a.textContent = mode ? "Мой аккаунт" : (a.dataset.accountGuest || "Вход и регистрация");
     }
   }
-  function refresh() {
-    const isOwner = Boolean(read("sessionStorage", ownerKey)), token = teamToken();
-    draw(isOwner ? "owner" : token ? "team" : "");
-    if (isOwner || !token || !key) {
-      generation++;
-      pending = checked = ""; allowed = false;
-      return;
+  function candidate() {
+    const owner=read("sessionStorage",ownerKey);
+    if(owner)return {mode:"owner",token:owner};
+    const team=teamToken();
+    return team?{mode:"team",token:team}:null;
+  }
+  const same=(a,b)=>Boolean(a&&b&&a.token===b.token&&a.mode===b.mode);
+  function refresh(force=false) {
+    if(leaving)return;
+    const active=candidate();
+    if(!active){
+      generation++;pending=checked=null;draw("");return;
     }
-    if (pending === token || (checked === token && Date.now() < nextCheck)) return;
-    const id = ++generation;
-    pending = token;
-    void fetch(teamEndpoint+"?action=me", {
-      headers: {apikey: key, "x-team-token": token}, cache:"no-store", credentials:"omit",
-      signal: AbortSignal.timeout(10000)
-    }).then(async r => {
-      if (id !== generation || teamToken() !== token) return;
-      if (r.status === 401) {
-        clearTeam(token);
-        refresh();
-      } else if (r.ok) {
-        const data=await r.json();
-        if (id!==generation || teamToken()!==token) return;
-        const caps=["draft","publish","hide","show","delete_comment"];
-        checked=token;allowed=Array.isArray(data?.account?.permissions)&&data.account.permissions.some(p=>caps.includes(p));
-        nextCheck=Date.now()+60000;
-        draw("team");
+    if(same(pending,active))return;
+    if(!force&&same(checked,active)&&Date.now()<checked.until){draw(active.mode,true,checked.allowed);return;}
+    const id=++generation;pending=active;checked=null;
+    draw(active.mode);say("Проверяю вход…");
+    const owner=active.mode==="owner",endpoint=owner?ownerEndpoint+"?action=session-status":teamEndpoint+"?action=me";
+    void fetch(endpoint,{
+      headers:{apikey:key,[owner?"x-moderator-key":"x-team-token"]:active.token},
+      credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(10000)
+    }).then(async r=>{
+      if(id!==generation||leaving||!same(active,candidate()))return;
+      if(r.status===401){
+        if(owner){
+          try{
+            if(read("sessionStorage",ownerKey)===active.token){
+              sessionStorage.removeItem(ownerKey);
+              sessionStorage.removeItem("freeman-owner-comment-session-v1");
+            }
+          }catch{}
+        }else clearTeam(active.token);
+        refresh(true);
+        if(!candidate())say("Сеанс закончился. Войди снова.");
+        return;
       }
-    }).catch(() => {}).finally(() => { if (id === generation) pending = ""; });
+      if(!r.ok)throw Error("Session check failed");
+      const data=await r.json();
+      if(id!==generation||leaving||!same(active,candidate()))return;
+      if(owner?data.authenticated!==true:!data.account)throw Error("Invalid session status");
+      const caps=["draft","publish","hide","show","delete_comment"];
+      const allowed=!owner&&Array.isArray(data.account.permissions)&&data.account.permissions.some(p=>caps.includes(p));
+      checked={...active,allowed,until:Date.now()+45000};
+      draw(active.mode,true,allowed);say("");
+    }).catch(()=>{
+      if(id===generation&&!leaving&&same(active,candidate()))say("Не удалось проверить вход. Открой «Мой аккаунт» или попробуй обновить страницу.");
+    }).finally(()=>{if(id===generation)pending=null;});
   }
   async function logout() {
     if (!exit || leaving) return;
@@ -117,7 +140,8 @@
       say("Вы вышли из аккаунта.");
     }
   } catch {}
-  window.addEventListener("pageshow", event=>{if(event.persisted&&exit){leaving=false;exit.disabled=false;say("");}refresh();});
+  window.addEventListener("pageshow", event=>{if(event.persisted&&exit){leaving=false;exit.disabled=false;say("");}refresh(event.persisted);});
   window.addEventListener("storage", e => { if (e.key === teamKey || e.key === null) refresh(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(true); });
+  setInterval(()=>{if(!document.hidden)refresh();},45000);
 })();
