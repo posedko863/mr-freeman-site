@@ -154,6 +154,7 @@
       const admin=row.verified===true&&row.author_is_admin===true;
       if(owner){author.className="diary-owner-author";author.title="Владелец";}
       else if(admin){author.className="diary-admin-author";author.title="Администратор";if(["red","pink","orange","gold","green","purple"].includes(row.author_color))author.dataset.adminColor=row.author_color;}
+      else author.className=row.verified===true?"diary-signed-author":"diary-guest-author";
       meta.append(author);
       const time=postedAt(row.created_at);if(time)meta.append(time);
       if(row.hidden===true)meta.append(element("span","Скрыт"));
