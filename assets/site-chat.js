@@ -12,6 +12,17 @@
  const by=id=>document.getElementById(id), list=by("chat-messages"), form=by("chat-form"), text=by("chat-text"), send=by("chat-send"), status=by("chat-status"), action=by("chat-action"), refresh=by("chat-refresh"), suggestions=by("chat-suggestions");
  if(!list||!form||!text||!send)return;
  const unreadUI=window.FreemanChatUnread?.create(list);
+ async function reactionApi(ids,payload,signal){
+  const current=auth;if(!current||!canContinue(current))throw Error("No chat session");
+  const headers={apikey,[current.mode==="owner"?"x-moderator-key":"x-team-token"]:current.token};
+  if(payload)headers["Content-Type"]="application/json";
+  return fetch(endpoint+"-reactions"+(ids?"?"+new URLSearchParams({ids:ids.join(",")}):""),{method:payload?"POST":"GET",headers,signal,
+   body:payload?JSON.stringify(payload):undefined,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
+ }
+ const reactionUI=window.FreemanChatReactions?.create({canRead:()=>!!auth&&valid&&!blocked,canWrite:()=>!!auth&&valid&&!blocked&&canSend,
+  get:(ids,signal)=>reactionApi(ids,null,signal),set:(id,emoji,signal)=>reactionApi(null,{id,emoji},signal),
+  report:message=>{action.textContent=message;}});
+ 
  const commandButton=by("chat-command-button"),commandMenu=by("chat-command-menu"),commandChoices=by("chat-command-choices"),
  commandEntry=by("chat-command-entry"),commandInput=by("chat-command-text"),commandApply=by("chat-command-apply"),commandHelp=by("chat-command-help"),commandStatus=by("chat-command-status");
  let editRequest=null,editChecked=0,editStamp="",editMarks=new Set(),editDialog=null;
@@ -291,7 +302,7 @@
   typingSender=auth;typingSentAt=now;typingJob={a:auth,active:true};void flushTyping();
  }
 
- const live=window.makeFreemanLive?.({scope:"chat",getAuth:()=>auth,onChange:()=>requestRefresh(),onTyping:showTyping,onState:online=>{
+ const live=window.makeFreemanLive?.({scope:"chat",getAuth:()=>auth,onChange:()=>{reactionUI?.invalidate();requestRefresh();},onTyping:showTyping,onState:online=>{
   if(Boolean(online)===liveOnline)return;liveOnline=Boolean(online);
   if(auth&&!blocked&&!fetching&&!posting&&!refreshPending)schedule();
  }});
@@ -303,8 +314,8 @@
   if(fetching||posting){refreshPending=true;return;}
   refreshPending=false;void load();
  }
- function clearMessages(){clearEditState();unreadUI?.reset();clearReplies();voiceUI?.cleanup();showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];mentionNames.clear();action.textContent="";clearMentions();valid=false;canSend=false;}
- function controls(){if(!valid||!canSend)stopTyping();send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;for(const b of list.querySelectorAll("[data-chat-reply],[data-chat-edit]"))b.disabled=!valid||!canSend||posting;voiceUI?.sync();}
+ function clearMessages(){reactionUI?.reset();clearEditState();unreadUI?.reset();clearReplies();voiceUI?.cleanup();showCommands(null);muteRefreshAt=0;resetPersonal();window.freemanSessionClock?.(by("chat-session-clock"),"",null);list.replaceChildren();renderedRows.clear();lastDraw="";followNext=false;handles=[];mentionNames.clear();action.textContent="";clearMentions();valid=false;canSend=false;}
+ function controls(){if(!valid||!canSend)stopTyping();send.disabled=!valid||!canSend||posting||!text.value.trim();text.disabled=!valid||!canSend;refresh.disabled=Boolean(fetching);commandApply.disabled=posting;for(const b of list.querySelectorAll("[data-chat-reply],[data-chat-edit]"))b.disabled=!valid||!canSend||posting;voiceUI?.sync();reactionUI?.sync();}
  function gate(reason="",revoke=false){
   document.getElementById("chat-delete-dialog")?.close();
   const old=auth;
@@ -630,6 +641,7 @@
    target.classList.add("freeman-linked-message");target.scrollIntoView({block:"center"});
   }
   drawReplyLinks();readReplyLinks(rows);paintEditMarks();readEditMarks(rows);
+  reactionUI?.update(new Map(rows.filter(row=>!row.deleted_by_author).map(row=>[row.id,renderedRows.get(row.id)?.el]).filter(([,el])=>el)));
   unreadUI?.draw(auth?"freeman-chat-read-v1:"+auth.mode+":"+me.handle.toLowerCase():"",rows,{preferLink});
   if(!suggestions.hidden)updateMentions();
  }

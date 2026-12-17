@@ -200,3 +200,12 @@ button.nick{font:inherit;font-weight:850;display:inline-block;min-height:36px;ma
 .chat-edit-feedback{font-size:.83rem;margin:.35rem 0;color:var(--muted)}
 .chat-edit-feedback:empty{margin:0}
 @media(pointer:coarse){#chat-messages .meta>[data-chat-edit]{min-block-size:32px}}
+
+#chat-messages .meta>.chat-reaction-trigger{min-inline-size:0;min-block-size:30px;margin:0;padding:.1rem .42rem;font-size:.8rem}
+.chat-reaction-zone{display:flex;flex-wrap:wrap;gap:.25rem;margin-block-start:.18rem}
+.chat-reaction-zone:not(:has(>div:not([hidden]))){display:none}
+.chat-reaction-chips,.chat-reaction-options{display:flex;gap:.22rem;flex-wrap:wrap}
+.chat-reaction-chips[hidden],.chat-reaction-options[hidden]{display:none}
+.chat-reaction-zone .chat-mini{min-inline-size:0;min-block-size:28px;margin:0;padding:.06rem .38rem;font-size:.81rem;line-height:1.2}
+.chat-reaction-zone button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+@media(pointer:coarse){#chat-messages .meta>.chat-reaction-trigger,.chat-reaction-zone .chat-mini{min-block-size:32px}}
