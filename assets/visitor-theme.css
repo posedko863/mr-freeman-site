@@ -49,3 +49,28 @@
   }
 }
 .site-settings-link{font-size:.9rem;color:var(--cyan);font-weight:700}
+
+.site-float-tools{position:fixed;z-index:30;right:max(.65rem,env(safe-area-inset-right));bottom:max(.45rem,env(safe-area-inset-bottom));display:flex;gap:.35rem;align-items:end;pointer-events:none}
+.site-float-tools #site-helper{position:static;width:auto}
+.site-float-tools #site-helper>summary,.site-float-tools .site-float-chat{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 .65rem;margin:0;border:0;border-radius:999px;background:transparent;box-shadow:none;color:#f4fffc;font-size:.86rem;font-weight:750;line-height:1;pointer-events:auto;text-decoration:none}
+.site-float-tools #site-helper>summary::before,.site-float-tools .site-float-chat::before{content:"";z-index:-1;position:absolute;inset:4px 0;border:1px solid #75e8c6;border-radius:inherit;background:#143b30;box-shadow:0 4px 12px #0006}
+.site-float-tools .site-float-chat::before{background:#173854;border-color:#8bddff}
+.site-float-tools :is(#site-helper>summary,.site-float-chat):hover::before{filter:brightness(1.2)}
+.site-float-tools #site-helper-panel{position:absolute;right:0;bottom:calc(100% + .15rem);width:min(24rem,calc(100vw - 1.3rem));margin:0}
+.site-float-tools #site-helper>summary{--float-base:#12392b;--float-rim:#75efd0}
+.site-float-tools .site-float-chat{--float-base:#11495d;--float-rim:#5fe9ff}
+.site-float-tools :is(#site-helper>summary,.site-float-chat){font-family:ui-monospace,"Roboto Mono","DejaVu Sans Mono",monospace;letter-spacing:.02em}
+@supports (color:color-mix(in srgb,red,blue)) and (background:linear-gradient(red,blue) padding-box,linear-gradient(red,blue) border-box){
+  .site-float-tools :is(#site-helper>summary,.site-float-chat)::before{
+    --beam:color-mix(in srgb,var(--float-base),var(--float-rim) 27%);
+    border-color:transparent;
+    background:linear-gradient(109deg,var(--float-base) 24%,var(--beam) 48%,var(--float-base) 66%) padding-box,linear-gradient(115deg,var(--float-rim) 10%,white 49%,var(--float-rim) 74%) border-box;
+    background-size:235% 100%,260% 100%;
+    box-shadow:0 0 9px color-mix(in srgb,var(--float-rim) 36%,transparent);
+    animation:quickNeonSweep 6s ease-in-out infinite;
+  }
+  .site-float-tools .site-float-chat::before{animation-delay:-3s}
+  @media(prefers-reduced-motion:reduce){
+    .site-float-tools :is(#site-helper>summary,.site-float-chat)::before{animation:none;background-position:40% 50%,35% 50%}
+  }
+}

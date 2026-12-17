@@ -452,7 +452,7 @@ $('gallery').addEventListener('click',event=>{const b=event.target.closest?.('bu
  if(document.readyState==='complete')idle();else window.addEventListener('load',idle,{once:true});
  setTimeout(loadPresence,2500);
 })();</script>
-<details id="site-helper" data-src="assets/site-helper.js?v={{ site.time | date: '%s' }}">
+<div class="site-float-tools"><a class="site-float-chat" href="chat.html">Чат</a><details id="site-helper" data-src="assets/site-helper.js?v={{ site.time | date: '%s' }}">
 <summary>Помощник</summary>
 <section id="site-helper-panel" aria-labelledby="site-helper-title">
 <h2 id="site-helper-title">Помощник по сайту</h2>
@@ -462,7 +462,7 @@ $('gallery').addEventListener('click',event=>{const b=event.target.closest?.('bu
 <div id="site-helper-suggestions" aria-label="Популярные вопросы"></div>
 <form id="site-helper-form"><label for="site-helper-question">Что найти на сайте?</label><input id="site-helper-question" maxlength="180" autocomplete="off" required><button type="submit">Спросить</button></form>
 <p id="site-helper-privacy">Вопросы обрабатываются в этой вкладке и никуда не отправляются.</p>
-</div></section></details>
+</div></section></details></div>
 <script>(()=>{const el=document.getElementById('site-helper');let loading=false;
  if(!el)return;
  function start(){
