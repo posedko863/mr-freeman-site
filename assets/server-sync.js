@@ -12,7 +12,7 @@ const prefix="/functions/v1/";
 const probePath="diary-comments?action=push-key";
 let expectedKey="BLYVW1s6---_D1SlSfIPHVxyENOvjW8P6cxpYXpQ5T1gnjIr415uFR2ekPxvYJ5RJ98yFtMSByVYbT6aLApeVI8";
 let chosen=null,selection=null;
-const allowed=new Set(["diary-comments","diary-moderation","site-team","site-content","site-live","site-chat","site-staff-contact","site-feedback","site-notification-center","site-presence","site-views","site-profile-contact","site-backup","site-admin","gallery-media","site-journal","site-archive","site-owner-archive","site-discussion","post-video","site-member-dialogs","site-moderation-log","site-chat-reactions","site-chat-edits","site-chat-replies","site-chat-voice","vk-public-feed"]);
+const allowed=new Set(["diary-comments","diary-moderation","site-team","site-content","site-live","site-chat","site-staff-contact","site-feedback","site-notification-center","site-presence","site-views","site-profile-contact","site-backup","site-admin","gallery-media","site-journal","site-archive","site-owner-archive","site-discussion","post-video","site-member-dialogs","site-moderation-log","site-chat-reactions","site-chat-edits","site-chat-replies","site-chat-voice","vk-public-feed","site-system"]);
 window.freemanServerFetch=async(input,options)=>{
  if(typeof input!=="string"&&!(input instanceof URL))return fetch(input,options);
  let url;try{url=new URL(input,location.href);}catch{return fetch(input,options);}

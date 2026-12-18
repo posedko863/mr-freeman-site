@@ -1,0 +1,63 @@
+(async()=>{
+"use strict";
+if(location.origin!=="https://posedko863.github.io")return;
+const by=id=>document.getElementById("system-"+id),work=by("work"),status=by("status"),login=by("login");
+const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-system",apikey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb",sessionKey="freeman-owner-admin-window-v1";
+const names={website:"Сайт GitHub Pages",backend:"Основной сервер","backup-api":"Резервный адрес",database:"База данных","owner-protection":"Серверная защита владельца","freeman-content-backup":"Резервное копирование","freeman-discussion-restore":"Восстановление обсуждений","freeman-network-prune":"Сетевые ограничения","freeman-publish-diary":"Автопубликация дневника","freeman-team-expiry":"Истечение сеансов","freeman-team-reset-expiry":"Истечение кодов сброса"};
+const labels={incident:"Сбой",recovery:"Восстановление",warning:"Предупреждение администрации",settings:"Настройка"};
+const date=new Intl.DateTimeFormat("ru-RU",{dateStyle:"short",timeStyle:"medium"});
+const fmt=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?date.format(d):"—"};
+const make=(t,v,cls)=>{const n=document.createElement(t);if(v!==undefined)n.textContent=v;if(cls)n.className=cls;return n;};
+const session=()=>{try{const v=sessionStorage.getItem(sessionKey)||"";return /^[a-f0-9]{64}$/.test(v)?v:"";}catch{return "";}};
+let current="",busy=false,epoch=0,lastData=null;
+function hide(message,showLogin=true){epoch++;current="";lastData=null;work.hidden=true;login.hidden=!showLogin;status.textContent=message;for(const k of ["services","events","history","warning-list","error-list"])by(k).replaceChildren();}
+function liText(s){return make("li",s);}
+function list(id,rows,empty){by(id).replaceChildren(...(rows.length?rows:[liText(empty)]));}
+function time(v){const n=make("time",fmt(v));if(v)n.dateTime=v;return n;}
+function render(d){
+ if(!Array.isArray(d.checks)||!Array.isArray(d.events)||!d.control)throw Error("Invalid response");
+ lastData=d;work.hidden=false;login.hidden=true;
+ const currentTime=Date.parse(d.control.server_now),lastTick=Date.parse(d.control.last_tick),stale=!Number.isFinite(lastTick)||currentTime-lastTick>11*60000;
+ const checks=new Map(d.checks.map(x=>[x.name,x])),incidents=d.checks.filter(x=>x.incident).length,good=d.checks.filter(x=>x.healthy).length,all=Object.keys(names).length;
+ by("health").textContent=stale?"Мониторинг не отвечает вовремя":incidents?"Обнаружены сбои":good===all?"Все проверки в норме":"Ожидаются проверки или повторные попытки";
+ by("health").dataset.state=stale||incidents?"bad":good===all?"ok":"pending";by("health").className="system-state";
+ by("updated").textContent="Последний цикл: "+fmt(d.control.last_tick)+" · время твоего устройства";
+ by("good").textContent=good+"/"+all;by("incidents").textContent=String(incidents);by("unread").textContent=String(d.unread??0);
+ by("services").replaceChildren(...Object.entries(names).map(([id,label])=>{
+  const c=checks.get(id),n=make("div",undefined,"system-service"),state=make("p",!c?"Ожидается":c.healthy?"В норме":c.incident?"Сбой":"Повторная проверка","system-state");
+  state.dataset.state=!c?"pending":c.healthy?"ok":c.incident?"bad":"pending";
+  n.append(make("strong",label),state,make("p",c?.detail||"Первый результат ещё не получен"),make("p",fmt(c?.last_checked),"meta"));return n;
+ }));
+ const counts=d.counts||{};by("actions").textContent=String((counts.chat_actions??0)+(counts.discussion_actions??0));by("errors").textContent=String(counts.errors??0);by("warnings").textContent=String(counts.warnings??0);
+ by("extra").textContent="Действия в связи с администрацией: "+(counts.staff_actions??0)+" · делегирование ролей: "+(counts.role_changes??0);
+ by("rule").setAttribute("aria-pressed",String(d.warning_enabled===true));by("rule").textContent=d.warning_enabled?"Предупреждения включены":"Предупреждения отключены";by("rule-note").textContent=d.warning_enabled?"Правило активно.":"Отключена только выдача предупреждений, не защита владельца.";
+ list("warning-list",(d.warnings||[]).map(x=>{const n=make("li",x.login?"@"+x.login:"Аккаунт недоступен");n.append(time(x.created_at),make("span",x.read?"Прочитано администратором":"Не прочитано","meta"));return n;}),"Предупреждений нет.");
+ list("error-list",(d.commandErrors||[]).map(x=>liText(x.source+" · "+x.error_code+" — "+x.count)),"Ошибок нет.");
+ list("events",d.events.map(x=>{const n=make("li");n.dataset.unread=String(!x.read);n.append(make("strong",labels[x.kind]||"Событие"),make("p",x.label),time(x.created_at));
+ if(!x.read){const b=make("button","Прочитано","secondary");b.type="button";b.onclick=()=>void request({action:"ack",id:x.id});n.append(b);}return n;}),"Новых событий пока нет.");
+ list("history",(d.history||[]).map(x=>{const n=make("li",(names[x.name]||x.name)+" · "+(x.healthy?"В норме":"Ошибка"));n.append(time(x.checked_at),make("span",x.detail,"meta"));return n;}),"История пока пуста.");
+}
+async function request(body){
+ if(busy||document.hidden)return;
+ const token=session();if(!token){hide("Раздел доступен только владельцу сайта.");return;}
+ if(current&&current!==token)hide("Проверяем новый сеанс…",false);
+ current=token;const turn=epoch;busy=true;by("check").disabled=by("rule").disabled=true;
+ if(body)status.textContent="Выполняем запрос…";
+ try{
+  const headers={apikey,"x-moderator-key":token};if(body)headers["Content-Type"]="application/json";
+  const r=await (window.freemanServerFetch||fetch)(endpoint,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined,credentials:"omit",redirect:"error",cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)});
+  if(turn!==epoch||session()!==token)return;
+  if([401,403].includes(r.status)){hide("Сеанс владельца не подтверждён. Войди снова.");return;}
+  if(!r.ok)throw Error();
+  const d=await r.json();if(turn!==epoch||session()!==token)return;
+  render(d);status.textContent=body?.action==="check"?(d.started?"Проверка запущена. Сетевой результат появится в следующем цикле.":"Проверка уже запускалась недавно. Подожди минуту."):body?"Настройка или действие сохранены.":"";
+ }catch{if(turn===epoch){if(!lastData)work.hidden=true;status.textContent="Сервер не ответил. Данные могут быть устаревшими; повторим проверку.";}}
+ finally{busy=false;by("check").disabled=by("rule").disabled=false;}
+}
+by("check").onclick=()=>void request({action:"check"});
+by("rule").onclick=()=>{if(!lastData)return;const enabled=!lastData.warning_enabled;if(confirm(enabled?"Включить автоматические предупреждения?":"Отключить автоматические предупреждения? Защита решений владельца продолжит действовать."))void request({action:"warning-rule",enabled});};
+window.addEventListener("freeman-session-invalidated",e=>{if(e.detail?.mode==="owner")hide("Сеанс завершён.");});
+for(const event of ["online","freeman-server-restored","pageshow","storage"])window.addEventListener(event,()=>{if(!session())hide("Сеанс владельца не найден.");else void request();});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void request();});
+await window.FreemanSessionVault?.ready;void request();setInterval(()=>void request(),30000);
+})();

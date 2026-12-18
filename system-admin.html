@@ -1,0 +1,43 @@
+---
+layout: null
+---
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0a1712">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://verbdiztsyltevzshobd.supabase.co https://verbdiztsyltevzshobd.functions.supabase.co; worker-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Системный администратор • Mr. Freeman</title>
+<link rel="stylesheet" href="assets/diary-admin.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="assets/server-sync.css?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="assets/system-admin.css?v={{ site.time | date: '%s' }}">
+<script defer src="assets/server-sync.js?v={{ site.time | date: '%s' }}"></script>
+<script defer src="assets/session-vault.js?v={{ site.time | date: '%s' }}"></script>
+<script defer src="assets/system-admin.js?v={{ site.time | date: '%s' }}"></script>
+</head><body><main class="system-shell">
+<nav class="system-nav" aria-label="Навигация"><a href="admin.html?mode=owner">← Админ-панель</a><a href="./">На сайт</a></nav>
+<h1>Системный администратор</h1>
+<p id="system-status" role="status" aria-live="polite">Проверяем доступ владельца…</p>
+<p id="system-login" hidden><a href="admin.html?mode=owner">Войти как владелец</a></p>
+<div id="system-work" hidden>
+<section class="panel system-overview">
+<div class="system-top"><div><p class="system-kicker">Мониторинг · 5 минут</p><h2 id="system-health">Ожидаем данные</h2><p id="system-updated" class="meta"></p></div><button type="button" id="system-check">Запустить проверку</button></div>
+<div class="system-metrics"><div><span>Проверки в норме</span><strong id="system-good">—</strong></div><div><span>Открытые сбои</span><strong id="system-incidents">—</strong></div><div><span>Новые уведомления</span><strong id="system-unread">—</strong></div></div>
+<p class="meta">Система сообщает о сбоях после двух неудачных проверок и отслеживает восстановление. Она не меняет права и не наказывает владельца.</p>
+</section>
+<section class="panel"><h2>Доступность и фоновые задачи</h2><div id="system-services" class="system-services"></div></section>
+<section class="panel"><h2>Контроль администрации за 24 часа</h2><div class="system-metrics">
+<div><span>Действия в чате и обсуждениях</span><strong id="system-actions">—</strong></div>
+<div><span>Ошибки команд</span><strong id="system-errors">—</strong></div>
+<div><span>Предупреждения</span><strong id="system-warnings">—</strong></div>
+</div><p id="system-extra" class="meta"></p><a href="moderation-log.html">Открыть журнал модерации</a>
+<h3>Автоматическое правило</h3>
+<p>Три отклонённые сервером попытки снять защищённый бан или мут владельца за 30 минут → личное предупреждение администратору. Права не изменяются.</p>
+<button type="button" id="system-rule" class="secondary" aria-pressed="false">Проверяем настройку…</button><p class="meta" id="system-rule-note"></p>
+<h3>Выданные предупреждения</h3><ul id="system-warning-list" class="system-list"></ul>
+<details><summary>Ошибки команд по типам</summary><ul id="system-error-list" class="system-list"></ul></details>
+</section>
+<section class="panel"><h2>Уведомления системы</h2><ul id="system-events" class="system-list"></ul></section>
+<section class="panel"><details><summary>Последние 110 проверок</summary><ul id="system-history" class="system-list"></ul></details><p class="meta">Технические результаты сохраняются 30 дней; прочитанные уведомления — до 90 дней.</p></section>
+</div>
+</main></body></html>

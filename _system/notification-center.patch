@@ -1,0 +1,58 @@
+--- a/index.js
++++ b/index.js
+@@ -21,7 +21,7 @@
+  for(;;){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>6500){void reader.cancel();return null;}s+=decoder.decode(value,{stream:true});}
+  try{const v=JSON.parse(s+decoder.decode());return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}
+ }
+-const validKey=k=>typeof k==="string"&&/^(comment|chat|contact|publication|review|governance|warning):[1-9][0-9]{0,17}$/.test(k);
++const validKey=k=>typeof k==="string"&&/^(comment|chat|contact|publication|review|governance|warning|system):[1-9][0-9]{0,17}$/.test(k);
+ const recipient=a=>a.owner?"owner":a.id;
+ async function rememberChat(db,a,id){
+  await db`insert into freeman_chat.notification_chat_cursor(recipient,last_seen)
+@@ -86,6 +86,10 @@
+   from freeman_modlog.owner_protection_warnings e,cfg
+   where not ${a.owner} and e.account_id=${a.id}::uuid and e.created_at>=cfg.cutoff
+   order by e.created_at desc,e.id desc limit 40
++ ), sys as (
++  select 'system'::text as kind,e.id,e.created_at,null::text as entry,null::uuid as thread_id,e.label,e.read_at is not null as seen
++  from freeman_system.events e,cfg where ${a.owner} and e.created_at>=cfg.cutoff and e.kind in ('incident','recovery','warning')
++  order by e.id desc limit 40
+  ), chat_count as (select count(*)::int as unread from (
+    select 1 from freeman_chat.messages m
+    where m.created_at>=(select cutoff from cfg) and m.removed_at is null and (m.hidden_until is null or m.hidden_until<=now())
+@@ -93,7 +97,7 @@
+     and case when ${a.owner} then not m.is_owner else m.author_id is distinct from ${a.id}::uuid end
+     and not exists(select 1 from freeman_chat.restrictions r where r.account_id=${a.id}::uuid and r.kind='ban' and (r.expires_at is null or r.expires_at>now()))
+    order by m.id desc limit 100) as recent),
+- all_events as (select * from c union all select * from h union all select * from s union all select * from p union all select * from v union all select * from g union all select * from w)
++ all_events as (select * from c union all select * from h union all select * from s union all select * from p union all select * from v union all select * from g union all select * from w union all select * from sys)
+  select e.kind,e.id::text,e.created_at,e.entry,e.thread_id::text,e.label,e.read,n.unread as chat_unread
+  from chat_count n left join lateral (
+   select a.kind,a.id,a.created_at,a.entry,a.thread_id,a.label,(a.seen or r.event_id is not null) as read
+@@ -103,7 +107,7 @@
+  ) e on true order by e.created_at desc,e.kind,e.id desc`;
+  const events=rows.filter(r=>r.kind!==null).map(r=>{
+   let url=r.kind==="comment"?(r.entry.startsWith("photo-")?"./?photo="+encodeURIComponent(r.entry)+"&comment="+r.id+"#gallery":"./?comment="+r.id+"#"+encodeURIComponent(r.entry)):
+-   r.kind==="publication"?(r.entry==="diary"?"./#diary":"./#vk-posts"):
++   r.kind==="system"?"system-admin.html":r.kind==="publication"?(r.entry==="diary"?"./#diary":"./#vk-posts"):
+    (r.kind==="governance"||r.kind==="warning")?"team.html":r.kind==="chat"?"chat.html?message="+r.id:"staff-chat.html"+(r.thread_id?"?thread="+r.thread_id:"");
+   return {key:r.kind+":"+r.id,label:r.label,created_at:r.created_at,read:r.read,url};
+  });
+@@ -132,7 +136,7 @@
+     if(keys.length){
+      await db`insert into freeman_chat.notification_receipts(recipient,kind,event_id)
+         select ${recipient(a)},split_part(v,':',1),split_part(v,':',2)::bigint
+-        from unnest(string_to_array(${keys.filter(k=>!k.startsWith("review:")&&!k.startsWith("governance:")&&!k.startsWith("warning:")).join(",")},',')) as u(v) where v<>'' on conflict do nothing`;
++        from unnest(string_to_array(${keys.filter(k=>!k.startsWith("review:")&&!k.startsWith("governance:")&&!k.startsWith("warning:")&&!k.startsWith("system:")).join(",")},',')) as u(v) where v<>'' on conflict do nothing`;
+      const reviews=keys.filter(x=>x.startsWith("review:")).map(x=>x.slice(7));
+      if(reviews.length)await db`insert into freeman_staff_contact.owner_review_receipts(recipient,event_id)
+       select ${recipient(a)},u.v::bigint from unnest(string_to_array(${reviews.join(",")},',')) as u(v) on conflict do nothing`;
+@@ -142,6 +146,8 @@
+      const warnings=keys.filter(x=>x.startsWith("warning:")).map(x=>x.slice(8));
+      if(warnings.length&&!a.owner)await db`update freeman_modlog.owner_protection_warnings set read_at=coalesce(read_at,now())
+        where account_id=${a.id}::uuid and id=any(string_to_array(${warnings.join(",")},',')::bigint[])`;
++     const systems=keys.filter(x=>x.startsWith("system:")).map(x=>x.slice(7));
++     if(systems.length&&a.owner)await db`update freeman_system.events set read_at=coalesce(read_at,now()) where id=any(string_to_array(${systems.join(",")},',')::bigint[])`;
+      const comments=keys.filter(x=>x.startsWith("comment:")).map(x=>x.slice(8));
+      if(comments.length)await db`update freeman_comments.mention_notifications set read_at=coalesce(read_at,now())
+        where recipient_key=${recipient(a)} and comment_id=any(string_to_array(${comments.join(",")},',')::bigint[])`;

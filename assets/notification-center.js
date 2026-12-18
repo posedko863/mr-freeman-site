@@ -39,7 +39,7 @@
   if(typeof value!=="string")return null;
   try{
    const u=new URL(value,location.href),base="/mr-freeman-site/";
-   return u.origin===location.origin&&[base,base+"chat.html",base+"staff-chat.html",base+"team.html"].includes(u.pathname)?u.href:null;
+   return u.origin===location.origin&&[base,base+"chat.html",base+"staff-chat.html",base+"team.html",...(auth?.header==="x-moderator-key"?[base+"system-admin.html"]:[])].includes(u.pathname)?u.href:null;
   }catch{return null;}
  };
  function paint(){
@@ -95,7 +95,7 @@
    const data=await r.json();if(version!==epoch||!same(a,session()))return;
    rows=(Array.isArray(data.events)?data.events:[]).flatMap(x=>{
     const url=safelink(x?.url);
-    return url&&/^(comment|chat|contact|publication|review|governance|warning):[1-9][0-9]{0,17}$/.test(x?.key||"")&&typeof x.label==="string"?[{key:x.key,url,label:x.label,read:x.read===true,created_at:x.created_at}]:[];
+    return url&&/^(comment|chat|contact|publication|review|governance|warning|system):[1-9][0-9]{0,17}$/.test(x?.key||"")&&typeof x.label==="string"?[{key:x.key,url,label:x.label,read:x.read===true,created_at:x.created_at}]:[];
    });
    chatUnread=Number.isSafeInteger(data.chat_unread)&&data.chat_unread>0?data.chat_unread:0;
    if(seen&&greater(seen,highestSeen))highestSeen=seen;
