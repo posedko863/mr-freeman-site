@@ -1,15 +1,20 @@
 <section class="panel" id="team-sign"><h2 id="team-form-title">Регистрация</h2>
-<p hidden><a class="owner-login-link" id="team-owner-login" href="admin.html?mode=owner">Войти как владелец</a></p>
+<p id="team-mode-help" class="meta">Выбери логин для входа и отдельный псевдоним для отображения на сайте.</p>
+<p><a class="owner-login-link" id="team-owner-login" href="admin.html?mode=owner">Войти как владелец</a></p>
 <p id="team-owner-tip" hidden>Логин mrfreeman используется только во входе владельца.</p>
 <p class="meta">Для защиты от злоупотреблений сайт хранит защищённый отпечаток сети последнего входа до 24 часов. Полный IP не сохраняется и не показывается. Случайная метка в браузере помогает продолжить сеанс при повторном входе с той же сети. Владелец и старший администратор могут на срок до часа ограничить вход, регистрацию и комментарии из этой сети.</p>
 <form id="team-form">
 <label id="team-name-label">Псевдоним<input id="team-name" autocomplete="nickname" minlength="2" maxlength="40" required></label>
-<label>Логин (латиница, цифры, подчёркивание)<input id="team-login" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9][a-zA-Z0-9_]{2,23}" maxlength="24" required></label>
+<label for="team-login">Логин аккаунта</label>
+<input id="team-login" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9][a-zA-Z0-9_]{2,23}" maxlength="24" placeholder="Например, user_123" aria-describedby="team-login-hint" title="От 3 до 24 символов: латинские буквы, цифры и подчёркивание. Без пробелов." required>
+<p id="team-login-hint" class="meta">От 3 до 24 символов: латинские буквы, цифры и подчёркивание. Начни с буквы или цифры, не ставь пробелы.</p>
+<p id="team-login-error" class="meta" aria-live="polite" hidden></p>
 <label id="team-reset-code-label" hidden>Код сброса от Сергея<input id="team-reset-code" autocomplete="off" autocapitalize="characters" spellcheck="false" pattern="[0-9A-Fa-f]{12}" maxlength="12" required disabled></label>
 <label><span id="team-password-label">Пароль (от 12 символов)</span><input id="team-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
 <label id="team-new-confirm-label" hidden>Повтори новый пароль<input id="team-new-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required disabled></label>
 <label><span id="team-challenge">Загружаем проверку…</span><input id="team-answer" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" maxlength="2" required></label>
-<button id="team-remember" class="secondary" type="button" aria-pressed="true">Сохранить вход · <span id="team-remember-state" aria-hidden="true">Включено</span></button>
+<p class="meta" id="team-remember-hint">Сохраняй вход только на своём устройстве.</p>
+<button aria-describedby="team-remember-hint" id="team-remember" class="secondary" type="button" aria-pressed="true">Сохранить вход · <span id="team-remember-state" aria-hidden="true">Включено</span></button>
 <button id="team-refresh-challenge" class="secondary" type="button">Другая картинка</button>
 <button id="team-enter" type="submit">Создать аккаунт</button>
 <button id="team-switch" class="secondary" type="button">У меня уже есть аккаунт</button>

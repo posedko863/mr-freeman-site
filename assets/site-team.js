@@ -571,7 +571,14 @@ function sessionRetained(session){return readSession(sessionStorage)===session||
 if($("team-open-admin"))$("team-open-admin").href=helperPage.href;
 if(Number.isSafeInteger(sourceBuild)&&sourceBuild>0)ownerPage.searchParams.set("v",String(sourceBuild));
 if(ownerLink)ownerLink.href=ownerPage.href;
-const reservedOwner=()=>($("team-login")?.value||"").trim().toLowerCase()==="mrfreeman";
+const loginField=$("team-login"),loginError=$("team-login-error");
+const reservedOwner=()=>loginField.value.trim().toLowerCase()==="mrfreeman";
+const loginRejected="Не удалось войти. Проверь логин аккаунта и пароль. Если пароль забыт, нажми «Забыл пароль».";
+function clearLoginError(){
+ loginField.setCustomValidity("");loginField.removeAttribute("aria-invalid");
+ loginField.setAttribute("aria-describedby","team-login-hint");
+ loginError.hidden=true;loginError.textContent="";
+}
 const nextComment=new URLSearchParams(location.search).get("comment")||"";
 const commentReturn=/^(?:diary-[1-9][0-9]{0,7}|photo-(?:[1-9]|1[012])|(?:post|photo)-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.test(nextComment)?nextComment:"";
 const returnCommentURL=commentReturn.startsWith("photo-")?"./?photo="+encodeURIComponent(commentReturn)+"#gallery":"./#"+commentReturn;
@@ -600,7 +607,7 @@ if(!token&&!helperMode&&!commentReturn){
 if(commentReturn){
  const back=$("team-comment-return");back.href=returnCommentURL;back.hidden=false;
 }
-const message=(e,fallback)=>e.status===403&&e.message==="network_blocked"?"Вход из этой сети временно заблокирован.":e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?"Логин или пароль не подошли, либо доступ закрыт.":e.status===409&&e.message==="session_active"?"У этого аккаунта уже есть активный сеанс. Выйди из него на первом устройстве или дождись его окончания.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422&&e.message==="reset_code"?"Код сброса не подошёл, истёк или больше не действует. Попроси у Сергея новый код.":e.status===422?"Проверка не прошла. Введи цифры с новой картинки.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
+const message=(e,fallback)=>e.status===403&&e.message==="network_blocked"?"Вход из этой сети временно заблокирован.":e.status===429?"Слишком много попыток. Подожди немного.":e.status===401?loginRejected:e.status===409&&e.message==="session_active"?"У этого аккаунта уже есть активный сеанс. Выйди из него на первом устройстве или дождись его окончания.":e.status===409&&e.message==="login_taken"?"Этот логин уже занят. Выбери другой.":e.status===422&&e.message==="reset_code"?"Код сброса не подошёл, истёк или больше не действует. Попроси у Сергея новый код.":e.status===422?"Проверка не прошла. Введи цифры с новой картинки.":e.status===403?"У тебя нет права выполнить это действие. Обнови статус.":fallback;
 async function challenge(){
  if(mailStep)return;
  const k=++proofRun;nonce="";$("team-answer").value="";$("team-enter").disabled=true;$("team-challenge").textContent="Загружаем проверку…";
@@ -617,6 +624,8 @@ if(keepLogin)keepLogin.onclick=()=>{
 };
 function renderMode(){
  const register=mode==="register",reset=mode==="reset";
+ clearLoginError();
+ $("team-mode-help").textContent=register?"Выбери логин для входа и отдельный псевдоним для отображения на сайте.":reset?"Введи логин аккаунта и код сброса от владельца. Этот код нужен, чтобы задать новый пароль.":"Введи логин, который выбрал при регистрации, а не имя из профиля. Если для аккаунта настроено подтверждение по почте, код запросят после пароля.";
  $("team-name-label").hidden=!register;$("team-name").disabled=!register;
  $("team-reset-code-label").hidden=$("team-new-confirm-label").hidden=!reset;
  $("team-reset-code").disabled=$("team-new-confirm").disabled=!reset;
@@ -636,7 +645,17 @@ function changeMode(next){
 }
 $("team-switch").onclick=()=>changeMode(mode==="login"?"register":"login");
 $("team-forgot").onclick=()=>{if(reservedOwner()){location.assign(ownerPage.href);return;}changeMode("reset");};
-$("team-login").addEventListener("input",()=>{if(ownerTip)ownerTip.hidden=!reservedOwner();});
+loginField.addEventListener("invalid",()=>{
+ const hint=loginField.validity.valueMissing?"Введи логин аккаунта.":/\s/.test(loginField.value)&&mode!=="register"?"Введи логин аккаунта без пробелов, а не имя из профиля.":"Логин: от 3 до 24 символов, только латинские буквы, цифры и подчёркивание. Начни с буквы или цифры.";
+ if(status.textContent===loginRejected)status.textContent="";
+ loginField.setCustomValidity(hint);loginField.setAttribute("aria-invalid","true");
+ loginField.setAttribute("aria-describedby","team-login-hint team-login-error");
+ loginError.hidden=false;loginError.textContent=hint;
+});
+for(const event of ["input","change"])loginField.addEventListener(event,()=>{
+ clearLoginError();if(status.textContent===loginRejected)status.textContent="";
+ if(ownerTip)ownerTip.hidden=!reservedOwner();
+});
 if(ownerTip)ownerTip.hidden=!reservedOwner();
 function leave(message="Вы вышли из аккаунта."){saveSession("");operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;$("team-password").value="";status.textContent=message;void challenge();}
 $("team-logout").onclick=async()=>{
