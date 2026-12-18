@@ -42,13 +42,13 @@
   draw();
  }
  function schedule(){
-  clearTimeout(timer);if(!document.hidden&&credentials())timer=setTimeout(poll,25000);
+  clearTimeout(timer);if(!document.hidden&&navigator.onLine!==false&&credentials())timer=setTimeout(poll,window.freemanNetwork?.delay(25000)??25000);
  }
  async function poll(){
   if(changing||inflight)return;
   const auth=credentials();
   if(!auth){state=null;online.clear();draw();clearTimeout(timer);return;}
-  if(document.hidden)return;
+  if(document.hidden||navigator.onLine===false)return;
   const handles=currentHandles();lastHandles=handles.join(",");
   const c=new AbortController();inflight=c;
   const time=setTimeout(()=>c.abort(),8000);
@@ -91,6 +91,8 @@
   else wake();
  });
  window.addEventListener("pageshow",wake);
+ window.addEventListener("online",wake);
+ window.addEventListener("offline",()=>{clearTimeout(timer);inflight?.abort();inflight=null;online.clear();if(state)state={...state,self_online:false};draw();});
  window.addEventListener("storage",e=>{if(e.key===null||e.key==="freeman-team-session-v1")sessionChange();});
  window.addEventListener("freeman-session-invalidated",sessionChange);
  for(const type of ["pointerdown","keydown","scroll"])window.addEventListener(type,()=>{
@@ -103,3 +105,4 @@
  }).observe(viewer,{childList:true});
  await window.FreemanSessionVault?.ready;wake();
 })();
+
