@@ -56,7 +56,7 @@
     clearTimeout(s.retryTimer);s.pending=true;s.lastAttempt=performance.now();
     const headers={apikey:key,[s.mode==="owner"?"x-moderator-key":"x-team-token"]:s.token};
     if(touch)headers["Content-Type"]="application/json";
-    const c=new AbortController(),timer=setTimeout(()=>c.abort(),8500);
+    const c=new AbortController(),timer=setTimeout(()=>c.abort(new DOMException("Timeout","TimeoutError")),18000);
     try{
       const r=await (window.freemanServerFetch||fetch)(endpoint,{method:touch?"POST":"GET",body:touch?"{}":undefined,headers,cache:"no-store",credentials:"omit",signal:c.signal});
       if(display!==s||liveToken(s.mode)!==s.token)return;
