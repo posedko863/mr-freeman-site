@@ -221,7 +221,7 @@ animation:quickNeonSweep 6s ease-in-out infinite}
     location.replace(next.href);
   }
   async function check() {
-    if (document.hidden || navigating) return;
+    if (document.hidden || navigator.onLine === false || navigating) return;
     apply();
     if (available > loaded || checking || Date.now() - lastChecked < 8000) return;
     checking = true;
@@ -373,7 +373,7 @@ function useCMS(data){
  renderManualPosts(data.posts||[]);
  if(typeof data.title==="string"&&data.title.trim()){
   if(data.title!=="Жизнь от Mr. Freeman"||$('site-heading').textContent!==data.title)$('site-heading').textContent=data.title;
-  document.title=data.title;safeText('site-footer-title',data.title);
+  document.title=data.title==='Жизнь от Mr. Freeman'?'Жизнь от Mr. Freeman — личный сайт из Иркутска':data.title;safeText('site-footer-title',data.title);
  }
  safeText('trackTitle',data.trackTitle);if(typeof data.trackNote==="string")$('track-note').textContent=data.trackNote;
  const vk=["vk.com","www.vk.com","vk.ru","www.vk.ru"];
@@ -424,7 +424,7 @@ function useCMS(data){
  }
 }
 async function refreshContent(){
- if(document.hidden||contentBusy||Date.now()-lastContentCheck<15000)return;
+ if(document.hidden||navigator.onLine===false||contentBusy||Date.now()-lastContentCheck<15000)return;
  contentBusy=true;lastContentCheck=Date.now();
  const opts={headers:{apikey:cmsKey},cache:"no-store",credentials:"omit"};
  const control=typeof AbortController==="function"?new AbortController():null;
@@ -535,3 +535,4 @@ $('gallery').addEventListener('click',event=>{const b=event.target.closest?.('bu
  el.addEventListener('toggle',start);start();
 })();</script>
 </body></html>
+
