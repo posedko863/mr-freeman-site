@@ -123,6 +123,38 @@
  const el=(tag,label)=>{const x=document.createElement(tag);if(typeof label==="string")x.textContent=label;return x;};
  const replyId=x=>typeof x==="string"&&/^[1-9][0-9]{0,17}$/.test(x);
  let replyDraft=null,replyLoad=null,replyStamp="",replyChecked=0;
+ let draftKey="", draftSaved=null, sendAttempt=null;
+ const draftLifetime=86400000, draftId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+ const draftText=()=>text.value.replace(/\r\n?/g,"\n").trim();
+ function saveDraft(){
+  if(!draftKey)return;
+  try{
+   const value=text.value, target=replyDraft?.id??null;
+   if(!value.trim()||/^\/(?:ban|mute|hide|delete|unban|unmute)(?=\s|$)/i.test(draftText())){
+    if(draftSaved!==null&&localStorage.getItem(draftKey)===draftSaved)localStorage.removeItem(draftKey);
+    draftSaved=null;return;
+   }
+   const nonce=sendAttempt?.value===draftText()&&sendAttempt.target===target?sendAttempt.nonce:null;
+   draftSaved=JSON.stringify({value,target,nonce,at:Date.now()});localStorage.setItem(draftKey,draftSaved);
+  }catch{}
+ }
+ function restoreDraft(handle){
+  const key="freeman-chat-draft-v1:"+auth.mode+":"+handle.toLowerCase();
+  if(key===draftKey)return;
+  draftKey=key;draftSaved=null;sendAttempt=null;
+  try{
+   const raw=localStorage.getItem(key), saved=JSON.parse(raw||"null");
+   if(!saved||typeof saved.value!=="string"||saved.value.length>600||!Number.isFinite(saved.at)||Date.now()-saved.at>draftLifetime){
+    if(raw!==null&&localStorage.getItem(key)===raw)localStorage.removeItem(key);
+    return;
+   }
+   draftSaved=raw;text.value=saved.value;
+   replyDraft=replyId(saved.target)?{id:saved.target,label:"К сообщению"}:null;
+   replyBar.hidden=!replyDraft;replyLabel.textContent=replyDraft?"Ответ: "+replyDraft.label:"";
+   if(typeof saved.nonce==="string"&&draftId.test(saved.nonce))sendAttempt={value:draftText(),target:replyDraft?.id??null,nonce:saved.nonce};
+  }catch{}
+  count();
+ }
  const voiceReplyDrafts=new WeakMap(),replyLinks=new Map(),localReplies=new Map();
  const replyBar=el("div");replyBar.className="chat-reply-draft";replyBar.hidden=true;
  const replyLabel=el("span");replyLabel.setAttribute("role","status");
@@ -132,12 +164,13 @@
   const body=row.voice?"Голосовое сообщение":String(row.text||"").replace(/\s+/g," ").trim();
   return row.name+": "+([...body].slice(0,95).join("")+([...body].length>95?"…":""));
  }
- function selectReply(row,focus=false){
+ function selectReply(row,focus=false,persist=true){
   if(row&&(!valid||!canSend||posting||row.deleted_by_author||!replyId(row.id)))return;
   replyDraft=row?{id:row.id,label:shortReply(row)}:null;
   replyBar.hidden=!replyDraft;
   replyLabel.textContent=row?"Ответ: "+replyDraft.label:"";
   if(focus){text.focus({preventScroll:true});}
+  if(persist)saveDraft();
  }
  async function replyApi(current,query,payload,signal){
   const headers={apikey,[current.mode==="owner"?"x-moderator-key":"x-team-token"]:current.token};
@@ -146,7 +179,7 @@
     body:payload?JSON.stringify(payload):undefined,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
  }
  function clearReplies(){
-  selectReply(null);replyLoad?.abort();replyLoad=null;replyStamp="";replyChecked=0;replyLinks.clear();localReplies.clear();
+  selectReply(null,false,false);replyLoad?.abort();replyLoad=null;replyStamp="";replyChecked=0;replyLinks.clear();localReplies.clear();
  }
  function drawReplyLinks(){
   const rows=lastChat?lastChat.rows.filter(row=>!personalHidden.has(row.handle.toLowerCase())):[];
@@ -319,6 +352,7 @@
  function gate(reason="",revoke=false){
   document.getElementById("chat-delete-dialog")?.close();
   const old=auth;
+  draftKey="";draftSaved=null;sendAttempt=null;
   auth=null;blocked=false;blockedUntil=0;refreshPending=false;stop();stopLive();fetching?.controller.abort();clearMessages();if(old){text.value="";count();}
   by("chat-room").hidden=true;by("chat-unavailable").hidden=true;by("chat-signin").hidden=false;
   by("chat-account").href="team.html";status.textContent=reason;controls();
@@ -337,6 +371,7 @@
  function unavailable(reason,isBan=false){
   document.getElementById("chat-delete-dialog")?.close();
   if(isBan){stop();blocked=true;refreshPending=false;stopLive();}
+  draftKey="";draftSaved=null;sendAttempt=null;
   clearMessages();by("chat-signin").hidden=true;by("chat-room").hidden=true;by("chat-unavailable").hidden=false;
   by("chat-unavailable-reason").textContent=reason;status.textContent="";controls();
  }
@@ -380,7 +415,7 @@
    label.onclick=()=>{const cursor=mentionState;if(!cursor)return;
     const value="@"+person.handle+" ", rest=text.value.slice(cursor.end);
     if(cursor.start+value.length+rest.length>600)return;
-    text.setRangeText(value,cursor.start,cursor.end,"end");text.focus();clearMentions();count();
+    text.setRangeText(value,cursor.start,cursor.end,"end");text.focus();clearMentions();count();saveDraft();
    };
    suggestions.append(label);
   }
@@ -660,7 +695,7 @@
   drawPersonal();
   by("chat-account-label").textContent="Вы в чате как "+me.name;
   const wasMuted=valid&&!canSend;
-  valid=true;canSend=payload.can_send===true;showCommands(payload.me);
+  valid=true;canSend=payload.can_send===true;showCommands(payload.me);restoreDraft(me.handle);
   const deadline=Date.parse(payload.muted_until||""),serverNow=Date.parse(payload.server_now||"")||Date.now();
   muteRefreshAt=!canSend&&Number.isFinite(deadline)?Date.now()+Math.max(700,deadline-serverNow+200):0;
   if(canSend&&wasMuted)action.textContent="Мут закончился. Можно писать.";
@@ -697,6 +732,12 @@
  async function post(operation,payload,commandDraft=null,report=action){
   const current=auth;if(!current||posting||!valid||!canContinue(current)||(operation==="send"&&!canSend))return;
   const draft=operation==="send"?replyDraft:null;
+  if(operation==="send"){
+   const target=draft?.id??null;
+   if(sendAttempt?.value!==payload.text||sendAttempt.target!==target)sendAttempt={value:payload.text,target,nonce:crypto.randomUUID()};
+   payload={...payload,request_id:sendAttempt.nonce};
+   saveDraft();
+  }
   stop();stopTyping();posting=true;fetching?.controller.abort();controls();report.textContent=operation==="send"?"Отправляем…":"Применяем действие…";
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try{
@@ -712,15 +753,18 @@
    if(r.code===404&&operation==="moderate"){report.textContent="Подходящий профиль или сообщение не найдено.";return;}
    if(r.code===429)report.textContent="Слишком много запросов. Попробуй чуть позже.";else if(r.code===409)report.textContent="Сообщение или права изменились. Обнови чат.";else if(r.code===422)report.textContent="Проверь текст или выбранный срок.";else report.textContent="Не удалось выполнить действие.";return;}
    if(operation==="send"){
-    if(text.value.trim()===payload.text)text.value="";clearMentions();count();followNext=true;
-    if(replyDraft===draft)selectReply(null);
+    if(!replyId(r.data?.id))throw Error("No send receipt");
+    if(draftText()===payload.text&&replyDraft===draft)text.value="";
+    sendAttempt=null;
+    if(replyDraft===draft)selectReply(null);else saveDraft();
+    clearMentions();count();followNext=true;
     const linked=await saveReply(current,r.data?.id,draft);
     if(same(auth,current))report.textContent=linked?(draft?"Ответ отправлен.":"Сообщение отправлено."):"Сообщение отправлено, но привязать ответ не удалось.";
    }
    else if(operation==="delete-own")report.textContent="Сообщение удалено для всех.";
    else {if(commandDraft!==null&&text.value===commandDraft){text.value="";clearMentions();count();}report.textContent="Действие выполнено.";}
    return true;
-  }catch{if(canContinue(current))report.textContent=operation==="send"?"Не удалось подтвердить отправку. Сначала обнови чат, чтобы не отправить дважды.":"Не удалось подтвердить действие. Обнови чат.";}
+  }catch{if(canContinue(current))report.textContent=operation==="send"?"Не удалось подтвердить отправку. Когда связь вернётся, можно нажать «Отправить» ещё раз.":"Не удалось подтвердить действие. Обнови чат.";}
   finally{clearTimeout(timer);posting=false;controls();if(same(auth,current)){if(blocked)schedule();else requestRefresh();}}
  }
  function signalCommandError(verb,code){
@@ -771,8 +815,8 @@
   if(event.key==="Escape"){event.preventDefault();closeCommands(true);}
   else if(event.key==="Enter"&&event.target===commandInput){event.preventDefault();commandApply.click();}
  });
- form.addEventListener("submit",event=>{event.preventDefault();const value=text.value.trim();if(value&&value.length<=600&&!submitSlash(value))void post("send",{text:value});});
- text.addEventListener("input",()=>{count();updateMentions();noteTyping();});text.addEventListener("click",updateMentions);
+ form.addEventListener("submit",event=>{event.preventDefault();const value=draftText();if(value&&value.length<=600&&!submitSlash(value))void post("send",{text:value});});
+ text.addEventListener("input",()=>{count();saveDraft();updateMentions();noteTyping();});text.addEventListener("click",updateMentions);
  text.addEventListener("blur",stopTyping);window.addEventListener("pagehide",()=>{stopTyping();showTyping([]);});
  text.addEventListener("keyup",event=>{if(event.key==="Escape"){if(!suggestions.hidden)clearMentions();else if(replyDraft)selectReply(null);}else if(event.key==="ArrowLeft"||event.key==="ArrowRight")updateMentions();});
  document.addEventListener("click",event=>{
