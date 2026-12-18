@@ -48,24 +48,43 @@ async function diagnostic(testId,result){
    await cache.put(new URL("__push_diagnostic__",home),new Response(JSON.stringify({test_id:testId,result,at:Date.now()}),{headers:{"Content-Type":"application/json"}}));
  }catch{}
 }
+// Store only the local diagnostic of the last explicit system test, not private alerts.
+async function systemDiagnostic(id,result,receivedAt,visible){
+ try{
+  const cache=await caches.open("freeman-system-push-diagnostic-v1");
+  const key=new URL("__system_push_diagnostic__",home);
+  const previous=await cache.match(key).then(r=>r?.json()).catch(()=>null);
+  if(previous&&(Number(previous.id)>Number(id)||(previous.id===id&&previous.result==="created")))return;
+  await cache.put(key,new Response(JSON.stringify({id,result,received_at:receivedAt,visible}),{headers:{"Content-Type":"application/json"}}));
+ }catch{}
+}
+async function visibleSite(){
+ try{
+  const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+  return windows.some(c=>{const url=new URL(c.url);return url.origin===home.origin&&url.pathname.startsWith(home.pathname)&&c.visibilityState==="visible";});
+ }catch{return null;}
+}
 self.addEventListener("push",event=>{
   let message={};try{message=event.data?.json()||{};}catch{}
   const type=message.type, target=safeTarget(message.url);
   if(!["test","support","chat_mention","chat_activity","mention","system_test","system_incident","system_recovery","system_warning"].includes(type))return;
-  if(Number.isFinite(message.expires_at)&&Date.now()>=message.expires_at){
-    if(type==="test"&&message.test_id)event.waitUntil(diagnostic(message.test_id,"expired"));
-    return;
-  }
   const id=typeof message.id==="string"&&/^[1-9][0-9]{0,17}$/.test(message.id)?message.id:"";
   if(type.startsWith("system_")&&!id)return;
+  const receivedAt=Date.now(),visibility=type==="system_test"?visibleSite():Promise.resolve(null);
+  const recordSystem=result=>visibility.then(visible=>systemDiagnostic(id,result,receivedAt,visible));
+  if(Number.isFinite(message.expires_at)&&receivedAt>=message.expires_at){
+    if(type==="test"&&message.test_id)event.waitUntil(diagnostic(message.test_id,"expired"));
+    if(type==="system_test")event.waitUntil(recordSystem("expired"));
+    return;
+  }
   event.waitUntil(self.registration.showNotification(site,{
     body:type==="system_test"?"Проверка: системный администратор отправляет уведомления.":type==="system_incident"?"Системный администратор обнаружил сбой. Подробности в закрытой панели.":type==="system_recovery"?"Системный администратор сообщает о восстановлении.":type==="system_warning"?"Системный администратор зарегистрировал предупреждение. Подробности в закрытой панели.":type==="test"?"Проверка: push-уведомления работают.":type==="support"?"Новое обращение к администрации.":type==="chat_mention"?"Тебя упомянули в общем чате.":type==="chat_activity"?"Новое сообщение в общем чате.":"Тебя упомянули в комментарии.",
     icon:new URL("assets/push-icon-192.png",home).href,
     tag:type.startsWith("system_")?"freeman-system-"+id:type==="test"?"freeman-push-test":type==="support"?"freeman-support-"+id:type==="chat_activity"?"freeman-chat-activity":type==="chat_mention"?"freeman-chat-mention-"+id:"freeman-mention-"+id,
     renotify:type==="test",
     data:{target}
-  }).then(()=>type==="test"?diagnostic(message.test_id,"created"):undefined,
-          ()=>type==="test"?diagnostic(message.test_id,"blocked"):undefined));
+  }).then(()=>type==="test"?diagnostic(message.test_id,"created"):type==="system_test"?recordSystem("created"):undefined,
+          ()=>type==="test"?diagnostic(message.test_id,"blocked"):type==="system_test"?recordSystem("blocked"):undefined));
 });
 self.addEventListener("notificationclick",event=>{
   event.notification.close();

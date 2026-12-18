@@ -66,7 +66,8 @@ Deno.serve(async req=>{
   const body=req.method==="POST"?await read(req):null;
   if(req.method==="POST"&&(!body||!["check","warning-rule","recovery-rule","governance-rule","push-rule","push-test","ack"].includes(body.action)))return fail("input",400);
   const digest=await hash(token);
-  return await sql.begin(async db=>{
+  let delayedPush=false;
+  const response=await sql.begin(async db=>{
    const [owner]=await db`select 1 from freeman_comments.moderator_sessions s where s.login='mrfreeman' and s.token_hash=${digest} and s.expires_at>clock_timestamp() and s.active_seconds<86400 and s.last_active_at>clock_timestamp()-interval '48 hours' for share of s`;
    if(!owner){await auditStaffWrite(db,digest,body);return fail("owner_only",401);}
    let started=null,pushQueued=null;
@@ -112,7 +113,12 @@ Deno.serve(async req=>{
    }
    if(body?.action==="push-test"){
     const [r]=await db`select freeman_system.queue_push_test() as queued`;pushQueued=r.queued;
-    if(pushQueued)await db`select freeman_system.dispatch_push()`;
+    if(pushQueued){
+     // The transaction commits before dispatch; the ordinary monitor is the durable fallback.
+     await db`update freeman_system.push_outbox set next_at=clock_timestamp()+interval '20 seconds'
+      where id=(select id from freeman_system.push_outbox where kind='test' and state='queued' order by id desc limit 1)`;
+     delayedPush=true;
+    }
    }
    if(body?.action==="ack"){
     if(typeof body.id!=="string"||!idPat.test(body.id))return fail("input",400);
@@ -120,5 +126,12 @@ Deno.serve(async req=>{
    }
    return reply({...await snapshot(db),started,pushQueued});
   });
+  if(delayedPush&&globalThis.EdgeRuntime?.waitUntil){
+   globalThis.EdgeRuntime.waitUntil((async()=>{
+    await new Promise(resolve=>setTimeout(resolve,22000));
+    await sql`select freeman_system.dispatch_push()`;
+   })().catch(()=>console.warn("System push test: deferred dispatch unavailable; monitor will retry")));
+  }
+  return response;
  }catch(e){console.warn("System monitor error",/^[A-Z0-9]{5}$/.test(e?.code)?e.code:"unknown");return fail("unavailable",503);}
 });

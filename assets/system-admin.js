@@ -17,6 +17,21 @@ function hide(message,showLogin=true){epoch++;current="";lastData=null;work.hidd
 function liText(s){return make("li",s);}
 function list(id,rows,empty){by(id).replaceChildren(...(rows.length?rows:[liText(empty)]));}
 function time(v){const n=make("time",fmt(v));if(v)n.dateTime=v;return n;}
+async function renderDeviceTest(d){
+ const node=by("push-device"),test=(d.pushDeliveries||[]).find(x=>x.kind==="test"),turn=epoch,token=current;
+ node.textContent=test?"На этом устройстве получение последнего теста пока не подтверждено.":"Фоновая проверка на этом устройстве ещё не выполнялась.";
+ if(!test)return;
+ try{
+  const cache=await caches.open("freeman-system-push-diagnostic-v1");
+  const r=await cache.match(new URL("/mr-freeman-site/__system_push_diagnostic__",location.origin));
+  const receipt=r?await r.json():null;
+  if(turn!==epoch||current!==token||session()!==token||work.hidden||lastData!==d)return;
+  if(receipt?.id!==test.id||!Number.isFinite(receipt.received_at))return;
+  const result={created:"Браузер создал уведомление.",blocked:"Браузеру не удалось создать уведомление.",expired:"Сообщение получено после окончания срока доставки."}[receipt.result];
+  if(!result)return;
+  node.textContent="Получено этим устройством: "+fmt(receipt.received_at)+". "+(receipt.visible===false?"Страница не была видна. ":receipt.visible===true?"Страница была видна. ":"Видимость страницы неизвестна. ")+result;
+ }catch{}
+}
 function render(d){
  if(!Array.isArray(d.checks)||!Array.isArray(d.events)||!d.control)throw Error("Invalid response");
  lastData=d;work.hidden=false;login.hidden=true;
@@ -44,8 +59,9 @@ function render(d){
  by("push-rule").setAttribute("aria-pressed",String(pushEnabled));
  by("push-rule").textContent=pushEnabled?"Отключить системные push":"Включить системные push";
  const pushKinds={test:"Тест",incident:"Сбой",recovery:"Восстановление",warning:"Предупреждение"};
- const pushStates={queued:"Ожидает повторной отправки",leased:"Запланировано",sending:"Отправляется",accepted:"Принято push-провайдером",no_subscription:"Нет активной подписки",failed:"Доставка не подтверждена",paused:"Приостановлено",expired:"Истёк срок доставки"};
+ const pushStates={queued:"В очереди (плановая или повторная отправка)",leased:"Запланировано",sending:"Отправляется",accepted:"Принято push-провайдером",no_subscription:"Нет активной подписки",failed:"Доставка не подтверждена",paused:"Приостановлено",expired:"Истёк срок доставки"};
  list("push-list",(d.pushDeliveries||[]).map(x=>{const n=make("li",(pushKinds[x.kind]||"Система")+" · "+(pushStates[x.state]||"Ожидание"));n.append(time(x.created_at),make("span","Попыток: "+x.attempts+(x.eligible==null?"":" · принято: "+(x.accepted??0)+"/"+x.eligible),"meta"));return n;}),"Уведомлений для доставки пока нет.");
+ void renderDeviceTest(d);
  const policyEnabled=d.control.governance_warning_enabled===true;
  by("governance-denials").textContent=String(d.governanceCounts?.denials??0);
  by("governance-warnings").textContent=String(d.governanceCounts?.warnings??0);
@@ -76,7 +92,7 @@ async function request(body){
   if([401,403].includes(r.status)){hide("Сеанс владельца не подтверждён. Войди снова.");return;}
   if(!r.ok)throw Error();
   const d=await r.json();if(turn!==epoch||session()!==token)return;
-  render(d);status.textContent=body?.action==="check"?(d.started?"Проверка запущена. Сетевой результат появится в следующем цикле.":"Проверка уже запускалась недавно. Подожди минуту."):body?.action==="push-test"?(d.pushQueued?"Тест поставлен в очередь; обновим статус доставки.":"Тест недоступен: настройка отключена или тест недавно отправлялся."):body?"Настройка или действие сохранены.":"";
+  render(d);status.textContent=body?.action==="check"?(d.started?"Проверка запущена. Сетевой результат появится в следующем цикле.":"Проверка уже запускалась недавно. Подожди минуту."):body?.action==="push-test"?(d.pushQueued?"Тест отправится не раньше чем через 20 секунд. Сверни сайт или заблокируй экран и проверь шторку через минуту. Резервная отправка — в следующем цикле (до 5 минут при нормальной работе).":"Тест недоступен: настройка отключена или тест недавно отправлялся."):body?"Настройка или действие сохранены.":"";
  }catch{if(turn===epoch){if(!lastData)work.hidden=true;status.textContent="Сервер не ответил. Данные могут быть устаревшими; повторим проверку.";}}
  finally{busy=false;by("check").disabled=by("rule").disabled=by("recovery-rule").disabled=by("governance-rule").disabled=by("push-rule").disabled=by("push-test").disabled=false;}
 }
@@ -85,7 +101,7 @@ by("rule").onclick=()=>{if(!lastData)return;const enabled=!lastData.warning_enab
 by("recovery-rule").onclick=()=>{if(!lastData)return;const enabled=lastData.control.recovery_enabled!==true;if(confirm(enabled?"Включить безопасное создание пропущенных копий?":"Приостановить автовосстановление? Мониторинг продолжится."))void request({action:"recovery-rule",enabled});};
 by("governance-rule").onclick=()=>{if(!lastData)return;const enabled=lastData.control.governance_warning_enabled!==true;if(confirm(enabled?"Включить предупреждения за превышение полномочий?":"Отключить предупреждения? Защита и журнал продолжат работать."))void request({action:"governance-rule",enabled});};
 by("push-rule").onclick=()=>{if(!lastData)return;const enabled=lastData.control.system_push_enabled!==true;if(confirm(enabled?"Включить системные push?":"Отключить только системные push? Уведомления в панели останутся."))void request({action:"push-rule",enabled});};
-by("push-test").onclick=()=>{if(lastData&&confirm("Отправить тестовое уведомление на активные подписки владельца?"))void request({action:"push-test"});};
+by("push-test").onclick=()=>{if(lastData&&confirm("Отправить фоновый тест на активные подписки владельца через 20 секунд? После подтверждения дождись сообщения о постановке в очередь, затем сверни сайт."))void request({action:"push-test"});};
 window.addEventListener("freeman-session-invalidated",e=>{if(e.detail?.mode==="owner")hide("Сеанс завершён.");});
 for(const event of ["online","freeman-server-restored","pageshow","storage"])window.addEventListener(event,()=>{if(!session())hide("Сеанс владельца не найден.");else void request();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void request();});
