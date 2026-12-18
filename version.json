@@ -1,4 +1,5 @@
 ---
 layout: null
 ---
-{"build":{{ site.time | date: '%s' }}}
+{% assign latest_release = site.data.releases | first %}
+{"build":{{ site.time | date: '%s' }},"release":{{ latest_release.version | jsonify }},"release_id":{{ latest_release.id | jsonify }}}

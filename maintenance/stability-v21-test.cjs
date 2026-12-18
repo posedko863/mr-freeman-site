@@ -58,7 +58,32 @@ function markupTest(){
   }
  }
  assert.match(read("index.html"),/document\.title=data\.title==='Жизнь от Mr\. Freeman'\?'Жизнь от Mr\. Freeman — личный сайт из Иркутска'/);
- assert.match(read("updates.html"),/id="release-2-1"/);
+ // Global releases are prepended to _data/releases.json. The three published
+ // surfaces must use this same list; routine builds do not change the release number.
+ const releases=JSON.parse(read("_data/releases.json"));
+ assert.ok(Array.isArray(releases)&&releases.length);
+ const ids=new Set();
+ let previous=null;
+ for(const release of releases){
+  assert.match(release.version,/^[1-9][0-9]*\.[0-9]+(?:\.[0-9]+)?$/);
+  assert.equal(release.id,"release-"+release.version.replaceAll(".","-"));
+  assert.ok(!ids.has(release.id));ids.add(release.id);
+  assert.match(release.date,/^\d{4}-\d{2}-\d{2}$/);
+  assert.ok([release.title,release.date_label].every(x=>typeof x==="string"&&x.trim()));
+  assert.ok(Array.isArray(release.highlights)&&release.highlights.length&&release.highlights.every(x=>typeof x==="string"&&x.trim()));
+  const next=release.version.split(".").map(Number);
+  if(previous){
+   const first=[0,1,2].find(i=>(previous[i]??0)!==(next[i]??0));
+   assert.ok(first!==undefined&&(previous[first]??0)>(next[first]??0),"Newest global release must appear first");
+  }
+  previous=next;
+ }
+ for(const file of ["index.html","updates.html","version.json"])assert.ok(read(file).includes("assign latest_release = site.data.releases | first"),file);
+ assert.match(read("index.html"),/Что нового · \{\{ latest_release\.version \| escape \}\}/);
+ assert.match(read("index.html"),/for item in latest_release\.highlights/);
+ assert.match(read("index.html"),/updates\.html#\{\{ latest_release\.id \| escape \}\}/);
+ assert.match(read("updates.html"),/for release in site\.data\.releases/);
+ assert.match(read("version.json"),/"release":\{\{ latest_release\.version \| jsonify \}\}/);
  assert.match(read("assets/system-admin.js"),/namesAndChecks=\[\.\.\.new Set/);
  console.log("PASS: inline scripts parse, release entry, SEO title and dynamic system check list");
 }
