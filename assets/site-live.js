@@ -10,7 +10,7 @@ window.makeFreemanLive=({scope,getAuth,onChange,onState,onTyping})=>{
  if(scope!=="chat"&&scope!=="comments")return null;
  const typing=scope==="chat"&&typeof onTyping==="function";
  let typingCursor="0";
- let wanted=false, identity=null, cursor=null, flight=null, timer=null, stamp=0, online=false, delays=0, denied=null;
+ let wanted=false, identity=null, cursor=null, flight=null, timer=null, stamp=0, online=false, delays=0, denied=null,early=0;
  const state=flag=>{
   if(!flag&&typing)try{onTyping([]);}catch{}
   if(online===flag)return;
@@ -37,15 +37,15 @@ window.makeFreemanLive=({scope,getAuth,onChange,onState,onTyping})=>{
  }
  function again(delay){
   if(timer!==null)clearTimeout(timer);
-  if(wanted&&!document.hidden)timer=setTimeout(()=>{timer=null;void poll();},delay);
+  if(wanted&&!document.hidden&&navigator.onLine!==false)timer=setTimeout(()=>{timer=null;void poll();},delay);
  }
  async function poll(){
-  if(!wanted||document.hidden||flight)return;
+  if(!wanted||document.hidden||navigator.onLine===false||flight)return;
   const current=chosen();
   if(scope==="chat"&&!current){state(false);return;}
   if(!same(identity,current)){identity=current;cursor=null;typingCursor="0";denied=null;delays=0;}
   if(denied&&same(denied,current)){state(false);return;}
-  const a=new AbortController(), serial=++stamp;flight=a;
+  const a=new AbortController(), serial=++stamp,started=Date.now();flight=a;
   const limit=setTimeout(()=>a.abort(),24000);
   let resume=0;
   try{
@@ -75,8 +75,11 @@ window.makeFreemanLive=({scope,getAuth,onChange,onState,onTyping})=>{
     try{onTyping(Array.isArray(active)?active:[]);}catch{}
    }
    if(changed)try{onChange?.();}catch{}
-   // No rapid reconnect loop if an intermediary has returned an unchanged response early.
-   resume=changed||typingChanged?40:250;
+   // A normal held response can reconnect immediately. An early unchanged response
+   // must back off (for example a proxy that returns cached replies).
+   if(changed||typingChanged){early=0;resume=40;}
+   else if(Date.now()-started<1000){early=Math.min(early+1,4);resume=Math.min(8000,500*2**early)+Math.floor(Math.random()*250);}
+   else{early=0;resume=250;}
   }catch{
    if(serial===stamp&&wanted&&!document.hidden){state(false);resume=backoff();}
   }finally{
@@ -87,7 +90,7 @@ window.makeFreemanLive=({scope,getAuth,onChange,onState,onTyping})=>{
  }
  function visible(){
   if(!wanted)return;
-  if(document.hidden){cancel();state(false);return;}
+  if(document.hidden||navigator.onLine===false){cancel();state(false);return;}
   // Recheck even if nothing changed while the browser was suspended.
   cursor=null;typingCursor="0";
   if(!flight){if(timer!==null){clearTimeout(timer);timer=null;}void poll();}
@@ -103,6 +106,7 @@ window.makeFreemanLive=({scope,getAuth,onChange,onState,onTyping})=>{
    document.addEventListener("visibilitychange",visible);
    window.addEventListener("pageshow",visible);
    window.addEventListener("online",visible);
+   window.addEventListener("offline",visible);
    window.addEventListener("freeman-server-restored",restored);
   }
   if(!same(identity,chosen())){cancel();denied=null;cursor=null;typingCursor="0";}
@@ -113,9 +117,11 @@ window.makeFreemanLive=({scope,getAuth,onChange,onState,onTyping})=>{
   document.removeEventListener("visibilitychange",visible);
   window.removeEventListener("pageshow",visible);
   window.removeEventListener("online",visible);
+  window.removeEventListener("offline",visible);
   window.removeEventListener("freeman-server-restored",restored);
-  identity=null;cursor=null;typingCursor="0";denied=null;delays=0;
+  identity=null;cursor=null;typingCursor="0";denied=null;delays=0;early=0;
  }
  return {start,stop};
 };
 })();
+
