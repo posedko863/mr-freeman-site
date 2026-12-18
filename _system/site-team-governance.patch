@@ -1,0 +1,31 @@
+--- a/index.js
++++ b/index.js
+@@ -465,14 +465,26 @@
+   const actor=await delegationActor(db,h);
+   if(actor===null)return fail("unauthorized",401);
+   if(actor===false)return fail("denied",403);
+-  if(actor.id===p.id||reservedTeamLogins.has(p.login))return fail("protected_target",409);
++  if(actor.id===p.id){
++    await db`select freeman_system.record_governance_denial(${actor.id}::uuid,'self_delegation',${actor.id}::uuid)`;
++    return fail("protected_target",409);
++   }
++   if(reservedTeamLogins.has(p.login))return fail("protected_target",409);
+   const [a]=await db`select a.id,a.login,a.role,a.pending_role,a.permissions,a.pending_permissions,
+     (a.grant_hash is not null) as has_legacy_grant
+     from freeman_comments.team_accounts a where a.id=${p.id}::uuid and a.login=${p.login} for update of a`;
+   if(!a)return fail("protected_target",409);
+   // Read the owner's latest committed ceiling after obtaining the same account lock.
+   const [ceiling]=await db`select allowed from freeman_comments.owner_role_delegation_ceiling where account_id=${a.id}::uuid`;
+-  if(!delegationOptions({...a,owner_role_ceiling:ceiling?.allowed??null},actor.id).includes(p.role))return fail("protected_target",409);
++  if(!delegationOptions({...a,owner_role_ceiling:ceiling?.allowed??null},actor.id).includes(p.role)){
++    const protectedPeer=senior(a)||(a.pending_role&&senior({role:a.pending_role,permissions:a.pending_permissions}));
++    const desired=actual(p.role,null),from=new Set([...actual(a.role,a.permissions),...actual(a.pending_role,a.pending_permissions)]);
++    const expansion=desired.length>from.size&&[...from].every(k=>desired.includes(k));
++    const exceeds=expansion&&!a.has_legacy_grant&&a.role!=="blocked"&&(!Array.isArray(ceiling?.allowed)||desired.some(k=>!ceiling.allowed.includes(k)));
++    const rule=protectedPeer?"protected_peer":exceeds?"owner_ceiling":null;
++    if(rule)await db`select freeman_system.record_governance_denial(${actor.id}::uuid,${rule},${a.id}::uuid)`;
++    return fail("protected_target",409);
++   }
+   await db`update freeman_comments.team_accounts set pending_role=${p.role},pending_permissions=null,
+     grant_hash=null,grant_attempts=0,grant_expires_at=null,role_changed_at=clock_timestamp() where id=${a.id}::uuid`;
+   await db`insert into freeman_comments.staff_role_delegation_audit(actor_id,target_id,requested_role)

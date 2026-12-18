@@ -1,7 +1,7 @@
 import postgres from "npm:postgres@3.4.7";
 const sql=postgres(Deno.env.get("SUPABASE_DB_URL"),{max:1,prepare:false,idle_timeout:10,connect_timeout:8});
 const origin="https://posedko863.github.io",apikey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb";
-const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"apikey,content-type,x-moderator-key","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Cache-Control":"no-store","Vary":"Origin","X-Content-Type-Options":"nosniff"};
+const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"apikey,content-type,x-moderator-key,x-team-token","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Cache-Control":"no-store","Vary":"Origin","X-Content-Type-Options":"nosniff"};
 const reply=(data,status=200)=>Response.json(data,{status,headers});
 const fail=(error,status)=>reply({error},status);
 const tokenPat=/^[a-f0-9]{64}$/, idPat=/^[1-9][0-9]{0,17}$/;
@@ -13,7 +13,7 @@ async function read(req){
  try{const v=JSON.parse(s+decoder.decode());return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}
 }
 async function snapshot(db){
- const [control]=await db`select last_tick,recovery_enabled,clock_timestamp() as server_now from freeman_system.control where singleton`;
+ const [control]=await db`select last_tick,recovery_enabled,governance_warning_enabled,clock_timestamp() as server_now from freeman_system.control where singleton`;
  const [rule]=await db`select enabled from freeman_modlog.owner_protection_warning_rule where singleton`;
  const checks=await db`select name,last_checked,healthy,detail,consecutive_failures,incident from freeman_system.check_state order by name`;
  const pending=await db`select name,queued_at from freeman_system.pending order by name`;
@@ -23,6 +23,9 @@ async function snapshot(db){
  const recoveries=await db`select backup_day::text,attempted_at,outcome,detail from freeman_system.recovery_attempts order by attempted_at desc limit 30`;
  const authFailures=await db`select f.action,f.cause,f.attempts,f.last_seen,a.login from freeman_system.auth_failures f left join freeman_comments.team_accounts a on a.id=f.account_key where f.last_seen>now()-interval '24 hours' order by f.last_seen desc limit 50`;
  const [authTotal]=await db`select coalesce(sum(attempts),0)::text as total from freeman_system.auth_failures where last_seen>now()-interval '24 hours'`;
+ const governanceDenials=await db`select d.id::text,d.rule,d.created_at,a.login as actor_login,b.login as target_login from freeman_system.governance_denials d left join freeman_comments.team_accounts a on a.id=d.actor_id left join freeman_comments.team_accounts b on b.id=d.target_id order by d.id desc limit 80`;
+ const governanceWarnings=await db`select w.id::text,w.rule,w.created_at,w.read_at is not null as read,a.login from freeman_system.governance_warnings w left join freeman_comments.team_accounts a on a.id=w.account_id order by w.id desc limit 40`;
+ const [governanceCounts]=await db`select (select count(*)::int from freeman_system.governance_denials where created_at>=now()-interval '24 hours') as denials,(select count(*)::int from freeman_system.governance_warnings where created_at>=now()-interval '24 hours') as warnings`;
  const [counts]=await db`select
  (select count(*)::int from freeman_modlog.owner_protection_warnings where created_at>=now()-interval '24 hours') as warnings,
  (select count(*)::int from freeman_modlog.command_errors where not actor_is_owner and phase='server' and created_at>=now()-interval '24 hours') as errors,
@@ -32,21 +35,38 @@ async function snapshot(db){
  (select count(*)::int from freeman_comments.staff_role_delegation_audit where created_at>=now()-interval '24 hours') as role_changes`;
  const warnings=await db`select w.id::text,w.created_at,w.read_at is not null as read,a.login from freeman_modlog.owner_protection_warnings w left join freeman_comments.team_accounts a on a.id=w.account_id order by w.id desc limit 30`;
  const commandErrors=await db`select source,error_code,count(*)::int as count from freeman_modlog.command_errors where not actor_is_owner and phase='server' and created_at>=now()-interval '24 hours' group by source,error_code order by count(*) desc limit 20`;
- return {recoveries,authFailures,auth_total:authTotal.total,warnings,commandErrors,control,warning_enabled:rule?.enabled===true,checks,pending,events,unread:unread.count,history,counts};
+ return {governanceDenials,governanceWarnings,governanceCounts,recoveries,authFailures,auth_total:authTotal.total,warnings,commandErrors,control,warning_enabled:rule?.enabled===true,checks,pending,events,unread:unread.count,history,counts};
+}
+const protectedSettings=new Set(["warning-rule","recovery-rule","governance-rule"]);
+async function auditStaffWrite(db,tokenHash,body){
+ if(!body||!protectedSettings.has(body.action)||typeof body.enabled!=="boolean")return;
+ const [staff]=await db`select a.id from freeman_comments.team_sessions s join freeman_comments.team_accounts a on a.id=s.account_id
+  where s.token_hash=${tokenHash} and s.expires_at>clock_timestamp() and s.active_seconds<86400
+  and s.last_active_at>clock_timestamp()-interval '48 hours' and a.role<>'blocked'
+  and freeman_comments.public_author_level(a.role,a.permissions) in ('3','4') for share of s,a`;
+ if(staff)await db`select freeman_system.record_governance_denial(${staff.id}::uuid,'system_write',null::uuid)`;
 }
 Deno.serve(async req=>{
  if(req.headers.get("origin")!==origin)return fail("origin",403);
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(!["GET","POST"].includes(req.method))return fail("method",405);
- const token=req.headers.get("x-moderator-key");
- if(req.headers.get("apikey")!==apikey||req.headers.has("x-team-token")||!tokenPat.test(token??""))return fail("owner_only",401);
+ const token=req.headers.get("x-moderator-key"),team=req.headers.get("x-team-token");
+ if(req.headers.get("apikey")!==apikey)return fail("owner_only",401);
  try{
+  if(team!==null){
+   // A team token can never authorize this endpoint. Valid staff writes are only audited.
+   if(req.method==="POST"&&tokenPat.test(team)){
+    try{const body=await read(req),digest=await hash(team);await sql.begin(db=>auditStaffWrite(db,digest,body));}catch{}
+   }
+   return fail("owner_only",401);
+  }
+  if(!tokenPat.test(token??""))return fail("owner_only",401);
   const body=req.method==="POST"?await read(req):null;
-  if(req.method==="POST"&&(!body||!["check","warning-rule","recovery-rule","ack"].includes(body.action)))return fail("input",400);
+  if(req.method==="POST"&&(!body||!["check","warning-rule","recovery-rule","governance-rule","ack"].includes(body.action)))return fail("input",400);
   const digest=await hash(token);
   return await sql.begin(async db=>{
    const [owner]=await db`select 1 from freeman_comments.moderator_sessions s where s.login='mrfreeman' and s.token_hash=${digest} and s.expires_at>clock_timestamp() and s.active_seconds<86400 and s.last_active_at>clock_timestamp()-interval '48 hours' for share of s`;
-   if(!owner)return fail("owner_only",401);
+   if(!owner){await auditStaffWrite(db,digest,body);return fail("owner_only",401);}
    let started=null;
    if(body?.action==="check"){
     const [r]=await db`select freeman_system.tick() as started`;started=r.started;
@@ -67,6 +87,15 @@ Deno.serve(async req=>{
     if(old.recovery_enabled!==body.enabled){
      await db`update freeman_system.control set recovery_enabled=${body.enabled} where singleton`;
      await db`insert into freeman_system.events(kind,name,label,read_at) values('settings','backup-copy',${body.enabled?"Владелец включил безопасное автовосстановление":"Владелец приостановил автовосстановление"},clock_timestamp())`;
+    }
+   }
+   if(body?.action==="governance-rule"){
+    if(typeof body.enabled!=="boolean")return fail("input",400);
+    const [prior]=await db`select governance_warning_enabled from freeman_system.control where singleton for update`;
+    if(!prior)return fail("unavailable",503);
+    if(prior.governance_warning_enabled!==body.enabled){
+     await db`update freeman_system.control set governance_warning_enabled=${body.enabled},governance_enabled_since=case when ${body.enabled} then clock_timestamp() else governance_enabled_since end where singleton`;
+     await db`insert into freeman_system.events(kind,name,label,read_at) values('settings','governance',${body.enabled?"Владелец включил предупреждения за превышение полномочий":"Владелец выключил предупреждения за превышение полномочий"},clock_timestamp())`;
     }
    }
    if(body?.action==="ack"){
