@@ -112,23 +112,28 @@ Deno.serve(async req=>{
     }
    }
    if(body?.action==="push-test"){
+    const delay=body.delay_seconds===undefined?10:body.delay_seconds;
+    if(delay!==0&&delay!==10)return fail("input",400);
     const [r]=await db`select freeman_system.queue_push_test() as queued`;pushQueued=r.queued;
     if(pushQueued){
-     // The transaction commits before dispatch; the ordinary monitor is the durable fallback.
-     await db`update freeman_system.push_outbox set next_at=clock_timestamp()+interval '20 seconds'
-      where id=(select id from freeman_system.push_outbox where kind='test' and state='queued' order by id desc limit 1)`;
-     delayedPush=true;
+     if(delay===0)await db`select freeman_system.dispatch_push()`;
+     else{
+      // Let the owner lock the screen; the fast queue pump is the durable fallback.
+      await db`update freeman_system.push_outbox set next_at=clock_timestamp()+interval '10 seconds'
+       where id=(select id from freeman_system.push_outbox where kind='test' and state='queued' order by id desc limit 1)`;
+      delayedPush=true;
+     }
     }
    }
    if(body?.action==="ack"){
     if(typeof body.id!=="string"||!idPat.test(body.id))return fail("input",400);
     await db`update freeman_system.events set read_at=coalesce(read_at,clock_timestamp()) where id=${body.id}::bigint`;
    }
-   return reply({...await snapshot(db),started,pushQueued});
+   return reply({...await snapshot(db),started,pushQueued,pushDelaySeconds:body?.action==="push-test"?(body.delay_seconds??10):null});
   });
   if(delayedPush&&globalThis.EdgeRuntime?.waitUntil){
    globalThis.EdgeRuntime.waitUntil((async()=>{
-    await new Promise(resolve=>setTimeout(resolve,22000));
+    await new Promise(resolve=>setTimeout(resolve,11000));
     await sql`select freeman_system.dispatch_push()`;
    })().catch(()=>console.warn("System push test: deferred dispatch unavailable; monitor will retry")));
   }

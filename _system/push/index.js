@@ -24,7 +24,7 @@ async function send(row,keys,job){
   // No account name, error details or other private data appears on the lock screen.
   await webpush.sendNotification({endpoint:row.endpoint,keys:{p256dh:row.p256dh,auth:row.auth_key}},
    JSON.stringify({type:"system_"+job.kind,id:job.id,url:site+"system-admin.html",expires_at:Date.now()+ttl*1000}),
-   {vapidDetails:{subject:site,publicKey:keys.public_key,privateKey:keys.private_key},TTL:ttl,urgency:job.kind==="incident"||job.kind==="test"?"high":"normal",timeout:5500});
+   {vapidDetails:{subject:site,publicKey:keys.public_key,privateKey:keys.private_key},TTL:ttl,urgency:"high",timeout:5500});
   return "accepted";
  }catch(e){
   const code=Number(e?.statusCode);
@@ -58,8 +58,10 @@ Deno.serve(async req=>{
   }
   console.info("freeman_system_push_delivery "+JSON.stringify({job:job.id,eligible:rows.length,accepted,failures}));
   const state=accepted>0?"accepted":!rows.length?"no_subscription":job.attempts>=2?"failed":"queued";
+  // Keep provider throttling/auth failures on the slower backoff; retry a total transient failure sooner.
+  const retrySeconds=failures.rate_limit||failures.provider_auth?300:45;
   await sql`update freeman_system.push_outbox set state=${state},eligible=${rows.length},accepted=${accepted},
-   next_at=clock_timestamp()+interval '5 minutes',finished_at=case when ${state}='queued' then null else clock_timestamp() end,
+   next_at=clock_timestamp()+(${retrySeconds}::integer*interval '1 second'),finished_at=case when ${state}='queued' then null else clock_timestamp() end,
    claim_token=null,lease_until=null where id=${id}::bigint and state='sending' and claim_token=${token}`;
   return reply({ok:true});
  }catch{return reply({error:"unavailable"},503);}

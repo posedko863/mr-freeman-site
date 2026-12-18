@@ -56,8 +56,8 @@ layout: null
 <section class="panel"><h2>Push и независимый мониторинг</h2>
 <div class="system-metrics"><div><span>Активные подписки владельца</span><strong id="system-push-eligible">—</strong></div><div><span>Настройка доставки</span><strong id="system-push-state">—</strong></div></div>
 <p>Новые сбои, восстановления и предупреждения доставляются на устройства с разрешёнными push-уведомлениями и действующим сеансом владельца. Подробности видны только в панели.</p>
-<button id="system-push-rule" type="button" class="secondary" aria-pressed="false">Проверяем настройку…</button> <button id="system-push-test" type="button" class="secondary">Проверить фоновый push (20 с)</button>
-<p class="meta">Для фоновой проверки нажми кнопку, дождись подтверждения очереди, сверни сайт и проверь шторку через минуту. Если быстрая отправка недоступна, очередь обработает следующий цикл мониторинга.</p>
+<button id="system-push-rule" type="button" class="secondary" aria-pressed="false">Проверяем настройку…</button> <button id="system-push-test" type="button" class="secondary">Проверить фоновый push (10 с)</button> <button id="system-push-now" type="button" class="secondary">Отправить сейчас</button>
+<p class="meta">Рабочие уведомления и мгновенный тест не имеют искусственной задержки. Фоновый тест даёт 10 секунд на блокировку экрана. Резервная очередь проверяется каждые 30 секунд.</p>
 <p class="meta">Принятие провайдером не гарантирует показ на телефоне. Настройка браузера и действующий сеанс обязательны. <a href="admin.html?mode=owner">Настройка подписки</a></p>
 <h3>Получение на этом устройстве</h3><p id="system-push-device" class="meta" role="status">Проверяем результат последнего теста…</p>
 <h3>Доставка уведомлений</h3><ul id="system-push-list" class="system-list"></ul>
