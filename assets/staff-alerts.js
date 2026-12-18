@@ -52,9 +52,9 @@
   }catch{if(ask&&still())status.textContent="Не удалось подключить push. Попробуй ещё раз.";}
   finally{setupBusy=false;draw();}
  }
- function schedule(){clearTimeout(timer);if(current&&!document.hidden)timer=setTimeout(check,20000);}
+ function schedule(){clearTimeout(timer);if(current&&!document.hidden&&navigator.onLine!==false)timer=setTimeout(check,window.freemanNetwork?.delay(20000)??20000);}
  async function check(){
-  if(document.hidden||running||saving||!current)return;
+  if(document.hidden||navigator.onLine===false||running||saving||!current)return;
   running=true;const auth=current,g=generation;
   try{
    const data=await req(auth);
@@ -84,7 +84,9 @@
  document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(timer);else {registeredAt=0;start();}});
  window.addEventListener("pageshow",start);
  window.addEventListener("online",()=>{registeredAt=0;start();});
+ window.addEventListener("offline",()=>clearTimeout(timer));
  window.addEventListener("storage",e=>{if(e.key===null||e.key==="freeman-team-session-v1")start();});
  window.addEventListener("freeman-session-invalidated",start);
  await window.FreemanSessionVault?.ready;start();
 })();
+
