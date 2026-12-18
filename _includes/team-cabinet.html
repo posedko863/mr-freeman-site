@@ -9,12 +9,14 @@
 <input id="team-login" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9][a-zA-Z0-9_]{2,23}" maxlength="24" placeholder="Например, user_123" aria-describedby="team-login-hint" title="От 3 до 24 символов: латинские буквы, цифры и подчёркивание. Без пробелов." required>
 <p id="team-login-hint" class="meta">От 3 до 24 символов: латинские буквы, цифры и подчёркивание. Начни с буквы или цифры. Пробелы автоматически заменяются на «_».</p>
 <p id="team-login-error" class="meta" aria-live="polite" hidden></p>
+<p><button id="team-remember-identifier" class="secondary" type="button" aria-pressed="false" aria-describedby="team-remember-identifier-hint">Запомнить логин · <span id="team-remember-identifier-state" aria-hidden="true">Выключено</span></button></p>
+<p id="team-remember-identifier-hint" class="meta">После успешного входа этот браузер запомнит только логин. Чтобы удалить его из памяти сайта, выключи настройку.</p>
 <label id="team-reset-code-label" hidden>Код сброса от Сергея<input id="team-reset-code" autocomplete="off" autocapitalize="characters" spellcheck="false" pattern="[0-9A-Fa-f]{12}" maxlength="12" required disabled></label>
 <label><span id="team-password-label">Пароль (от 12 символов)</span><input id="team-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
 <label id="team-new-confirm-label" hidden>Повтори новый пароль<input id="team-new-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required disabled></label>
 <label><span id="team-challenge">Загружаем проверку…</span><input id="team-answer" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" maxlength="2" required></label>
-<p class="meta" id="team-remember-hint">Сохраняй вход только на своём устройстве.</p>
-<button aria-describedby="team-remember-hint" id="team-remember" class="secondary" type="button" aria-pressed="true">Сохранить вход · <span id="team-remember-state" aria-hidden="true">Включено</span></button>
+<p class="meta" id="team-remember-hint">Эта настройка сохраняет сеанс, а не запоминает логин. Используй только на своём устройстве.</p>
+<button aria-describedby="team-remember-hint" id="team-remember" class="secondary" type="button" aria-pressed="true">Сохранить сеанс · <span id="team-remember-state" aria-hidden="true">Включено</span></button>
 <button id="team-refresh-challenge" class="secondary" type="button">Другая картинка</button>
 <button id="team-enter" type="submit">Создать аккаунт</button>
 <button id="team-switch" class="secondary" type="button">У меня уже есть аккаунт</button>

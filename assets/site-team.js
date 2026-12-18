@@ -573,6 +573,29 @@ if(Number.isSafeInteger(sourceBuild)&&sourceBuild>0)ownerPage.searchParams.set("
 if(ownerLink)ownerLink.href=ownerPage.href;
 const loginField=$("team-login"),loginError=$("team-login-error");
 const reservedOwner=()=>loginField.value.trim().toLowerCase()==="mrfreeman";
+const rememberIdentifier=$("team-remember-identifier"),identifierState=$("team-remember-identifier-state");
+const identifierKey="freeman-team-remembered-login-v1";
+const validIdentifier=value=>typeof value==="string"&&/^[a-zA-Z0-9][a-zA-Z0-9_]{2,23}$/.test(value)&&value.toLowerCase()!=="mrfreeman";
+function readIdentifier(){
+ try{const value=localStorage.getItem(identifierKey);return validIdentifier(value)?value:"";}catch{return "";}
+}
+const savedIdentifier=readIdentifier();
+if(savedIdentifier&&!loginField.value)loginField.value=savedIdentifier;
+function renderIdentifierPreference(enabled){
+ if(!rememberIdentifier)return;
+ rememberIdentifier.setAttribute("aria-pressed",String(enabled));
+ if(identifierState)identifierState.textContent=enabled?"Включено":"Выключено";
+}
+renderIdentifierPreference(Boolean(savedIdentifier));
+if(rememberIdentifier)rememberIdentifier.onclick=()=>{
+ const enabled=rememberIdentifier.getAttribute("aria-pressed")!=="true";
+ if(!enabled)try{localStorage.removeItem(identifierKey);}catch{}
+ renderIdentifierPreference(enabled);
+};
+function saveIdentifier(value){
+ if(rememberIdentifier?.getAttribute("aria-pressed")!=="true"||!validIdentifier(value))return;
+ try{localStorage.setItem(identifierKey,value);}catch{renderIdentifierPreference(false);}
+}
 const loginRejected="Не удалось войти. Проверь логин аккаунта и пароль. Если пароль забыт, нажми «Забыл пароль».";
 function clearLoginError(){
  loginField.setCustomValidity("");loginField.removeAttribute("aria-invalid");
@@ -583,7 +606,7 @@ const nextComment=new URLSearchParams(location.search).get("comment")||"";
 const commentReturn=/^(?:diary-[1-9][0-9]{0,7}|photo-(?:[1-9]|1[012])|(?:post|photo)-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.test(nextComment)?nextComment:"";
 const returnCommentURL=commentReturn.startsWith("photo-")?"./?photo="+encodeURIComponent(commentReturn)+"#gallery":"./#"+commentReturn;
 const accessKey="freeman-team-session-v1";
-let mode=helperMode||commentReturn?"login":"register",nonce="",token="",operation=0,proofRun=0;
+let mode=helperMode||commentReturn||savedIdentifier?"login":"register",nonce="",token="",operation=0,proofRun=0;
 function readSession(storage){
  try{const raw=storage.getItem(accessKey)||"";return /^[0-9a-f]{64}$/.test(raw)?raw:"";}catch{return "";}
 }
@@ -665,7 +688,7 @@ function refreshLoginField(event){
 }
 for(const event of ["input","change","compositionend"])loginField.addEventListener(event,refreshLoginField);
 if(ownerTip)ownerTip.hidden=!reservedOwner();
-function leave(message="Вы вышли из аккаунта."){saveSession("");operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;$("team-password").value="";status.textContent=message;void challenge();}
+function leave(message="Вы вышли из аккаунта."){saveSession("");operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;loginField.value=readIdentifier();renderIdentifierPreference(Boolean(loginField.value));mode="login";renderMode();$("team-password").value="";status.textContent=message;void challenge();}
 $("team-logout").onclick=async()=>{
  const b=$("team-logout"),prev=token;if(!prev||b.disabled)return;b.disabled=true;
  try{await window.freemanPushLogout?.("team",prev);await request("logout",{team:prev,data:{}});if(token===prev)leave();}
@@ -803,11 +826,11 @@ function closeMailStep(){
  if(mailBack)mailBack.disabled=false;
  form.hidden=false;
 }
-function showMailStep(r,device){
+function showMailStep(r,device,identifier){
  if(!mailForm||typeof r.challenge!=="string"||!/^[a-zA-Z0-9_-]{24,128}$/.test(r.challenge))throw Error("invalid_mail_response");
  let seconds=Number(r.expiresIn??600);if(!Number.isFinite(seconds)||seconds<1||seconds>900)seconds=600;
  clearTimeout(mailTimer);
- mailStep={challenge:r.challenge,device,until:Date.now()+seconds*1000,remember:$("team-remember")?.getAttribute("aria-pressed")==="true"};
+ mailStep={challenge:r.challenge,device,identifier,until:Date.now()+seconds*1000,remember:$("team-remember")?.getAttribute("aria-pressed")==="true"};
  proofRun++;nonce="";
  $("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";$("team-answer").value="";
  if(passwordTools?.next)passwordTools.next.value="";if(passwordTools?.repeat)passwordTools.repeat.value="";
@@ -837,6 +860,7 @@ if(mailForm)mailForm.onsubmit=async e=>{
   if(mailStep!==step)return;
   if(!/^[a-f0-9]{64}$/.test(r.token||""))throw Error("invalid_mail_response");
   await saveSession(r.token,step.remember);
+  saveIdentifier(step.identifier);
   closeMailStep();
   mode="login";renderMode();
   status.textContent="";
@@ -879,12 +903,13 @@ form.onsubmit=async e=>{
   if(reset){data.resetCode=$("team-reset-code").value;data.confirmPassword=$("team-new-confirm").value;}
   else if(mode==="register")data.name=$("team-name").value;
   const r=await request(reset?"reset-password":mode,{data});
-  if(wasLogin&&r.state==="email_code_required"){showMailStep(r,device);return;}
+  if(wasLogin&&r.state==="email_code_required"){showMailStep(r,device,data.login);return;}
   if(reset&&!r.token&&(r.state==="password_reset"||r.state==="password_reset_login_required"||r.requiresLogin===true||r.password_reset===true)){
    changeMode("login");status.textContent="Пароль изменён, старые сеансы завершены. Войди заново с новым паролем.";return;
   }
   if(!/^[a-f0-9]{64}$/.test(r.token||""))throw Error("invalid_session_response");
-  await saveSession(r.token,$("team-remember")?.getAttribute("aria-pressed")==="true");$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
+  await saveSession(r.token,$("team-remember")?.getAttribute("aria-pressed")==="true");
+  saveIdentifier(data.login);$("team-password").value="";$("team-new-confirm").value="";$("team-reset-code").value="";
   mode="login";renderMode();
   status.textContent=reset?"Пароль изменён. Другие сеансы завершены.":upgrading?"Пароль изменён.":"";await dashboard({openAdmin:wasLogin});
  }catch(error){
