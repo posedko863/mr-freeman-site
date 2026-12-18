@@ -3,7 +3,7 @@
 if(location.origin!=="https://posedko863.github.io")return;
 const by=id=>document.getElementById("system-"+id),work=by("work"),status=by("status"),login=by("login");
 const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-system",apikey="sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb",sessionKey="freeman-owner-admin-window-v1";
-const names={"system-access":"Защита системных данных","system-schedule":"Целостность расписания мониторинга","backup-copy":"Наличие и структура резервной копии",website:"Сайт GitHub Pages",backend:"Основной сервер","backup-api":"Резервный адрес",database:"База данных","owner-protection":"Серверная защита владельца","freeman-content-backup":"Резервное копирование","freeman-discussion-restore":"Восстановление обсуждений","freeman-network-prune":"Сетевые ограничения","freeman-publish-diary":"Автопубликация дневника","freeman-team-expiry":"Истечение сеансов","freeman-team-reset-expiry":"Истечение кодов сброса"};
+const names={"system-access":"Защита системных данных","system-schedule":"Целостность расписания мониторинга","backup-copy":"Наличие и структура резервной копии",website:"Сайт GitHub Pages",backend:"Основной сервер","backup-api":"Резервный адрес",database:"База данных","owner-protection":"Серверная защита владельца","freeman-content-backup":"Резервное копирование","freeman-discussion-restore":"Восстановление обсуждений","freeman-network-prune":"Сетевые ограничения","freeman-publish-diary":"Автопубликация дневника","freeman-team-expiry":"Истечение сеансов","freeman-team-reset-expiry":"Истечение кодов сброса","freeman-system-push-fast":"Фоновая отправка push","push-backlog":"Очередь системных уведомлений"};
 const authActions={login:"Вход","reset-password":"Сброс пароля","login-email-verify":"Проверка почтового кода",register:"Регистрация"};
 const authCauses={input:"Некорректные данные формы",weak_password:"Новый пароль не соответствует требованиям",verification:"Не пройдена CAPTCHA",account_not_matched:"Логин или сеанс проверки не найден",account_blocked:"Аккаунт заблокирован",no_active_reset:"Нет выданного ключа сброса",reset_expired:"Ключ сброса истёк",reset_attempt_limit:"Исчерпан лимит проверки ключа",reset_rejected:"Ключ сброса не принят",login_attempt_limit:"Достигнут лимит попыток входа",credentials_rejected:"Учётные данные не приняты",password_upgrade:"Требуется обновить слабый пароль",session_active:"Открыт другой сеанс",network_blocked:"Сеть заблокирована",rate:"Слишком много запросов",mail_rate:"Лимит почтовых кодов",email_unverified:"Почта не подтверждена",mail_not_configured:"Почтовый сервер недоступен",email_code_device:"Код запрошен с другого устройства или недоступен маркер",mail_not_sent:"Код ещё не отправлен",email_code_invalid:"Неверный почтовый код",email_code_expired:"Код истёк или больше не действует",login_taken:"Логин занят",unavailable:"Серверная ошибка"};
 const governanceLabels={self_delegation:"Самостоятельное повышение прав",protected_peer:"Изменение защищённого администратора",owner_ceiling:"Превышение разрешённого уровня",system_write:"Изменение настроек системы"};
@@ -30,18 +30,24 @@ async function renderDeviceTest(d){
   const result={created:"Браузер создал уведомление.",blocked:"Браузеру не удалось создать уведомление.",expired:"Сообщение получено после окончания срока доставки."}[receipt.result];
   if(!result)return;
   node.textContent="Получено этим устройством: "+fmt(receipt.received_at)+". "+(receipt.visible===false?"Страница не была видна. ":receipt.visible===true?"Страница была видна. ":"Видимость страницы неизвестна. ")+result;
+  const seconds=(receipt.received_at-Date.parse(test.created_at))/1000;
+  if(Number.isFinite(seconds)&&seconds>=0)node.textContent+=" Примерно "+seconds.toFixed(1)+" с от постановки теста в очередь (включая задержку; зависит от часов устройства).";
+  node.textContent+=" Блокировка экрана не определяется.";
  }catch{}
 }
 function render(d){
  if(!Array.isArray(d.checks)||!Array.isArray(d.events)||!d.control)throw Error("Invalid response");
  lastData=d;work.hidden=false;login.hidden=true;
  const currentTime=Date.parse(d.control.server_now),lastTick=Date.parse(d.control.last_tick),stale=!Number.isFinite(lastTick)||currentTime-lastTick>11*60000;
- const checks=new Map(d.checks.map(x=>[x.name,x])),incidents=d.checks.filter(x=>x.incident).length,good=d.checks.filter(x=>x.healthy).length,all=Object.keys(names).length;
+ const checks=new Map(d.checks.filter(x=>typeof x.name==="string").map(x=>[x.name,x]));
+ // New backend checks must not be omitted or make a healthy panel show 16/14.
+ const namesAndChecks=[...new Set([...Object.keys(names),...checks.keys()])];
+ const incidents=[...checks.values()].filter(x=>x.incident).length,good=namesAndChecks.filter(id=>checks.get(id)?.healthy===true).length,all=namesAndChecks.length;
  by("health").textContent=stale?"Мониторинг не отвечает вовремя":incidents?"Обнаружены сбои":good===all?"Все проверки в норме":"Ожидаются проверки или повторные попытки";
  by("health").dataset.state=stale||incidents?"bad":good===all?"ok":"pending";by("health").className="system-state";
  by("updated").textContent="Последний цикл: "+fmt(d.control.last_tick)+" · время твоего устройства";
  by("good").textContent=good+"/"+all;by("incidents").textContent=String(incidents);by("unread").textContent=String(d.unread??0);
- by("services").replaceChildren(...Object.entries(names).map(([id,label])=>{
+ by("services").replaceChildren(...namesAndChecks.map(id=>{const label=Object.hasOwn(names,id)?names[id]:id;
   const c=checks.get(id),n=make("div",undefined,"system-service"),state=make("p",!c?"Ожидается":c.healthy?"В норме":c.incident?"Сбой":"Повторная проверка","system-state");
   state.dataset.state=!c?"pending":c.healthy?"ok":c.incident?"bad":"pending";
   n.append(make("strong",label),state,make("p",c?.detail||"Первый результат ещё не получен"),make("p",fmt(c?.last_checked),"meta"));return n;
@@ -108,3 +114,4 @@ for(const event of ["online","freeman-server-restored","pageshow","storage"])win
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void request();});
 await window.FreemanSessionVault?.ready;void request();setInterval(()=>void request(),30000);
 })();
+

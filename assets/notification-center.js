@@ -109,7 +109,7 @@
  dialog.addEventListener("close",()=>{paint();if(!mount.hidden)trigger.focus({preventScroll:true});});
  action.onclick=()=>{const keys=rows.filter(r=>!r.read).map(r=>r.key);if(keys.length)void request(keys);};
  function check(){
-  sync();if(!auth||document.hidden)return;
+  sync();if(!auth||document.hidden||navigator.onLine===false)return;
   if(pendingSeen&&greater(pendingSeen,highestSeen)){if(!writing)void request(null,pendingSeen);return;}
   if(!last||Date.now()-last>14000)void request();
  }
@@ -123,7 +123,9 @@
  document.addEventListener("visibilitychange",check);
  window.FreemanSessionVault?.ready?.then(check,check);
  let checkTimer;
- function planCheck(){clearTimeout(checkTimer);if(!document.hidden)checkTimer=setTimeout(()=>{check();planCheck();},18000);}
+ function planCheck(){clearTimeout(checkTimer);if(!document.hidden&&navigator.onLine!==false)checkTimer=setTimeout(()=>{check();planCheck();},window.freemanNetwork?.delay(18000)??18000);}
  document.addEventListener("visibilitychange",planCheck);
+ window.addEventListener("offline",planCheck);window.addEventListener("online",planCheck);
  check();planCheck();
 })();
+

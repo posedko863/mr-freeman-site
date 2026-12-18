@@ -20,6 +20,16 @@ function safeTarget(source){
 }
 const offlineCache="freeman-offline-v1";
 const offlineURL=new URL("offline.html",home);
+// Only the static, public emblem. Never cache account pages, API responses or gallery uploads.
+const emblemURL=new URL("assets/emblem-header.webp",home);
+const publicAssetCache="freeman-offline-public-v1";
+async function saveEmblem(){
+ const c=new AbortController(),limit=setTimeout(()=>c.abort(),5000);
+ try{
+  const r=await fetch(emblemURL,{credentials:"omit",redirect:"error",signal:c.signal});
+  if(r.ok&&r.headers.get("content-type")?.startsWith("image/webp"))await (await caches.open(publicAssetCache)).put(emblemURL,r);
+ }catch{}finally{clearTimeout(limit);}
+}
 const allowedPages=new Set(["","index.html","chat.html","settings.html","admin.html","team.html","staff-chat.html","connection.html","updates.html","profile.html","member-chat.html","moderation-log.html","fio.html","system-admin.html"]);
 async function saveOfflinePage(){
  const c=new AbortController(),limit=setTimeout(()=>c.abort(),5000);
@@ -28,11 +38,29 @@ async function saveOfflinePage(){
   if(r.ok&&r.headers.get("content-type")?.startsWith("text/html"))await (await caches.open(offlineCache)).put(offlineURL,r);
  }catch{}finally{clearTimeout(limit);}
 }
-self.addEventListener("install",event=>event.waitUntil(Promise.all([self.skipWaiting(),saveOfflinePage()])));
+self.addEventListener("install",event=>event.waitUntil(Promise.all([self.skipWaiting(),saveOfflinePage(),saveEmblem()])));
 self.addEventListener("fetch",event=>{
  const req=event.request;
- if(req.method!=="GET"||req.mode!=="navigate")return;
+ if(req.method!=="GET")return;
  const url=new URL(req.url);
+ if(req.destination==="image"&&url.href===emblemURL.href){
+  event.respondWith((async()=>{
+   const cache=await caches.open(publicAssetCache).catch(()=>null);
+   try{
+    const response=await fetch(req);
+    if(response.ok&&response.headers.get("content-type")?.startsWith("image/webp")){
+     try{await cache?.put(emblemURL,response.clone());}catch{}
+    }
+    return response;
+   }catch(error){
+    const saved=await cache?.match(emblemURL).catch(()=>null);
+    if(saved)return saved;
+    throw error;
+   }
+  })());
+  return;
+ }
+ if(req.mode!=="navigate")return;
  if(url.origin!==home.origin||!url.pathname.startsWith(home.pathname)||!allowedPages.has(url.pathname.slice(home.pathname.length)))return;
  event.respondWith(fetch(req).catch(async()=>{
   const cache=await caches.open(offlineCache).catch(()=>null);
@@ -41,11 +69,11 @@ self.addEventListener("fetch",event=>{
  }));
 });
 self.addEventListener("activate",event=>event.waitUntil(self.clients.claim()));
-async function diagnostic(testId,result){
+async function diagnostic(testId,result,receivedAt,visible){
  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(testId||""))return;
  try{
    const cache=await caches.open("freeman-push-diagnostic-v1");
-   await cache.put(new URL("__push_diagnostic__",home),new Response(JSON.stringify({test_id:testId,result,at:Date.now()}),{headers:{"Content-Type":"application/json"}}));
+   await cache.put(new URL("__push_diagnostic__",home),new Response(JSON.stringify({test_id:testId,result,at:Date.now(),received_at:receivedAt,visible}),{headers:{"Content-Type":"application/json"}}));
  }catch{}
 }
 // Store only the local diagnostic of the last explicit system test, not private alerts.
@@ -70,10 +98,11 @@ self.addEventListener("push",event=>{
   if(!["test","support","chat_mention","chat_activity","mention","system_test","system_incident","system_recovery","system_warning"].includes(type))return;
   const id=typeof message.id==="string"&&/^[1-9][0-9]{0,17}$/.test(message.id)?message.id:"";
   if(type.startsWith("system_")&&!id)return;
-  const receivedAt=Date.now(),visibility=type==="system_test"?visibleSite():Promise.resolve(null);
+  const receivedAt=Date.now(),visibility=type==="system_test"||type==="test"?visibleSite():Promise.resolve(null);
+  const recordTest=result=>visibility.then(visible=>diagnostic(message.test_id,result,receivedAt,visible));
   const recordSystem=result=>visibility.then(visible=>systemDiagnostic(id,result,receivedAt,visible));
   if(Number.isFinite(message.expires_at)&&receivedAt>=message.expires_at){
-    if(type==="test"&&message.test_id)event.waitUntil(diagnostic(message.test_id,"expired"));
+    if(type==="test"&&message.test_id)event.waitUntil(recordTest("expired"));
     if(type==="system_test")event.waitUntil(recordSystem("expired"));
     return;
   }
@@ -83,8 +112,8 @@ self.addEventListener("push",event=>{
     tag:type.startsWith("system_")?"freeman-system-"+id:type==="test"?"freeman-push-test":type==="support"?"freeman-support-"+id:type==="chat_activity"?"freeman-chat-activity":type==="chat_mention"?"freeman-chat-mention-"+id:"freeman-mention-"+id,
     renotify:type==="test",
     data:{target}
-  }).then(()=>type==="test"?diagnostic(message.test_id,"created"):type==="system_test"?recordSystem("created"):undefined,
-          ()=>type==="test"?diagnostic(message.test_id,"blocked"):type==="system_test"?recordSystem("blocked"):undefined));
+  }).then(()=>type==="test"?recordTest("created"):type==="system_test"?recordSystem("created"):undefined,
+          ()=>type==="test"?recordTest("blocked"):type==="system_test"?recordSystem("blocked"):undefined));
 });
 self.addEventListener("notificationclick",event=>{
   event.notification.close();
@@ -101,3 +130,4 @@ self.addEventListener("notificationclick",event=>{
     await self.clients.openWindow(url);
   })());
 });
+

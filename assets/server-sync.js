@@ -12,6 +12,16 @@ const prefix="/functions/v1/";
 const probePath="diary-comments?action=push-key";
 let expectedKey="BLYVW1s6---_D1SlSfIPHVxyENOvjW8P6cxpYXpQ5T1gnjIr415uFR2ekPxvYJ5RJ98yFtMSByVYbT6aLApeVI8";
 let chosen=null,selection=null;
+// Local, aggregate diagnostics only. Never store URLs, headers, body, tokens or errors.
+const metrics={requests:0,completed:0,failed:0,cancelled:0,totalMs:0,backup:0};
+const canPoll=()=>!document.hidden&&navigator.onLine!==false;
+const delay=(base,spread=1200)=>base+Math.floor(Math.random()*Math.max(0,spread));
+window.freemanNetwork=Object.freeze({
+ canPoll,delay,
+ snapshot:()=>({requests:metrics.requests,completed:metrics.completed,failed:metrics.failed,cancelled:metrics.cancelled,
+  averageMs:metrics.completed?Math.round(metrics.totalMs/metrics.completed):null,backup:metrics.backup,
+  route:chosen===alternate?"backup":chosen===primary?"primary":"unknown"})
+});
 const allowed=new Set(["diary-comments","diary-moderation","site-team","site-content","site-live","site-chat","site-staff-contact","site-feedback","site-notification-center","site-presence","site-views","site-profile-contact","site-backup","site-admin","gallery-media","site-journal","site-archive","site-owner-archive","site-discussion","post-video","site-member-dialogs","site-moderation-log","site-chat-reactions","site-chat-edits","site-chat-replies","site-chat-voice","vk-public-feed","site-system"]);
 window.freemanServerFetch=async(input,options)=>{
  if(typeof input!=="string"&&!(input instanceof URL))return fetch(input,options);
@@ -26,18 +36,30 @@ window.freemanServerFetch=async(input,options)=>{
  const destination=used===alternate?new URL(alternate):null;
  if(destination){destination.pathname="/"+url.pathname.slice(prefix.length);destination.search=url.search;}
  const start=Date.now();
+ metrics.requests++;if(destination)metrics.backup++;drawMetrics();
  try{
   // Make the request only once. If a write's response is lost, never resend it automatically.
   const r=await fetch(destination?.href??input,destination?{...options,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer"}:options);
-  if([502,503,504].includes(r.status))backendFailed(used);
-  return r;
+  if(r.status>=500){metrics.failed++;if([502,503,504].includes(r.status))backendFailed(used);}
+  else{metrics.completed++;metrics.totalMs+=Date.now()-start;}
+  drawMetrics();return r;
  }catch(e){
   const callerAbort=options?.signal?.aborted===true;
+  if(callerAbort&&options.signal.reason?.name!=="TimeoutError")metrics.cancelled++;else metrics.failed++;
   if(!callerAbort||options.signal.reason?.name==="TimeoutError"||(!document.hidden&&Date.now()-start>=4000))backendFailed(used);
-  throw e;
+  drawMetrics();throw e;
  }
 };
 const headers={apikey:"sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb"};
+function drawMetrics(){
+ const requests=document.getElementById?.("network-requests");
+ if(!requests)return;
+ const n=window.freemanNetwork.snapshot();
+ requests.textContent=String(n.requests);
+ document.getElementById("network-failed").textContent=String(n.failed);
+ document.getElementById("network-average").textContent=n.averageMs===null?"—":n.averageMs+" мс";
+ document.getElementById("network-route").textContent="Канал: "+({primary:"основной",backup:"резервный",unknown:"проверяется"}[n.route])+". Через резерв: "+n.backup+". Отменено: "+n.cancelled+".";
+}
 const badge=document.createElement("p");
 badge.className="freeman-server-status";
 badge.setAttribute("role","status");badge.hidden=true;document.body.append(badge);
@@ -90,7 +112,7 @@ async function staticProbe(){
   return /^[1-9][0-9]{8,14}$/.test(String(data?.build??""));
  }catch{return null;}finally{clearTimeout(cap);}
 }
-function plan(ms){clearTimeout(timer);if(!document.hidden)timer=setTimeout(probe,ms);}
+function plan(ms){clearTimeout(timer);if(canPoll())timer=setTimeout(probe,delay(ms));}
 async function checkHost(host,signal,delay){
  if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
  if(signal.aborted)throw Error("cancelled");
@@ -119,7 +141,7 @@ async function probe(afterFailure=false){
   const next=await check;
   if(flight!==ctrl||document.hidden)return;
   const changed=chosen!==next&&(chosen!==null||next===alternate);
-  chosen=next;misses=0;setState("online",changed);
+  chosen=next;misses=0;setState("online",changed);drawMetrics();
  }catch{
   if(flight!==ctrl||document.hidden)return;
   if(navigator.onLine===false){setState("offline");wait=30000;}
@@ -143,3 +165,4 @@ navigator.connection?.addEventListener?.("change",()=>{
 document.addEventListener("visibilitychange",()=>{if(document.hidden)suspend();else void probe();});
 void probe();
 })();
+

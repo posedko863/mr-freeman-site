@@ -1,0 +1,29 @@
+name: Проверки перед публикацией
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: preflight-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    name: Сеть, автономный экран, push и синтаксис
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Проверить синтаксис изменяемых модулей
+        run: |
+          for f in assets/{server-sync,site-live,site-presence,live-site-counts,notification-center,staff-alerts,mention-push,system-admin}.js push-worker.js; do
+            node --check "$f" || exit 1
+          done
+      - name: Регрессионные тесты
+        run: |
+          node maintenance/network-test.cjs
+          node maintenance/stability-v21-test.cjs

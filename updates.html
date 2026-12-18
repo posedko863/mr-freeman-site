@@ -6,7 +6,18 @@ layout: null
 <style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;padding:1.25rem;background:#0a130f;color:#ecf8ee;font:1rem/1.65 system-ui,sans-serif}main{max-width:44rem;margin:2.2rem auto}a{color:#9ff5d1;text-underline-offset:.2em}h1{line-height:1.15;margin:.7rem 0 1.1rem}article{padding:1.1rem 1.25rem;background:#13221a;border:1px solid #315345;border-radius:1rem}article+article{margin-top:1rem}.release-number,time{color:#b8cdbf}.release-number{margin-top:-.5rem}li+li{margin-top:.55rem}a:focus-visible{outline:2px solid #9ff5d1;outline-offset:4px}.release-signature{margin-top:.7rem;color:#9ff5d1;text-align:right}</style><link rel="stylesheet" href="assets/server-sync.css?v={{ site.time | date: '%s' }}"><script defer src="assets/server-sync.js?v={{ site.time | date: '%s' }}"></script>
 <script defer src="assets/site-presence.js?v={{ site.time | date: '%s' }}"></script><script defer src="assets/mention-push.js?v={{ site.time | date: '%s' }}"></script><link rel="stylesheet" href="assets/staff-alerts.css?v={{ site.time | date: '%s' }}"><script defer src="assets/staff-alerts.js?v={{ site.time | date: '%s' }}"></script><link rel="stylesheet" href="assets/compact-checkboxes.css?v={{ site.time | date: '%s' }}">
 <script defer src="assets/live-site-counts.js?v={{ site.time | date: '%s' }}"></script>
-</head><body><main><a href="./">← На главную</a><h1>Обновления сайта</h1><p class="release-number">Версия {{ site.time | date: '%s' }}</p><article aria-labelledby="release-1-0-voice">
+</head><body><main><a href="./">← На главную</a><h1>Обновления сайта</h1><p class="release-number">Версия {{ site.time | date: '%s' }}</p><article aria-labelledby="release-2-1">
+<time datetime="2026-12-19">19 декабря 2026</time>
+<h2 id="release-2-1">Обновление 2.1: стабильность и диагностика</h2>
+<ul>
+<li>Фоновые проверки при отсутствии сети приостанавливаются, а после подключения возобновляются. Периодические запросы запускаются с небольшим случайным сдвигом, чтобы не нагружать сервер одновременно.</li>
+<li>Если сервер или промежуточный узел слишком быстро возвращает неизменившийся ответ чата, проверки постепенно замедляются. Новые сообщения по-прежнему обновляются без ожидания фонового интервала.</li>
+<li>Системная панель отображает все актуальные серверные проверки и локальное количество запросов, сетевые ошибки, выбранный канал и среднее ожидание ответа.</li>
+<li>Фоновый тест push показывает время до получения, время обработки уведомления и была ли видна вкладка. Блокировка экрана напрямую не определяется.</li>
+<li>Без интернета доступен сохранённый экран с базовой публичной информацией о проекте. Профили, чат и закрытые данные не сохранены в автономном кэше.</li>
+<li>Добавлены автоматические регрессионные проверки перед публикацией. Полномочия и неоновый дизайн сохранены.</li>
+</ul><footer class="release-signature" aria-label="Подпись: Mr. Freeman">𝐌𝐫. 𝐅𝐫𝐞𝐞𝐦𝐚𝐧 ⚡</footer>
+</article><article aria-labelledby="release-1-0-voice">
 <time datetime="2026-12-18">18 декабря 2026</time>
 <h2 id="release-1-0-voice">Обновление 1.0: сайт и чат</h2>
 <p>Дневник, галерея, публикации и общение собраны на одном сайте. Открытые материалы доступны без регистрации, а общий чат и настройки доступны после входа.</p>
@@ -41,3 +52,4 @@ layout: null
 <p><a href="chat.html">Открыть общий чат</a> · <a href="fio.html">Правила и порядок работы (Fio)</a> · <a href="fio.html#appendix-4-5">Как работают голосовые</a></p>
 <footer class="release-signature" aria-label="Подпись: Mr. Freeman">𝐌𝐫. 𝐅𝐫𝐞𝐞𝐦𝐚𝐧 ⚡</footer>
 </article></main></body></html>
+

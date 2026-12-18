@@ -26,6 +26,9 @@ layout: null
 <p class="meta">Система сообщает о сбоях после двух неудачных проверок и отслеживает восстановление. Она не меняет права и не наказывает владельца.</p>
 </section>
 <section class="panel"><h2>Доступность и фоновые задачи</h2><div id="system-services" class="system-services"></div></section>
+<section class="panel"><h2>Сетевые запросы этой вкладки</h2>
+<div class="system-metrics"><div><span>Обращения к API</span><strong id="network-requests">—</strong></div><div><span>Сетевые и серверные ошибки</span><strong id="network-failed">—</strong></div><div><span>Среднее ожидание ответа</span><strong id="network-average">—</strong></div></div>
+<p id="network-route" class="meta" role="status">Статистика появится после обращения к серверу.</p><p class="meta">Локальные показатели с момента открытия этой вкладки, включая служебные обращения панели. Не содержат адресов, текста запросов, токенов или паролей. Не являются глобальной статистикой.</p></section>
 <section class="panel"><h2>Самовосстановление</h2>
 <p>Пропущенная ежедневная копия создаётся только текущей датой UTC, после подтверждения сбоя. До двух попыток за сутки; пауза между ними — не менее 30 минут. Существующие копии не перезаписываются. Система не меняет права, пароли и настройки публикации.</p>
 <button type="button" id="system-recovery-rule" class="secondary" aria-pressed="false">Проверяем настройку…</button>
@@ -67,3 +70,4 @@ layout: null
 <section class="panel"><details><summary>Последние 110 проверок</summary><ul id="system-history" class="system-list"></ul></details><p class="meta">Технические результаты сохраняются 30 дней; прочитанные уведомления — до 90 дней.</p></section>
 </div>
 </main></body></html>
+
