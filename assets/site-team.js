@@ -751,6 +751,8 @@ async function dashboard({openAdmin=false}={}){
   if(helperMode&&rights.size){
    const ownFunctions=create("p","Доступные действия: "+Object.entries(choices).filter(([key])=>rights.has(key)).map(([,label])=>label.toLocaleLowerCase("ru")).join("; ")+".");
    ownFunctions.className="meta";area.prepend(ownFunctions);
+   const introduction=create("section");introduction.className="panel";introduction.setAttribute("aria-label","Приветствие системного администратора");
+   introduction.append(create("h3","Системный администратор"),create("p","Привет, @"+account.login+"! Я — системный администратор сайта «Жизнь от Mr. Freeman»."),create("p","Я слежу за работоспособностью сайта, диагностирую сбои авторизации и контролирую соблюдение административных полномочий. При повторных нарушениях система может направить предупреждение по правилам владельца."),create("p","Я не меняю права и пароли самостоятельно. Моими настройками управляет владелец."));area.prepend(introduction);
   }
   $("team-role").textContent=(account.role==="pending"?"Заявка отправлена. Пока никаких прав нет.":("Твои права: "+roleLabel(account)+"."))+(account.pending_role?(" Новые права: "+roleLabel(account,true)+". Подтверди почту и прими условия обязательных писем в настройках. Затем выйди и войди снова."):"");
   if(rights.has("draft")||rights.has("publish")){
