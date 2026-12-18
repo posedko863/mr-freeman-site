@@ -88,7 +88,7 @@
   try{
    const headers={apikey,[a.header]:a.token};
    if(write)headers["Content-Type"]="application/json";
-   const r=await (window.freemanServerFetch||fetch)(endpoint,{method,headers,body:write?JSON.stringify(keys?{keys}:{chat_seen:seen}):undefined,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(write?4000:9000)});
+   const r=await (window.freemanServerFetch||fetch)(endpoint,{method,headers,body:write?JSON.stringify(keys?{keys}:{chat_seen:seen}):undefined,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(write?15000:20000)});
    if(version!==epoch||!same(a,session()))return;
    if(r.status===401){epoch++;auth=null;rows=[];last=null;inFlight=writing=false;if(dialog.open)dialog.close();paint();return;}
    if(!r.ok)throw Error("request");
