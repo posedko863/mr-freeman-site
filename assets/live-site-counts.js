@@ -26,7 +26,7 @@
   clearTimeout(timer);if(!ready||!visible())return;if(working){again=true;return;}working=true;again=false;
   try{
    const resp=await (window.freemanServerFetch||fetch)(endpoint,{method:"POST",cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
-    headers:{apikey:key,"Content-Type":"application/json",...auth()},signal:AbortSignal.timeout(8500),body:JSON.stringify({operation:"public-site-counts",tab,active:true})});
+    headers:{apikey:key,"Content-Type":"application/json",...auth()},signal:AbortSignal.timeout(16000),body:JSON.stringify({operation:"public-site-counts",tab,active:true})});
    if(!resp.ok)throw Error("unavailable");const {authenticated,guest:guests}=await resp.json();
    if(![authenticated,guests,authenticated+guests].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error("invalid counts");
    if(render&&visible()&&!again){total.textContent=format.format(authenticated+guests);member.textContent=format.format(authenticated);guest.textContent=format.format(guests);fallback.hidden=true;total.hidden=false;categories.hidden=false;}
