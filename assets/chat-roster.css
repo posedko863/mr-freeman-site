@@ -34,3 +34,6 @@
 :root[data-visitor-theme="light"] .chat-roster-nick[data-name-tone="purple"]{--roster-name:#634092}
 
 .chat-roster-nick{text-decoration:underline;text-underline-offset:.14em}
+
+/* Compact mobile roster */
+.chat-roster-dialog{width:min(22rem,calc(100vw - 1rem));max-height:70dvh;padding:.55rem;font-size:.8rem;border-radius:10px}.chat-roster-head h2{font-size:.95rem}.chat-roster-head,.chat-roster-navigation{gap:.35rem}.chat-roster-search{margin:.25rem 0}.chat-roster-search input{min-height:36px;padding:.2rem .4rem}.chat-roster-list{margin:.2rem 0;max-height:38dvh;overflow:auto}.chat-roster-row{padding:.18rem .1rem;gap:.3rem;grid-template-columns:minmax(0,1fr) auto}.chat-roster-identity small{display:inline;margin-left:.25rem;font-size:.7rem}.chat-roster-row .chat-roster-state{font-size:.7rem}.chat-roster-trigger{font-size:.75rem;padding:.15rem .45rem}
