@@ -112,7 +112,11 @@
       else {backgroundStatus.textContent="За 5 минут браузер не подтвердил получение фонового push.";return;}
       if(!document.hidden)bgTimer=setTimeout(checkBackground,1300);
     }
-    document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(bgTimer);else void checkBackground();});
+    function visibilityCheck(){
+      if(!isCurrent()){clearTimeout(bgTimer);document.removeEventListener("visibilitychange",visibilityCheck);return;}
+      if(document.hidden)clearTimeout(bgTimer);else void checkBackground();
+    }
+    document.addEventListener("visibilitychange",visibilityCheck);
     const draw=()=>{
       if(!isCurrent())return;
       toggle.hidden=managed&&(!policy||enabled);
