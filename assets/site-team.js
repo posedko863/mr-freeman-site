@@ -945,11 +945,15 @@ if(helperMode){
   }finally{checking=false;}
  }
  window.addEventListener("pageshow",event=>{if(event.persisted)void recheckPanel();});
+ window.addEventListener("freeman-server-restored",()=>{void recheckPanel();});
+ window.addEventListener("online",()=>{void recheckPanel();});
  setInterval(()=>{if(!document.hidden)void recheckPanel();},30000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void recheckPanel();});
 }
 function restoreOnRecovery(){
- if(!token||!work.hidden||document.hidden)return;
+ if(document.hidden)return;
+ if(!token){if(!nonce&&!mailStep&&!form.hidden)void challenge();return;}
+ if(!work.hidden)return;
  if(restoringTeam)restoreAgain=true;else void restore();
 }
 window.addEventListener("online",restoreOnRecovery);
