@@ -122,5 +122,8 @@
  window.addEventListener("freeman-server-restored",()=>{last=null;check();});
  document.addEventListener("visibilitychange",check);
  window.FreemanSessionVault?.ready?.then(check,check);
- check();setInterval(check,18000);
+ let checkTimer;
+ function planCheck(){clearTimeout(checkTimer);if(!document.hidden)checkTimer=setTimeout(()=>{check();planCheck();},18000);}
+ document.addEventListener("visibilitychange",planCheck);
+ check();planCheck();
 })();

@@ -18,7 +18,7 @@ window.freemanServerFetch=async(input,options)=>{
  let url;try{url=new URL(input,location.href);}catch{return fetch(input,options);}
  if(url.origin!==primary||url.username||url.password||!url.pathname.startsWith(prefix)||!allowed.has(url.pathname.slice(prefix.length)))return fetch(input,options);
  if(!chosen&&selection){
-  let cap;try{await Promise.race([selection,new Promise(resolve=>{cap=setTimeout(resolve,2500);})]);}
+  let cap;try{await Promise.race([selection,new Promise(resolve=>{cap=setTimeout(resolve,1500);})]);}
   finally{clearTimeout(cap);}
  }
  if(options?.signal?.aborted)throw options.signal.reason??new DOMException("Aborted","AbortError");
@@ -33,7 +33,7 @@ window.freemanServerFetch=async(input,options)=>{
   return r;
  }catch(e){
   const callerAbort=options?.signal?.aborted===true;
-  if(!callerAbort||options.signal.reason?.name==="TimeoutError"||(!document.hidden&&Date.now()-start>=7000))backendFailed(used);
+  if(!callerAbort||options.signal.reason?.name==="TimeoutError"||(!document.hidden&&Date.now()-start>=4000))backendFailed(used);
   throw e;
  }
 };
@@ -135,7 +135,11 @@ window.addEventListener("online",()=>{suspend();void probe();});
 const wakeIfStale=()=>{if(!document.hidden&&Date.now()-lastProbeStarted>=4000)void probe();};
 window.addEventListener("pageshow",e=>{if(e.persisted)void probe();});
 window.addEventListener("focus",wakeIfStale);
-navigator.connection?.addEventListener?.("change",wakeIfStale);
+let networkChangeTimer;
+navigator.connection?.addEventListener?.("change",()=>{
+ clearTimeout(networkChangeTimer);
+ networkChangeTimer=setTimeout(()=>{if(!document.hidden){suspend();void probe();}},350);
+});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)suspend();else void probe();});
 void probe();
 })();

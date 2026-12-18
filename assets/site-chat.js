@@ -47,7 +47,7 @@
   const key=JSON.stringify(texts.map(r=>[r.id,r.text]));
   if(key===editStamp&&(editRequest||Date.now()-editChecked<15000))return;
   editRequest?.abort();const c=new AbortController();editRequest=c;editStamp=key;
-  const timer=setTimeout(()=>c.abort(),5000);
+  const timer=setTimeout(()=>c.abort(new DOMException("Timeout","TimeoutError")),9000);
   void (async()=>{
    try{
     const r=await editApi(current,{ids:ids.join(",")},null,c.signal);
@@ -204,7 +204,7 @@
   const key=ids.join(","),current=auth;
   if(!ids.length||!current||document.hidden||(replyLoad&&replyStamp===key)||(key===replyStamp&&Date.now()-replyChecked<15000))return;
   replyLoad?.abort();const c=new AbortController();replyLoad=c;replyStamp=key;
-  const timeout=setTimeout(()=>c.abort(),5000);
+  const timeout=setTimeout(()=>c.abort(new DOMException("Timeout","TimeoutError")),9000);
   void (async()=>{
    try{
     const response=await replyApi(current,{ids:key},null,c.signal);
