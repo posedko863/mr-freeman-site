@@ -251,6 +251,7 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
  const requestedLogin=new URLSearchParams(window.location.search).get("account")||"";
  let visitedAccount=false;
  const count=create("p");count.setAttribute("role","status");
+ const search=create("input");search.type="search";search.placeholder="Поиск по имени или логину";search.setAttribute("aria-label","Поиск участников");
  const filter=create("input");filter.type="checkbox";filter.disabled=true;
  const filterLine=create("label","Только с действующим входом");filterLine.prepend(filter);
  const noMatch=create("p","Сейчас нет пользователей с действующим входом.");noMatch.hidden=true;
@@ -289,14 +290,14 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
  const ownerStats=statsSection({label:"Статистика аккаунтов",showAccounts:true,
   fetchStats:()=>request("owner-account-stats",{owner:getToken()}),
   changeNetwork:(id,operation)=>request("owner-network-block",{owner:getToken(),data:{id,operation}})});
- list.before(count,filterLine,note,noMatch,sessionPanel,ownerStats,levels);
+ list.before(count,search,filterLine,note,noMatch,sessionPanel,ownerStats,levels);
  let generation=0,resetBusy=false,resetExpiry=0;
  function applyFilter(){
   let shown=0;
-  for(const card of list.children){card.hidden=filter.checked&&card.dataset.signedIn!=="true";if(!card.hidden)shown++;}
-  noMatch.hidden=!filter.checked||shown>0;
+  for(const card of list.children){card.hidden=(filter.checked&&card.dataset.signedIn!=="true")||!(card.dataset.search||"").includes(search.value.trim().toLowerCase());if(!card.hidden)shown++;}
+  noMatch.textContent="Нет участников по выбранным условиям.";noMatch.hidden=shown>0;
  }
- filter.onchange=applyFilter;
+ filter.onchange=applyFilter;search.oninput=applyFilter;
  function clearCode(){clearTimeout(resetExpiry);resetExpiry=0;code.hidden=true;code.value="";}
  function clear(){generation++;list.replaceChildren();draft.replaceChildren();filter.checked=false;filter.disabled=true;count.textContent="";noMatch.hidden=true;clearCode();status.textContent="";sessionStatus.textContent="";includeOwner.checked=false;ownerStats.resetStats();}
  function error(e){if(e.status===401)authLost();else status.textContent="Действие не удалось. Обнови список и попробуй ещё раз.";}
@@ -310,7 +311,7 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
    for(const a of data.accounts){
     const card=create("article");card.className="panel";
     const display=create("strong",(a.admin_name||a.name)+" · @"+a.login);applyNameStyle(display,adminNameRole(a),a.admin_color);card.append(display);
-    card.dataset.signedIn=String(a.signed_in===true);
+    card.dataset.signedIn=String(a.signed_in===true);card.dataset.search=((a.admin_name||"")+" "+a.name+" "+a.login).toLowerCase();
     if(a.signed_in===true){
      const terminate=button("Завершить сеанс",async()=>{
       if(terminate.disabled||!confirm("Завершить сеанс @"+a.login+"? Пользователь сможет войти заново."))return;
@@ -512,7 +513,7 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
     remove.setAttribute("aria-label","Удалить аккаунт @"+a.login+" навсегда");
     remove.setAttribute("aria-describedby",warning.id);
     dangerZone.append(warning,remove);card.append(dangerZone);
-    list.append(card);
+    const menu=create("details");menu.className="team-participant-menu";const heading=create("summary");heading.className="button";heading.style.cssText="cursor:pointer;padding:6px 10px;font-size:.9rem;max-width:260px;overflow-wrap:anywhere";heading.append(display,document.createTextNode(a.signed_in===true?" · Вошёл":" · Вне сеанса"));menu.append(heading);while(card.firstChild)menu.append(card.firstChild);card.append(menu);card.style.padding="6px";if(a.login===requestedLogin)menu.open=true;list.append(card);
    }
    applyFilter();
    if(!data.submissions.length)draft.append(create("p","Черновиков от команды пока нет."));
