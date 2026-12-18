@@ -13,7 +13,7 @@ const fmt=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?date.fo
 const make=(t,v,cls)=>{const n=document.createElement(t);if(v!==undefined)n.textContent=v;if(cls)n.className=cls;return n;};
 const session=()=>{try{const v=sessionStorage.getItem(sessionKey)||"";return /^[a-f0-9]{64}$/.test(v)?v:"";}catch{return "";}};
 let current="",busy=false,epoch=0,lastData=null;
-function hide(message,showLogin=true){epoch++;current="";lastData=null;work.hidden=true;login.hidden=!showLogin;status.textContent=message;for(const k of ["services","events","history","warning-list","error-list","recovery-list","auth-errors","denial-list","governance-list"])by(k).replaceChildren();}
+function hide(message,showLogin=true){epoch++;current="";lastData=null;work.hidden=true;login.hidden=!showLogin;status.textContent=message;for(const k of ["services","events","history","warning-list","error-list","recovery-list","auth-errors","denial-list","governance-list","push-list"])by(k).replaceChildren();}
 function liText(s){return make("li",s);}
 function list(id,rows,empty){by(id).replaceChildren(...(rows.length?rows:[liText(empty)]));}
 function time(v){const n=make("time",fmt(v));if(v)n.dateTime=v;return n;}
@@ -38,6 +38,14 @@ function render(d){
  list("recovery-list",(d.recoveries||[]).map(x=>{const n=make("li",x.outcome==="created"?"Копия создана":x.outcome==="already_exists"?"Копия уже существовала":"Попытка не удалась");n.append(time(x.attempted_at),make("p",x.detail),make("span","Дата копии UTC: "+x.backup_day,"meta"));return n;}),"Восстановление пока не понадобилось.");
  by("auth-total").textContent=String(d.auth_total??0);
  list("auth-errors",(d.authFailures||[]).map(x=>{const n=make("li",(x.login?"@"+x.login:"Аккаунт не определён")+" · "+(authActions[x.action]||"Авторизация"));n.append(make("p",(authCauses[x.cause]||"Не удалось выполнить запрос")+" · "+x.attempts+" попыток"),time(x.last_seen));return n;}),"Новых зафиксированных отказов пока нет.");
+ const pushEnabled=d.control.system_push_enabled===true;
+ by("push-eligible").textContent=String(d.pushInfo?.eligible??0);
+ by("push-state").textContent=d.pushInfo?.allowed===true?"Включена":pushEnabled?"Приостановлена политикой":"Отключена";
+ by("push-rule").setAttribute("aria-pressed",String(pushEnabled));
+ by("push-rule").textContent=pushEnabled?"Отключить системные push":"Включить системные push";
+ const pushKinds={test:"Тест",incident:"Сбой",recovery:"Восстановление",warning:"Предупреждение"};
+ const pushStates={queued:"Ожидает повторной отправки",leased:"Запланировано",sending:"Отправляется",accepted:"Принято push-провайдером",no_subscription:"Нет активной подписки",failed:"Доставка не подтверждена",paused:"Приостановлено",expired:"Истёк срок доставки"};
+ list("push-list",(d.pushDeliveries||[]).map(x=>{const n=make("li",(pushKinds[x.kind]||"Система")+" · "+(pushStates[x.state]||"Ожидание"));n.append(time(x.created_at),make("span","Попыток: "+x.attempts+(x.eligible==null?"":" · принято: "+(x.accepted??0)+"/"+x.eligible),"meta"));return n;}),"Уведомлений для доставки пока нет.");
  const policyEnabled=d.control.governance_warning_enabled===true;
  by("governance-denials").textContent=String(d.governanceCounts?.denials??0);
  by("governance-warnings").textContent=String(d.governanceCounts?.warnings??0);
@@ -59,7 +67,7 @@ async function request(body){
  if(busy||document.hidden)return;
  const token=session();if(!token){hide("Раздел доступен только владельцу сайта.");return;}
  if(current&&current!==token)hide("Проверяем новый сеанс…",false);
- current=token;const turn=epoch;busy=true;by("check").disabled=by("rule").disabled=by("recovery-rule").disabled=by("governance-rule").disabled=true;
+ current=token;const turn=epoch;busy=true;by("check").disabled=by("rule").disabled=by("recovery-rule").disabled=by("governance-rule").disabled=by("push-rule").disabled=by("push-test").disabled=true;
  if(body)status.textContent="Выполняем запрос…";
  try{
   const headers={apikey,"x-moderator-key":token};if(body)headers["Content-Type"]="application/json";
@@ -68,14 +76,16 @@ async function request(body){
   if([401,403].includes(r.status)){hide("Сеанс владельца не подтверждён. Войди снова.");return;}
   if(!r.ok)throw Error();
   const d=await r.json();if(turn!==epoch||session()!==token)return;
-  render(d);status.textContent=body?.action==="check"?(d.started?"Проверка запущена. Сетевой результат появится в следующем цикле.":"Проверка уже запускалась недавно. Подожди минуту."):body?"Настройка или действие сохранены.":"";
+  render(d);status.textContent=body?.action==="check"?(d.started?"Проверка запущена. Сетевой результат появится в следующем цикле.":"Проверка уже запускалась недавно. Подожди минуту."):body?.action==="push-test"?(d.pushQueued?"Тест поставлен в очередь; обновим статус доставки.":"Тест недоступен: настройка отключена или тест недавно отправлялся."):body?"Настройка или действие сохранены.":"";
  }catch{if(turn===epoch){if(!lastData)work.hidden=true;status.textContent="Сервер не ответил. Данные могут быть устаревшими; повторим проверку.";}}
- finally{busy=false;by("check").disabled=by("rule").disabled=by("recovery-rule").disabled=by("governance-rule").disabled=false;}
+ finally{busy=false;by("check").disabled=by("rule").disabled=by("recovery-rule").disabled=by("governance-rule").disabled=by("push-rule").disabled=by("push-test").disabled=false;}
 }
 by("check").onclick=()=>void request({action:"check"});
 by("rule").onclick=()=>{if(!lastData)return;const enabled=!lastData.warning_enabled;if(confirm(enabled?"Включить автоматические предупреждения?":"Отключить автоматические предупреждения? Защита решений владельца продолжит действовать."))void request({action:"warning-rule",enabled});};
 by("recovery-rule").onclick=()=>{if(!lastData)return;const enabled=lastData.control.recovery_enabled!==true;if(confirm(enabled?"Включить безопасное создание пропущенных копий?":"Приостановить автовосстановление? Мониторинг продолжится."))void request({action:"recovery-rule",enabled});};
 by("governance-rule").onclick=()=>{if(!lastData)return;const enabled=lastData.control.governance_warning_enabled!==true;if(confirm(enabled?"Включить предупреждения за превышение полномочий?":"Отключить предупреждения? Защита и журнал продолжат работать."))void request({action:"governance-rule",enabled});};
+by("push-rule").onclick=()=>{if(!lastData)return;const enabled=lastData.control.system_push_enabled!==true;if(confirm(enabled?"Включить системные push?":"Отключить только системные push? Уведомления в панели останутся."))void request({action:"push-rule",enabled});};
+by("push-test").onclick=()=>{if(lastData&&confirm("Отправить тестовое уведомление на активные подписки владельца?"))void request({action:"push-test"});};
 window.addEventListener("freeman-session-invalidated",e=>{if(e.detail?.mode==="owner")hide("Сеанс завершён.");});
 for(const event of ["online","freeman-server-restored","pageshow","storage"])window.addEventListener(event,()=>{if(!session())hide("Сеанс владельца не найден.");else void request();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void request();});

@@ -13,7 +13,7 @@ async function read(req){
  try{const v=JSON.parse(s+decoder.decode());return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}
 }
 async function snapshot(db){
- const [control]=await db`select last_tick,recovery_enabled,governance_warning_enabled,clock_timestamp() as server_now from freeman_system.control where singleton`;
+ const [control]=await db`select last_tick,recovery_enabled,governance_warning_enabled,system_push_enabled,clock_timestamp() as server_now from freeman_system.control where singleton`;
  const [rule]=await db`select enabled from freeman_modlog.owner_protection_warning_rule where singleton`;
  const checks=await db`select name,last_checked,healthy,detail,consecutive_failures,incident from freeman_system.check_state order by name`;
  const pending=await db`select name,queued_at from freeman_system.pending order by name`;
@@ -26,6 +26,8 @@ async function snapshot(db){
  const governanceDenials=await db`select d.id::text,d.rule,d.created_at,a.login as actor_login,b.login as target_login from freeman_system.governance_denials d left join freeman_comments.team_accounts a on a.id=d.actor_id left join freeman_comments.team_accounts b on b.id=d.target_id order by d.id desc limit 80`;
  const governanceWarnings=await db`select w.id::text,w.rule,w.created_at,w.read_at is not null as read,a.login from freeman_system.governance_warnings w left join freeman_comments.team_accounts a on a.id=w.account_id order by w.id desc limit 40`;
  const [governanceCounts]=await db`select (select count(*)::int from freeman_system.governance_denials where created_at>=now()-interval '24 hours') as denials,(select count(*)::int from freeman_system.governance_warnings where created_at>=now()-interval '24 hours') as warnings`;
+ const pushDeliveries=await db`select id::text,kind,state,created_at,finished_at,attempts,eligible,accepted from freeman_system.push_outbox order by id desc limit 30`;
+ const [pushInfo]=await db`select freeman_system.push_allowed() as allowed,(select count(*)::int from freeman_comments.mention_push_subscriptions s join freeman_comments.moderator_sessions m on s.recipient_key='owner' and s.recipient_account_id is null and m.login='mrfreeman' and m.started_at=s.session_started_at and m.expires_at>clock_timestamp() and m.active_seconds<86400 and m.last_active_at>clock_timestamp()-interval '48 hours') as eligible`;
  const [counts]=await db`select
  (select count(*)::int from freeman_modlog.owner_protection_warnings where created_at>=now()-interval '24 hours') as warnings,
  (select count(*)::int from freeman_modlog.command_errors where not actor_is_owner and phase='server' and created_at>=now()-interval '24 hours') as errors,
@@ -35,9 +37,9 @@ async function snapshot(db){
  (select count(*)::int from freeman_comments.staff_role_delegation_audit where created_at>=now()-interval '24 hours') as role_changes`;
  const warnings=await db`select w.id::text,w.created_at,w.read_at is not null as read,a.login from freeman_modlog.owner_protection_warnings w left join freeman_comments.team_accounts a on a.id=w.account_id order by w.id desc limit 30`;
  const commandErrors=await db`select source,error_code,count(*)::int as count from freeman_modlog.command_errors where not actor_is_owner and phase='server' and created_at>=now()-interval '24 hours' group by source,error_code order by count(*) desc limit 20`;
- return {governanceDenials,governanceWarnings,governanceCounts,recoveries,authFailures,auth_total:authTotal.total,warnings,commandErrors,control,warning_enabled:rule?.enabled===true,checks,pending,events,unread:unread.count,history,counts};
+ return {pushDeliveries,pushInfo,governanceDenials,governanceWarnings,governanceCounts,recoveries,authFailures,auth_total:authTotal.total,warnings,commandErrors,control,warning_enabled:rule?.enabled===true,checks,pending,events,unread:unread.count,history,counts};
 }
-const protectedSettings=new Set(["warning-rule","recovery-rule","governance-rule"]);
+const protectedSettings=new Set(["warning-rule","recovery-rule","governance-rule","push-rule"]);
 async function auditStaffWrite(db,tokenHash,body){
  if(!body||!protectedSettings.has(body.action)||typeof body.enabled!=="boolean")return;
  const [staff]=await db`select a.id from freeman_comments.team_sessions s join freeman_comments.team_accounts a on a.id=s.account_id
@@ -62,12 +64,12 @@ Deno.serve(async req=>{
   }
   if(!tokenPat.test(token??""))return fail("owner_only",401);
   const body=req.method==="POST"?await read(req):null;
-  if(req.method==="POST"&&(!body||!["check","warning-rule","recovery-rule","governance-rule","ack"].includes(body.action)))return fail("input",400);
+  if(req.method==="POST"&&(!body||!["check","warning-rule","recovery-rule","governance-rule","push-rule","push-test","ack"].includes(body.action)))return fail("input",400);
   const digest=await hash(token);
   return await sql.begin(async db=>{
    const [owner]=await db`select 1 from freeman_comments.moderator_sessions s where s.login='mrfreeman' and s.token_hash=${digest} and s.expires_at>clock_timestamp() and s.active_seconds<86400 and s.last_active_at>clock_timestamp()-interval '48 hours' for share of s`;
    if(!owner){await auditStaffWrite(db,digest,body);return fail("owner_only",401);}
-   let started=null;
+   let started=null,pushQueued=null;
    if(body?.action==="check"){
     const [r]=await db`select freeman_system.tick() as started`;started=r.started;
    }
@@ -98,11 +100,25 @@ Deno.serve(async req=>{
      await db`insert into freeman_system.events(kind,name,label,read_at) values('settings','governance',${body.enabled?"Владелец включил предупреждения за превышение полномочий":"Владелец выключил предупреждения за превышение полномочий"},clock_timestamp())`;
     }
    }
+   if(body?.action==="push-rule"){
+    if(typeof body.enabled!=="boolean")return fail("input",400);
+    const [prior]=await db`select system_push_enabled from freeman_system.control where singleton for update`;
+    if(!prior)return fail("unavailable",503);
+    if(prior.system_push_enabled!==body.enabled){
+     await db`update freeman_system.control set system_push_enabled=${body.enabled},push_enabled_since=case when ${body.enabled} then clock_timestamp() else push_enabled_since end where singleton`;
+     await db`insert into freeman_system.events(kind,name,label,read_at) values('settings','push',${body.enabled?"Владелец включил системные push-уведомления":"Владелец выключил системные push-уведомления"},clock_timestamp())`;
+     if(!body.enabled)await db`select freeman_system.dispatch_push()`;
+    }
+   }
+   if(body?.action==="push-test"){
+    const [r]=await db`select freeman_system.queue_push_test() as queued`;pushQueued=r.queued;
+    if(pushQueued)await db`select freeman_system.dispatch_push()`;
+   }
    if(body?.action==="ack"){
     if(typeof body.id!=="string"||!idPat.test(body.id))return fail("input",400);
     await db`update freeman_system.events set read_at=coalesce(read_at,clock_timestamp()) where id=${body.id}::bigint`;
    }
-   return reply({...await snapshot(db),started});
+   return reply({...await snapshot(db),started,pushQueued});
   });
  }catch(e){console.warn("System monitor error",/^[A-Z0-9]{5}$/.test(e?.code)?e.code:"unknown");return fail("unavailable",503);}
 });

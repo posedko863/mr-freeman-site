@@ -3,13 +3,16 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
 permissions:
   actions: read
 concurrency:
-  group: live-site-health-${{ github.ref }}
+  group: live-site-health-${{ github.ref }}-${{ github.event_name == 'schedule' && 'scheduled' || 'publication' }}
   cancel-in-progress: true
 jobs:
   verify:
+    if: github.event_name != 'schedule'
     name: Главная, галерея и дневник
     runs-on: ubuntu-latest
     timeout-minutes: 6
@@ -102,4 +105,49 @@ jobs:
               time.sleep(delay)
           else:
               raise SystemExit('Проверка сайта не пройдена: ' + reason)
+          PY
+  external:
+    name: Независимый контроль доступности
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions: {}
+    steps:
+      - name: Проверить GitHub Pages и серверный пульс
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, re, time
+          from concurrent.futures import ThreadPoolExecutor
+          from urllib.request import Request, urlopen
+          site = 'https://posedko863.github.io/mr-freeman-site/'
+          public_key = 'sb_publishable_6uE2blpkr_1FydiIWXIMxA_4LpdONyb'
+          routes = {
+              'GitHub Pages': (site + 'version.json', False),
+              'Основной API': ('https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-system-heartbeat', True),
+              'Резервный API': ('https://verbdiztsyltevzshobd.functions.supabase.co/site-system-heartbeat', True)
+          }
+          def probe(item):
+              name, (url, heartbeat) = item
+              headers = {'User-Agent': 'mr-freeman-external-monitor', 'Cache-Control': 'no-cache'}
+              if heartbeat:
+                  headers.update({'Origin': 'https://posedko863.github.io', 'apikey': public_key})
+              try:
+                  with urlopen(Request(url + '?external=' + str(int(time.time())), headers=headers), timeout=12) as r:
+                      if r.status != 200:
+                          return name, False
+                      data = json.loads(r.read(65536))
+                  valid = data.get('ok') is True if heartbeat else bool(re.fullmatch(r'[1-9][0-9]{8,14}', str(data.get('build',''))))
+                  return name, valid
+              except Exception:
+                  return name, False
+          with ThreadPoolExecutor(max_workers=3) as pool:
+              results = dict(pool.map(probe, routes.items()))
+              failed = {name: routes[name] for name, valid in results.items() if not valid}
+              if failed:
+                  time.sleep(20)
+                  results.update(dict(pool.map(probe, failed.items())))
+          for name, valid in results.items():
+              print(f'{name}: {"OK" if valid else "ДВА НЕУДАЧНЫХ ЗАПРОСА"}', flush=True)
+          if not all(results.values()):
+              raise SystemExit('Независимый контроль обнаружил недоступность. Проверьте Actions и панель владельца.')
           PY

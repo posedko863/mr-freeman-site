@@ -53,6 +53,14 @@ layout: null
 <h3>Журнал отклонённых действий</h3><ul id="system-denial-list" class="system-list"></ul>
 <h3>Выданные предупреждения</h3><ul id="system-governance-list" class="system-list"></ul>
 <p class="meta">Журнал хранится 90 дней. Администрация не может изменять правила, скрывать записи или удалять их через сайт. Даже при выключенных предупреждениях сервер продолжает отклонять запрещённые действия.</p></section>
+<section class="panel"><h2>Push и независимый мониторинг</h2>
+<div class="system-metrics"><div><span>Активные подписки владельца</span><strong id="system-push-eligible">—</strong></div><div><span>Настройка доставки</span><strong id="system-push-state">—</strong></div></div>
+<p>Новые сбои, восстановления и предупреждения доставляются на устройства с разрешёнными push-уведомлениями и действующим сеансом владельца. Подробности видны только в панели.</p>
+<button id="system-push-rule" type="button" class="secondary" aria-pressed="false">Проверяем настройку…</button> <button id="system-push-test" type="button" class="secondary">Отправить тестовое уведомление</button>
+<p class="meta">Принятие провайдером не гарантирует показ на телефоне. Настройка браузера и действующий сеанс обязательны. <a href="admin.html?mode=owner">Настройка подписки</a></p>
+<h3>Доставка уведомлений</h3><ul id="system-push-list" class="system-list"></ul>
+<h3>Независимый контроль</h3><p>GitHub Actions проверяет сайт и серверный пульс каждые 15 минут по расписанию. При полном отказе базы собственные push могут не работать; внешний результат остаётся в GitHub Actions.</p>
+<a href="https://github.com/posedko863/mr-freeman-site/actions/workflows/live-site-health.yml" rel="noopener noreferrer">Открыть журнал внешних проверок</a></section>
 <section class="panel"><h2>Уведомления системы</h2><ul id="system-events" class="system-list"></ul></section>
 <section class="panel"><details><summary>Последние 110 проверок</summary><ul id="system-history" class="system-list"></ul></details><p class="meta">Технические результаты сохраняются 30 дней; прочитанные уведомления — до 90 дней.</p></section>
 </div>
