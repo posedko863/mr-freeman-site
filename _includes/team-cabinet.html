@@ -7,7 +7,7 @@
 <label id="team-name-label">Псевдоним<input id="team-name" autocomplete="nickname" minlength="2" maxlength="40" required></label>
 <label for="team-login">Логин аккаунта</label>
 <input id="team-login" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9][a-zA-Z0-9_]{2,23}" maxlength="24" placeholder="Например, user_123" aria-describedby="team-login-hint" title="От 3 до 24 символов: латинские буквы, цифры и подчёркивание. Без пробелов." required>
-<p id="team-login-hint" class="meta">От 3 до 24 символов: латинские буквы, цифры и подчёркивание. Начни с буквы или цифры, не ставь пробелы.</p>
+<p id="team-login-hint" class="meta">От 3 до 24 символов: латинские буквы, цифры и подчёркивание. Начни с буквы или цифры. Пробелы автоматически заменяются на «_».</p>
 <p id="team-login-error" class="meta" aria-live="polite" hidden></p>
 <label id="team-reset-code-label" hidden>Код сброса от Сергея<input id="team-reset-code" autocomplete="off" autocapitalize="characters" spellcheck="false" pattern="[0-9A-Fa-f]{12}" maxlength="12" required disabled></label>
 <label><span id="team-password-label">Пароль (от 12 символов)</span><input id="team-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>

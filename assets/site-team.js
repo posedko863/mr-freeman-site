@@ -652,10 +652,18 @@ loginField.addEventListener("invalid",()=>{
  loginField.setAttribute("aria-describedby","team-login-hint team-login-error");
  loginError.hidden=false;loginError.textContent=hint;
 });
-for(const event of ["input","change"])loginField.addEventListener(event,()=>{
+function refreshLoginField(event){
+ if(event.isComposing)return;
+ const entered=loginField.value,normalized=entered.replace(/\s/g,"_");
+ if(entered!==normalized){
+  const start=loginField.selectionStart,end=loginField.selectionEnd,direction=loginField.selectionDirection;
+  loginField.value=normalized;
+  if(start!==null&&end!==null)loginField.setSelectionRange(start,end,direction||"none");
+ }
  clearLoginError();if(status.textContent===loginRejected)status.textContent="";
  if(ownerTip)ownerTip.hidden=!reservedOwner();
-});
+}
+for(const event of ["input","change","compositionend"])loginField.addEventListener(event,refreshLoginField);
 if(ownerTip)ownerTip.hidden=!reservedOwner();
 function leave(message="Вы вышли из аккаунта."){saveSession("");operation++;area.replaceChildren();work.hidden=true;$("team-sign").hidden=false;$("team-password").value="";status.textContent=message;void challenge();}
 $("team-logout").onclick=async()=>{
