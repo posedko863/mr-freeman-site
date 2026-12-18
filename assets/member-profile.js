@@ -23,7 +23,7 @@
  }
  async function load(){
   job?.abort();const c=new AbortController();job=c;contact.hidden=true;closed.hidden=true;contact.removeAttribute("href");card.hidden=true;status.textContent="Загружаем профиль…";
-  const get=headers=>fetch(endpoint+"?view=profile&handle="+encodeURIComponent(requested),{headers:{apikey,...headers},credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:c.signal});
+  const get=headers=>(window.freemanServerFetch||fetch)(endpoint+"?view=profile&handle="+encodeURIComponent(requested),{headers:{apikey,...headers},credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:c.signal});
   const timer=setTimeout(()=>c.abort(),9000);
   try{
    await window.FreemanSessionVault?.ready;if(job!==c)return;
@@ -36,6 +36,8 @@
   finally{clearTimeout(timer);}
  }
  window.addEventListener("freeman-session-invalidated",()=>void load());
+ window.addEventListener("freeman-server-restored",()=>void load());
+ window.addEventListener("online",()=>void load());
  window.addEventListener("storage",e=>{if(e.key===null||e.key===key||e.key===ownerKey)void load();});
  window.addEventListener("pageshow",e=>{if(e.persisted)void load();});
  void load();

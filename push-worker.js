@@ -18,7 +18,7 @@ function safeTarget(source){
 }
 const offlineCache="freeman-offline-v1";
 const offlineURL=new URL("offline.html",home);
-const allowedPages=new Set(["","index.html","chat.html","settings.html","admin.html","team.html","staff-chat.html","connection.html","updates.html"]);
+const allowedPages=new Set(["","index.html","chat.html","settings.html","admin.html","team.html","staff-chat.html","connection.html","updates.html","profile.html","member-chat.html","moderation-log.html","fio.html"]);
 async function saveOfflinePage(){
  const c=new AbortController(),limit=setTimeout(()=>c.abort(),5000);
  try{

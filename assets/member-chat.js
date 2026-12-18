@@ -31,7 +31,7 @@
  function active(a,g){return g===epoch&&same(a,readAuth());}
  async function req(a,q,body){
   const headers={apikey:key,[a.header]:a.token};if(body)headers["Content-Type"]="application/json";
-  const r=await fetch(endpoint+"?"+new URLSearchParams(q),{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined,
+  const r=await (window.freemanServerFetch||fetch)(endpoint+"?"+new URLSearchParams(q),{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined,
    credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(9000)});
   if(!r.ok){const e=new Error("Request failed");e.status=r.status;throw e;}
   return await r.json();
@@ -147,6 +147,6 @@
   if(active(a,g))void load();
  };
  document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(timer);else sync();});
- for(const event of ["storage","online","freeman-session-invalidated"])window.addEventListener(event,sync);
+ for(const event of ["storage","online","freeman-session-invalidated","freeman-server-restored"])window.addEventListener(event,sync);
  await window.FreemanSessionVault?.ready;sync();
 })();

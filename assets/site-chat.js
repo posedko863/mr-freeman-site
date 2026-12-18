@@ -16,7 +16,7 @@
   const current=auth;if(!current||!canContinue(current))throw Error("No chat session");
   const headers={apikey,[current.mode==="owner"?"x-moderator-key":"x-team-token"]:current.token};
   if(payload)headers["Content-Type"]="application/json";
-  return fetch(endpoint+"-reactions"+(ids?"?"+new URLSearchParams({ids:ids.join(",")}):""),{method:payload?"POST":"GET",headers,signal,
+  return (window.freemanServerFetch||fetch)(endpoint+"-reactions"+(ids?"?"+new URLSearchParams({ids:ids.join(",")}):""),{method:payload?"POST":"GET",headers,signal,
    body:payload?JSON.stringify(payload):undefined,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
  }
  const reactionUI=window.FreemanChatReactions?.create({canRead:()=>!!auth&&valid&&!blocked,canWrite:()=>!!auth&&valid&&!blocked&&canSend,
@@ -29,7 +29,7 @@
  async function editApi(current,query,payload,signal){
   const headers={apikey,[current.mode==="owner"?"x-moderator-key":"x-team-token"]:current.token};
   if(payload)headers["Content-Type"]="application/json";
-  return fetch(endpoint+"-edits"+(query?"?"+new URLSearchParams(query):""),{method:payload?"POST":"GET",headers,signal,
+  return (window.freemanServerFetch||fetch)(endpoint+"-edits"+(query?"?"+new URLSearchParams(query):""),{method:payload?"POST":"GET",headers,signal,
    body:payload?JSON.stringify(payload):undefined,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
  }
  function paintEditMarks(){
@@ -176,7 +176,7 @@
  async function replyApi(current,query,payload,signal){
   const headers={apikey,[current.mode==="owner"?"x-moderator-key":"x-team-token"]:current.token};
   if(payload)headers["Content-Type"]="application/json";
-  return fetch(endpoint+"-replies"+(query?"?"+new URLSearchParams(query):""),{method:payload?"POST":"GET",headers,signal,
+  return (window.freemanServerFetch||fetch)(endpoint+"-replies"+(query?"?"+new URLSearchParams(query):""),{method:payload?"POST":"GET",headers,signal,
     body:payload?JSON.stringify(payload):undefined,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
  }
  function clearReplies(){
@@ -431,7 +431,7 @@
  }
  async function voiceRequest(query,options={}){
   const active=auth;if(!active||!canContinue(active))throw Error("No chat session");
-  return fetch(endpoint+"-voice?"+new URLSearchParams(query),{...options,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",redirect:"error",
+  return (window.freemanServerFetch||fetch)(endpoint+"-voice?"+new URLSearchParams(query),{...options,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",redirect:"error",
    headers:{apikey,[active.mode==="owner"?"x-moderator-key":"x-team-token"]:active.token,...options.headers}});
  }
  function canContinue(current){if(!same(auth,current))return false;if(!same(current,choose())){gate("Вход изменился. Открой аккаунт и вернись в чат.");return false;}return true;}

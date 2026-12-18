@@ -32,7 +32,7 @@
  async function request(auth,offset=0,body=null){
   const headers={apikey,[auth.header]:auth.token};
   if(body)headers["Content-Type"]="application/json";
-  const res=await fetch(endpoint+"?"+new URLSearchParams({offset:String(offset)}),{headers,method:body?"POST":"GET",body:body?JSON.stringify(body):undefined,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(10000)});
+  const res=await (window.freemanServerFetch||fetch)(endpoint+"?"+new URLSearchParams({offset:String(offset)}),{headers,method:body?"POST":"GET",body:body?JSON.stringify(body):undefined,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(10000)});
   const data=await res.json().catch(()=>null);
   if(!res.ok||!data)throw Object.assign(Error(data?.error||"unavailable"),{status:res.status});
   return data;
@@ -162,6 +162,7 @@
   finally{if(turn===generation){clearing=false;clear.disabled=refresh.disabled=more.disabled=false;}}
  };
  refresh.onclick=()=>void load();
+ window.addEventListener("freeman-server-restored",()=>{if(current&&!busy&&!clearing)void load();});
  more.onclick=()=>{if(next!==null)void load(next);};
  window.addEventListener("freeman-session-invalidated",()=>start());
  window.addEventListener("storage",()=>{if(!same(current,choose()))start();});
