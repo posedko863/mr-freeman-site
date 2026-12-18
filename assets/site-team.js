@@ -290,18 +290,18 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
   fetchStats:()=>request("owner-account-stats",{owner:getToken()}),
   changeNetwork:(id,operation)=>request("owner-network-block",{owner:getToken(),data:{id,operation}})});
  list.before(count,filterLine,note,noMatch,sessionPanel,ownerStats,levels);
- let generation=0;
+ let generation=0,resetBusy=false,resetExpiry=0;
  function applyFilter(){
   let shown=0;
   for(const card of list.children){card.hidden=filter.checked&&card.dataset.signedIn!=="true";if(!card.hidden)shown++;}
   noMatch.hidden=!filter.checked||shown>0;
  }
  filter.onchange=applyFilter;
- function clearCode(){code.hidden=true;code.value="";}
+ function clearCode(){clearTimeout(resetExpiry);resetExpiry=0;code.hidden=true;code.value="";}
  function clear(){generation++;list.replaceChildren();draft.replaceChildren();filter.checked=false;filter.disabled=true;count.textContent="";noMatch.hidden=true;clearCode();status.textContent="";sessionStatus.textContent="";includeOwner.checked=false;ownerStats.resetStats();}
  function error(e){if(e.status===401)authLost();else status.textContent="Действие не удалось. Обнови список и попробуй ещё раз.";}
  const load=async(keepCode=false)=>{
-  const token=getToken();if(!token)return;const g=++generation;if(!keepCode)clearCode();status.textContent="Загружаю…";
+  const token=getToken();if(!token||resetBusy)return;const g=++generation;status.textContent="Загружаю…";
   try{
    const data=await request("owner-list",{owner:token});
    if(g!==generation||getToken()!==token)return;
@@ -445,15 +445,17 @@ window.makeFreemanTeamOwner=({getToken,authLost})=>{
     if(a.role!=="blocked"){
      const reset=button("Выдать код сброса пароля",async()=>{
       if(!confirm("Выдать код сброса пароля для @"+a.login+"? Передавай его только владельцу этого аккаунта."))return;
-      reset.disabled=true;clearCode();const before=generation;
+      if(resetBusy||getToken()!==token)return;
+      resetBusy=true;reset.disabled=true;clearCode();
       try{
        const result=await request("owner-reset",{owner:token,data:{id:a.id}});
-       if(before!==generation||getToken()!==token)return;
-       if(!result.code)throw Error();
+       if(getToken()!==token)return;
+       if(!/^[0-9A-F]{12}$/.test(result.code||""))throw Error();
+       resetExpiry=setTimeout(clearCode,30*60*1000);
        code.value=result.code;code.hidden=false;code.focus();code.select();
        status.textContent="Код сброса для @"+a.login+" действует 30 минут. Передай его лично. Роль не изменится.";
-      }catch(e){if(before===generation)error(e);}
-      finally{reset.disabled=false;}
+      }catch(e){if(getToken()===token){if(e.status===401)authLost();else status.textContent="Не удалось подтвердить выдачу ключа. Не отправляй старый ключ: новый запрос мог его заменить." ;}}
+      finally{resetBusy=false;reset.disabled=false;}
      });
      card.append(" ",reset);
     }
