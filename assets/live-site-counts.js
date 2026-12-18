@@ -31,11 +31,12 @@
    if(![authenticated,guests,authenticated+guests].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error("invalid counts");
    if(render&&visible()&&!again){total.textContent=format.format(authenticated+guests);member.textContent=format.format(authenticated);guest.textContent=format.format(guests);fallback.hidden=true;total.hidden=false;categories.hidden=false;}
   }catch{if(visible()&&!again)unavailable();}
-  finally{working=false;if(visible()){if(again)void update();else timer=setTimeout(update,25000);}}
+  finally{working=false;if(visible()){if(again)void update();else timer=setTimeout(update,window.freemanNetwork?.delay(25000)??25000);}}
  }
  document.addEventListener("visibilitychange",update);
  window.addEventListener("pagehide",()=>{pageActive=false;clearTimeout(timer);});
  window.addEventListener("pageshow",()=>{pageActive=true;void update();});
+ window.addEventListener("offline",()=>clearTimeout(timer));
  for(const type of ["online","freeman-auth-changed","freeman-session-invalidated"])window.addEventListener(type,update);
  window.addEventListener("storage",e=>{if(e.key===null||e.key==="freeman-team-session-v1")void update();});
  Promise.resolve(window.FreemanSessionVault?.ready).catch(()=>{}).then(()=>{ready=true;typeof requestIdleCallback==="function"?requestIdleCallback(update,{timeout:1800}):setTimeout(update,0);});
