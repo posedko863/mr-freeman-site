@@ -1,0 +1,15 @@
+const vm=require('node:vm'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../assets/server-sync.js'),'utf8');
+let events={},requests=[],states=[],primary=true,post=0;
+const win={addEventListener:(n,f)=>events[n]=f,dispatchEvent:e=>states.push(e.type)};
+const doc={hidden:false,body:{append(){}},createElement(){return {setAttribute(){}}},addEventListener:(n,f)=>events[n]=f};
+const nav={onLine:true,connection:{addEventListener:(n,f)=>events["connection:"+n]=f}};
+const location={origin:"https://posedko863.github.io",pathname:"/mr-freeman-site/",href:"https://posedko863.github.io/mr-freeman-site/"};
+const fetch=async(url,opts)=>{requests.push(String(url));if(String(url).includes("push-key")){if(!String(url).includes(".functions.")&&!primary)throw Error("network");return {ok:true,json:async()=>({publicKey:source.match(/expectedKey="([^"]+)"/)[1]})}}if(opts?.method==="POST"){post++;throw Error("lost response")}return {ok:true}};
+const timer=(fn,ms)=>{const t=setTimeout(fn,ms===350||ms===650?2:ms);t.unref();return t};
+vm.runInNewContext(source,{window:win,document:doc,navigator:nav,location,fetch,URL,AbortController,DOMException,Event,performance,setTimeout:timer,clearTimeout});
+(async()=>{const endpoint="https://verbdiztsyltevzshobd.supabase.co/functions/v1/site-chat";
+await new Promise(r=>setTimeout(r,20));await assert.rejects(win.freemanServerFetch(endpoint,{method:"POST"}));assert.equal(post,1);
+primary=false;events["connection:change"]();await new Promise(r=>setTimeout(r,35));
+await win.freemanServerFetch(endpoint,{method:"GET"});assert.match(requests.at(-1),/\.functions\.supabase\.co/);assert.ok(states.includes("freeman-server-restored"));console.log("PASS: single write, network change, backup routing, restored event")})().catch(e=>{console.error(e);process.exitCode=1});
