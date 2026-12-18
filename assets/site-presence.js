@@ -51,7 +51,7 @@
   if(document.hidden||navigator.onLine===false)return;
   const handles=currentHandles();lastHandles=handles.join(",");
   const c=new AbortController();inflight=c;
-  const time=setTimeout(()=>c.abort(),8000);
+  const time=setTimeout(()=>c.abort(new DOMException("Timeout","TimeoutError")),15000);
   try{
    const data=await req(auth,{operation:"presence",active:active(),handles},c.signal);
    if(!c.signal.aborted&&equal(auth,credentials()))accept(data);
@@ -70,7 +70,7 @@
   draw();if(status)status.textContent="Сохраняем…";
   try{
    const handles=currentHandles();lastHandles=handles.join(",");
-   const data=await req(auth,{operation:"visibility",hidden:desired,active:active(),handles},AbortSignal.timeout(8000));
+   const data=await req(auth,{operation:"visibility",hidden:desired,active:active(),handles},AbortSignal.timeout(18000));
    if(!equal(auth,credentials()))return;
    accept(data);
    if(status)status.textContent=data.hidden?"Другие участники не увидят твой статус «В сети».":"Другие смогут видеть, когда ты в сети.";
