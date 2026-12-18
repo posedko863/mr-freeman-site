@@ -26,6 +26,15 @@ layout: null
 <p class="meta">Система сообщает о сбоях после двух неудачных проверок и отслеживает восстановление. Она не меняет права и не наказывает владельца.</p>
 </section>
 <section class="panel"><h2>Доступность и фоновые задачи</h2><div id="system-services" class="system-services"></div></section>
+<section class="panel"><h2>Самовосстановление</h2>
+<p>Пропущенная ежедневная копия создаётся только текущей датой UTC, после подтверждения сбоя. До двух попыток за сутки; пауза между ними — не менее 30 минут. Существующие копии не перезаписываются. Система не меняет права, пароли и настройки публикации.</p>
+<button type="button" id="system-recovery-rule" class="secondary" aria-pressed="false">Проверяем настройку…</button>
+<p id="system-recovery-note" class="meta"></p>
+<h3>История восстановления</h3><ul id="system-recovery-list" class="system-list"></ul></section>
+<section class="panel"><h2>Диагностика авторизации</h2>
+<p><strong id="system-auth-total">—</strong> отказов за последние 24 часа.</p>
+<p class="meta">Причины новых отказов. Указанный логин не доказывает личность того, кто пытался войти. Пароли, коды и адреса сети не сохраняются.</p>
+<ul id="system-auth-errors" class="system-list"></ul></section>
 <section class="panel"><h2>Контроль администрации за 24 часа</h2><div class="system-metrics">
 <div><span>Действия в чате и обсуждениях</span><strong id="system-actions">—</strong></div>
 <div><span>Ошибки команд</span><strong id="system-errors">—</strong></div>

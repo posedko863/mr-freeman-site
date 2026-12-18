@@ -1,0 +1,41 @@
+--- a/index.js
++++ b/index.js
+@@ -795,6 +795,21 @@
+  });
+ }
+ 
++// Log only allowlisted failure outcomes. Never persist body, credentials, IP, or tokens.
++async function diagnosticAuth(action,p,run){
++ let response;
++ try{response=await run();}catch{response=fail("unavailable",503);}
++ if(response.status>=400){
++  try{
++   const {error}=await response.clone().json();
++   const login=typeof p.login==="string"?p.login.trim().toLowerCase():"";
++   const matchedLogin=/^[a-z0-9][a-z0-9_]{2,23}$/.test(login)?login:null;
++   const challenge=action==="login-email-verify"&&typeof p.challenge==="string"&&uuid.test(p.challenge)?p.challenge:null;
++   await sql`select freeman_system.record_auth_failure(${action},${typeof error==="string"?error:"unavailable"},${matchedLogin},${challenge}::uuid)`;
++  }catch{/* A diagnostic failure never blocks or changes authentication. */}
++ }
++ return response;
++}
+ Deno.serve(async req=>{
+  if(new URL(req.url).searchParams.get("action")==="gmail-queue-worker"){
+   try{return await gmailWorker(req);}catch{return fail("unavailable",503);}
+@@ -811,14 +826,14 @@
+   if(action==="session-clock")return await sessionClock(req,isPost);
+   if(action==="profile-contact")return await profileContact(req,isPost,p);
+   if(action==="email-notifications")return await mentionMailPreferences(req,isPost,p);
+-  if(isPost&&["login","register","reset-password","login-email-verify"].includes(action)){
++  if(isPost&&["login","register","reset-password","login-email-verify"].includes(action))return await diagnosticAuth(action,p,async()=>{
+    const key=await networkFingerprint(req);
+    if(await networkBlocked(sql,key))return fail("network_blocked",403);
+    if(!await networkAllowed(req))return waitResponse("rate",429,600);
+    if(action==="reset-password")return await resetPassword(p,key);
+    if(action==="login-email-verify")return await verifyStaffLogin(p,key);
+    return await enter(action,p,key);
+-  }
++  });
+   if(action.startsWith("owner-")){
+    const key=await ownerHash(req);
+    if(!await own(sql,key))return fail("unauthorized",401);
