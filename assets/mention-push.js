@@ -103,11 +103,16 @@
       if(!isCurrent()||runningTest!==run)return;
       if(result?.test_id===run.id){
         backgroundStatus.textContent=result.result==="created"?"Телефон получил push, и браузер создал уведомление. Если его нет в шторке, проверь уведомления приложения браузера в Android.":result.result==="blocked"?"Телефон получил push, но браузер не смог показать уведомление. Проверь разрешения браузера и сайта.":"Телефон получил push после истечения срока теста.";
-        if(Number.isFinite(result.at)&&result.at>=run.at)backgroundStatus.textContent+=" Время от запуска теста: "+((result.at-run.at)/1000).toFixed(1)+" с (включая запланированную задержку).";
+        const received=Number.isFinite(result.received_at)?result.received_at:result.at;
+        if(Number.isFinite(received)&&received>=run.at)backgroundStatus.textContent+=" От подтверждения запуска до получения: "+((received-run.at)/1000).toFixed(1)+" с (включая запланированную задержку).";
+        if(result.visible===false)backgroundStatus.textContent+=" В момент получения ни одна вкладка сайта не была видима.";
+        else if(result.visible===true)backgroundStatus.textContent+=" В момент получения сайт был видим.";
+        if(result.result==="created"&&Number.isFinite(result.at)&&Number.isFinite(result.received_at)&&result.at>=result.received_at)backgroundStatus.textContent+=" Обработка уведомления браузером: "+((result.at-result.received_at)/1000).toFixed(2)+" с.";
+        backgroundStatus.textContent+=" Состояние блокировки экрана браузер не определяет.";
         return;
       }
       const seconds=Math.ceil((run.at+12000-Date.now())/1000);
-      if(seconds>0)backgroundStatus.textContent="Сверни сайт сейчас. Тест отправится через "+seconds+" с.";
+      if(seconds>0)backgroundStatus.textContent= "Сверни сайт или заблокируй экран сейчас. Тест отправится через "+seconds+" с.";
       else if(Date.now()-run.at<320000)backgroundStatus.textContent="Ждём, пока браузер получит push. Проверь шторку. Доставка может занять до 5 минут.";
       else {backgroundStatus.textContent="За 5 минут браузер не подтвердил получение фонового push.";return;}
       if(!document.hidden)bgTimer=setTimeout(checkBackground,1300);
@@ -259,3 +264,4 @@
     new MutationObserver(sync).observe(ownerTabs,{attributes:true,attributeFilter:["hidden"]});sync();window.addEventListener("pageshow",sync);
   }
 })();
+
