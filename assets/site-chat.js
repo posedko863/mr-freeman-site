@@ -155,7 +155,8 @@
   }catch{}
   count();
  }
- const voiceReplyDrafts=new WeakMap(),replyLinks=new Map(),localReplies=new Map();
+ const voiceReplyDrafts=new WeakMap(),replyLinks=new Map(),localReplies=new Map(),pendingReplyNotices=new Map();
+ const replyPendingText="Сообщение отправлено. Привязку ответа ещё не удалось подтвердить. Повторно отправлять сообщение не нужно.";
  const replyBar=el("div");replyBar.className="chat-reply-draft";replyBar.hidden=true;
  const replyLabel=el("span");replyLabel.setAttribute("role","status");
  const replyCancel=mini("×",()=>selectReply(null));replyCancel.setAttribute("aria-label","Отменить ответ");
@@ -179,7 +180,7 @@
     body:payload?JSON.stringify(payload):undefined,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
  }
  function clearReplies(){
-  selectReply(null,false,false);replyLoad?.abort();replyLoad=null;replyStamp="";replyChecked=0;replyLinks.clear();localReplies.clear();
+  selectReply(null,false,false);replyLoad?.abort();replyLoad=null;replyStamp="";replyChecked=0;replyLinks.clear();localReplies.clear();pendingReplyNotices.clear();
  }
  function drawReplyLinks(){
   const rows=lastChat?lastChat.rows.filter(row=>!personalHidden.has(row.handle.toLowerCase())):[];
@@ -210,25 +211,59 @@
     if(!response.ok)return;
     const data=await response.json();if(c.signal.aborted||!same(current,auth)||!Array.isArray(data.replies))return;
     const requested=new Set(ids);replyLinks.clear();
-    for(const r of data.replies)if(requested.has(r.id)&&(r.target===null||replyId(r.target))){replyLinks.set(r.id,r.target);localReplies.delete(r.id);}
+    for(const r of data.replies)if(requested.has(r.id)&&(r.target===null||replyId(r.target))){
+     replyLinks.set(r.id,r.target);localReplies.delete(r.id);
+     const pending=pendingReplyNotices.get(r.id);
+     if(pending&&(r.target===pending.target||r.target===null)){
+      pendingReplyNotices.delete(r.id);
+      if(pending.report.textContent===replyPendingText)pending.report.textContent=r.target===null?"Ответ сохранён, но исходное сообщение недоступно.":"Ответ отправлен.";
+     }
+    }
+    for(const [id,pending] of pendingReplyNotices)if(Date.now()>pending.until)pendingReplyNotices.delete(id);
     for(const id of localReplies.keys())if(!requested.has(id))localReplies.delete(id);
     replyChecked=Date.now();drawReplyLinks();
    }catch{}finally{clearTimeout(timeout);if(replyLoad===c)replyLoad=null;}
   })();
  }
  async function saveReply(current,id,draft){
-  if(!draft)return true;
-  if(!replyId(id)||!same(current,auth))return false;
-  for(let attempt=0;attempt<2;attempt++){
-   const c=new AbortController(),timeout=setTimeout(()=>c.abort(),2500);
+  if(!draft)return "linked";
+  if(!replyId(id)||!replyId(draft.id)||!same(current,auth))return "rejected";
+  const linked=()=>{
+   if(!same(current,auth))return "pending";
+   localReplies.set(id,draft.id);replyChecked=0;drawReplyLinks();return "linked";
+  };
+  async function recheck(){
+   if(!same(current,auth))return null;
    try{
-    const r=await replyApi(current,null,{id,target:draft.id},c.signal);
-    if(r.ok&&same(current,auth)){localReplies.set(id,draft.id);replyChecked=0;drawReplyLinks();return true;}
-    if(r.status<500)return false;
-   }catch{}finally{clearTimeout(timeout);}
-   if(!same(current,auth))break;
+    const r=await replyApi(current,{ids:id},null,AbortSignal.timeout(4200));
+    if(!r.ok||!same(current,auth))return null;
+    const data=await r.json();
+    const row=Array.isArray(data?.replies)?data.replies.find(x=>x?.id===id):null;
+    if(row?.target===draft.id)return linked();
+    if(row?.target===null&&same(current,auth)){
+     replyLinks.set(id,null);localReplies.delete(id);drawReplyLinks();return "unavailable";
+    }
+   }catch{}
+   return null;
   }
-  return false;
+  for(let attempt=0;attempt<2&&same(current,auth);attempt++){
+   try{
+    const r=await replyApi(current,null,{id,target:draft.id},AbortSignal.timeout(attempt===0?5200:4200));
+    if(r.ok)return linked();
+    if(r.status>=400&&r.status<500&&r.status!==408&&r.status!==429)return await recheck()||"rejected";
+   }catch{}
+   const state=await recheck();if(state)return state;
+  }
+  return "pending";
+ }
+ function reportReply(current,id,draft,state,report,voice=false){
+  if(!same(current,auth))return;
+  if(state==="linked"){if(!voice)report.textContent=draft?"Ответ отправлен.":"Сообщение отправлено.";return;}
+  if(state==="unavailable"){report.textContent="Ответ сохранён, но исходное сообщение недоступно.";return;}
+  if(state==="rejected"){report.textContent="Сообщение отправлено. Привязка ответа отклонена.";return;}
+  report.textContent=replyPendingText;
+  if(replyId(id)&&draft)pendingReplyNotices.set(id,{target:draft.id,report,until:Date.now()+300000});
+  replyChecked=0;
  }
  function tokenFrom(area,key){try{const value=window[area].getItem(key)||"";return /^[a-f0-9]{64}$/.test(value)?value:"";}catch{return "";}}
  function choose(){
@@ -758,8 +793,8 @@
     sendAttempt=null;
     if(replyDraft===draft)selectReply(null);else saveDraft();
     clearMentions();count();followNext=true;
-    const linked=await saveReply(current,r.data?.id,draft);
-    if(same(auth,current))report.textContent=linked?(draft?"Ответ отправлен.":"Сообщение отправлено."):"Сообщение отправлено, но привязать ответ не удалось.";
+    const state=await saveReply(current,r.data?.id,draft);
+    reportReply(current,r.data?.id,draft,state,report);
    }
    else if(operation==="delete-own")report.textContent="Сообщение удалено для всех.";
    else {if(commandDraft!==null&&text.value===commandDraft){text.value="";clearMentions();count();}report.textContent="Действие выполнено.";}
@@ -851,7 +886,8 @@
     if(result.status===201&&draft&&same(auth,current)){
      const data=await result.clone().json().catch(()=>({}));
      if(replyDraft===draft)selectReply(null);
-     if(!await saveReply(current,data.id,draft)&&same(auth,current))action.textContent="Голосовое отправлено, но привязать ответ не удалось.";
+     const state=await saveReply(current,data.id,draft);
+     reportReply(current,data.id,draft,state,action,true);
     }
     return result;
    },
