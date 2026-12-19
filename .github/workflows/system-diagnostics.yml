@@ -17,6 +17,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Critical JavaScript syntax
+        run: |
+          for file in assets/server-sync.js assets/site-live.js assets/mention-push.js assets/session-vault.js assets/session-clock.js assets/site-chat.js assets/site-team.js push-worker.js; do
+            node --check "$file" || exit 1
+          done
       - name: Static diagnostics
         run: python3 scripts/system-diagnostics.py
       - name: Published site availability
