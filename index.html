@@ -428,7 +428,7 @@ async function refreshContent(){
  contentBusy=true;lastContentCheck=Date.now();
  const opts={headers:{apikey:cmsKey},cache:"no-store",credentials:"omit"};
  const control=typeof AbortController==="function"?new AbortController():null;
- const timeout=control?setTimeout(()=>control.abort(),9000):null;if(control)opts.signal=control.signal;
+ const timeout=control?setTimeout(()=>control.abort(new DOMException("Timeout","TimeoutError")),18000):null;if(control)opts.signal=control.signal;
  try{
   let data=null,fresh=false;
   try{const res=await (window.freemanServerFetch||fetch)(cmsApi,opts);if(res.ok){const got=(await res.json()).content;if(got&&Number.isInteger(got.revision)){data=got;lastCMS=got;fresh=true;}}}catch{}
