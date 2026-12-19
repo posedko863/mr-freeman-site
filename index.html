@@ -268,6 +268,11 @@ animation:quickNeonSweep 6s ease-in-out infinite}
   }
 }
 </script>
+<style>
+/* Mobile spacing and accessible horizontal navigation. */
+@media(max-width:700px){header{padding-inline:12px;gap:4px}header > nav{gap:8px;padding-block:0}header > nav a{display:inline-flex;align-items:center;min-height:44px;padding-inline:4px}main section:not(.hero){padding-block:36px}main section[id]{scroll-margin-top:120px}.hero{padding-bottom:30px}}
+@media(pointer:coarse){.brand img,.button,.vk-link,:is(.quick-links a,#shareSite,#site-qr>summary){animation:none}}
+</style>
 </head>
 <body>
 <header><div class="brand"><a href="#top" aria-label="В начало сайта"><img src="assets/emblem-header.webp" width="58" height="58" decoding="async" alt="Эмблема Жизнь от Mr. Freeman"></a><a class="brand-admin">MR. FREEMAN</a><span data-freeman-bell hidden></span></div><nav aria-label="Основная навигация"><a href="#about">Обо мне</a><a href="#life">Моя жизнь</a><a href="#gallery">Фото</a><a href="#diary">Дневник</a><a href="#music">Музыка</a><a href="#goals">Мои цели</a><a href="#contact">Контакты</a><a href="chat.html">Чат</a></nav></header>

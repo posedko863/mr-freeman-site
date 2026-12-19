@@ -89,3 +89,6 @@ textarea{display:block;width:100%;min-height:100px;resize:vertical;padding:.55re
 @media (forced-colors:active){
   :is(.owner-name,.team-admin-name,.team-member-name){text-shadow:none}
 }
+
+/* Keep role colors and glow without continuous repaint on touch devices. */
+@media(pointer:coarse),(prefers-reduced-motion:reduce){:is(.owner-name,.team-admin-name,.team-member-name){animation:none;background-image:none;-webkit-text-fill-color:currentColor;filter:none;text-shadow:0 0 .28em currentColor}}
