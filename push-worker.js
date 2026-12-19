@@ -1,6 +1,6 @@
 "use strict";
 const home=new URL("./",self.registration.scope);
-const site="Жизнь от Mr. Freeman";
+const site="ZORIVANT";
 function safeTarget(source){
   let url;try{url=new URL(String(source),home);}catch{return home.href;}
   if(url.origin!==home.origin||url.username||url.password)return home.href;
