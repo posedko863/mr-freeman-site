@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - name: Проверить синтаксис изменяемых модулей
         run: |
-          for f in assets/{server-sync,site-live,site-presence,live-site-counts,notification-center,staff-alerts,mention-push,system-admin}.js push-worker.js; do
+          for f in assets/{server-sync,site-live,site-presence,live-site-counts,notification-center,staff-alerts,mention-push,system-admin,connection,account-nav,session-clock,site-discussion,site-chat}.js push-worker.js; do
             node --check "$f" || exit 1
           done
       - name: Регрессионные тесты
