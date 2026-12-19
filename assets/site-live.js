@@ -46,7 +46,7 @@ window.makeFreemanLive=({scope,getAuth,onChange,onState,onTyping})=>{
   if(!same(identity,current)){identity=current;cursor=null;typingCursor="0";denied=null;delays=0;}
   if(denied&&same(denied,current)){state(false);return;}
   const a=new AbortController(), serial=++stamp,started=Date.now();flight=a;
-  const limit=setTimeout(()=>a.abort(),24000);
+  const limit=setTimeout(()=>a.abort(new DOMException("Timeout","TimeoutError")),30000);
   let resume=0;
   try{
    const q=new URLSearchParams({scope});

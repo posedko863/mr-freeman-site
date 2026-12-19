@@ -26,11 +26,13 @@ layout: null
 <div><dt>Сеть по данным браузера</dt><dd id="connection-device">—</dd></div>
 <div><dt>VPN</dt><dd>Браузер не сообщает</dd></div>
 <div><dt>Страницы сайта</dt><dd id="connection-pages">—</dd></div>
-<div><dt>Основной сервер</dt><dd id="connection-main">—</dd></div>
-<div><dt>Резервный сервер</dt><dd id="connection-backup">—</dd></div>
+<div><dt>Основной адрес API</dt><dd id="connection-main">—</dd></div>
+<div><dt>Резервный адрес API</dt><dd id="connection-backup">—</dd></div>
 </dl>
 <button type="button" id="connection-test">Проверить ещё раз</button>
 <p id="connection-time"></p>
+<p id="connection-history"></p>
+<p>HTTP-код означает, что адрес ответил, даже если сервер сообщил об ошибке. «Сеть/CORS» означает, что браузер не получил доступный ответ. Оба адреса API ведут к одному серверному проекту.</p>
 <p>Число в миллисекундах показывает, сколько браузер ждал небольшой ответ от этого адреса. Оно зависит от сети и самого сервера. Это не скорость всего интернета и не результат измерения скорости провайдера.</p>
 <p>Можно оставить VPN включённым или выключенным: сайт выбирает адрес, который отвечает. Настройки VPN не считываются.</p>
 </section>

@@ -21,7 +21,7 @@
  function same(a,b){return a?.header===b?.header&&a?.token===b?.token;}
  async function req(auth,body){
   const headers={apikey,[auth.header]:auth.token};if(body)headers["Content-Type"]="application/json";
-  const r=await (window.freemanServerFetch||fetch)(endpoint,{headers,method:body?"POST":"GET",body:body?JSON.stringify(body):undefined,cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(8000)});
+  const r=await (window.freemanServerFetch||fetch)(endpoint,{headers,method:body?"POST":"GET",body:body?JSON.stringify(body):undefined,cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(18000)});
   if(!r.ok)throw Object.assign(Error("alerts"),{status:r.status});return r.json();
  }
  function draw(){
