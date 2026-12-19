@@ -113,7 +113,7 @@
     const owner=active.mode==="owner",endpoint=owner?ownerEndpoint+"?action=session-status":teamEndpoint+"?action=me";
     void (window.freemanServerFetch||fetch)(endpoint,{
       headers:{apikey:key,[owner?"x-moderator-key":"x-team-token"]:active.token},
-      credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(10000)
+      credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(20000)
     }).then(async r=>{
       if(id!==generation||leaving||!same(active,candidate()))return;
       if(r.status===401){
@@ -162,7 +162,7 @@
       await window.freemanPushLogout?.("team",token);
       const r=await (window.freemanServerFetch||fetch)(teamEndpoint+"?action=logout",{
         method:"POST",headers:{apikey:key,"x-team-token":token,"Content-Type":"application/json"},body:"{}",
-        credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(10000)
+        credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(20000)
       });
       if (r.status!==401 && (!r.ok || (await r.json()).ok!==true)) throw Error("Logout was not confirmed");
       await clearTeam(token);
