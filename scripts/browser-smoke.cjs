@@ -1,12 +1,18 @@
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
+const http = require('node:http');
+const ready = () => new Promise(resolve => {
+  const req = http.get('http://127.0.0.1:8765/index.html', res => { res.resume(); res.on('end', () => resolve(res.statusCode === 200)); res.on('error', () => resolve(false)); });
+  req.on('error', () => resolve(false));
+  req.setTimeout(1000, () => req.destroy());
+});
 (async () => {
   const server = spawn('python3', ['-m','http.server','8765','--bind','127.0.0.1'], {stdio:'ignore'});
   let browser;
   try {
     for(let i=0;i<30;i++){
-      try { if((await fetch('http://127.0.0.1:8765/index.html')).ok) break; } catch {}
+      if(await ready()) break;
       await new Promise(r=>setTimeout(r,200));
     }
     browser = await chromium.launch({headless:true});
