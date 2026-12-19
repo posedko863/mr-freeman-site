@@ -47,7 +47,7 @@ jobs:
                   return get(site + path + qs)
               markup, kind = live('')
               html = markup.decode()
-              if kind != 'text/html' or 'Жизнь от Mr. Freeman' not in html or 'rel="canonical"' not in html:
+              if kind != 'text/html' or 'ZORIVANT' not in html or 'rel="canonical"' not in html:
                   raise ValueError('Главная: неверная страница или нет основного адреса')
               # Validate the release announcement after deployment, including future global releases.
               version_raw, version_mime = live('version.json')

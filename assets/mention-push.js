@@ -180,7 +180,7 @@
         const reg=await navigator.serviceWorker.getRegistration(base.href);
         if(!reg?.active){diagStatus.textContent="Фоновая служба сайта ещё не готова. Обнови страницу и попробуй ещё раз.";return;}
         if(!isCurrent())return;
-        await reg.showNotification("Жизнь от Mr. Freeman",{
+        await reg.showNotification("ZORIVANT",{
           body:"Локальный тест: уведомление создано на этом телефоне.",
           icon:new URL("assets/push-icon-192.png",base).href,tag:"freeman-local-diagnostic",
           data:{target:base.href}

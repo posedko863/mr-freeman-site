@@ -57,7 +57,10 @@ function markupTest(){
    new vm.Script(m[2].replace(/\{\{[^}]+\}\}/g,"1797632845"),{filename:file});
   }
  }
- assert.match(read("index.html"),/document\.title=data\.title==='Жизнь от Mr\. Freeman'\?'Жизнь от Mr\. Freeman — личный сайт из Иркутска'/);
+ assert.match(read("index.html"),/document\.title=title==='ZORIVANT'\?'ZORIVANT — личный сайт из Иркутска'/);
+ assert.match(read("index.html"),/<h1 id="site-heading"><span>ZORIVANT<\/span><\/h1>/);
+ assert.equal(JSON.parse(read("manifest.webmanifest")).name,"ZORIVANT");
+ assert.match(read("push-worker.js"),/const site="ZORIVANT"/);
  // Global releases are prepended to _data/releases.json. The three published
  // surfaces must use this same list; routine builds do not change the release number.
  const releases=JSON.parse(read("_data/releases.json"));

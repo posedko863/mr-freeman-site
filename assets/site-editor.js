@@ -159,7 +159,7 @@ window.makeFreemanEditor=({getToken,authLost})=>{
   backupDate.value="";backupPrepare.disabled=false;backupDate.disabled=false;
   for(const opt of Array.from(backupDate.options).slice(1))opt.remove();
  }
- const draft=()=>state.draft;
+ const draft=()=>{const d=state.draft;if(typeof d?.title==="string"&&/^(?:Жизнь от\s+)?Mr\.\s*Freeman$/i.test(d.title.trim()))d.title="ZORIVANT";return d;};
  function buttons(){
   get.disabled=working;const photoPick=fields.querySelector('input[type="file"]');if(photoPick)photoPick.disabled=working;save.disabled=working||!state||!dirty;
   publish.disabled=working||!state||(!dirty&&!state.unpublished);

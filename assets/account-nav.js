@@ -71,7 +71,7 @@
         panel.searchParams.set("mode",mode==="team"?"helper":"owner");
         if(/^\d+$/.test(version||""))panel.searchParams.set("v",version);
         brand.href=panel.href;
-        brand.setAttribute("aria-label","MR. FREEMAN: админ-панель");
+        brand.setAttribute("aria-label","ZORIVANT: админ-панель");
       }else{
         brand.removeAttribute("href");brand.removeAttribute("aria-label");
       }
