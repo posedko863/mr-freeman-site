@@ -750,7 +750,7 @@
  async function load(){
   const current=auth;if(!current||blocked||document.hidden||fetching||posting||!canContinue(current))return;
   stop();
-  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),15000), job={controller};
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(new DOMException("Timeout","TimeoutError")),22000), job={controller};
   fetching=job;controls();
   try{
    const r=await api(current,null,null,controller.signal);if(!canContinue(current))return;
@@ -774,7 +774,7 @@
    saveDraft();
   }
   stop();stopTyping();posting=true;fetching?.controller.abort();controls();report.textContent=operation==="send"?"Отправляем…":"Применяем действие…";
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(new DOMException("Timeout","TimeoutError")),22000);
   try{
    const r=await api(current,operation,payload,controller.signal);if(!canContinue(current))return;
    if(r.code===403&&r.data?.error==="muted"){const until=timeLabel(r.data.until),deadline=Date.parse(r.data.until||"");canSend=false;muteRefreshAt=Number.isFinite(deadline)?Math.max(Date.now()+700,deadline+200):0;report.textContent=until?"Отправка ограничена до "+until+".":"Сейчас можно читать чат, но нельзя отправлять сообщения.";return;}
