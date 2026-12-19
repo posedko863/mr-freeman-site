@@ -18,7 +18,7 @@ class Page(HTMLParser):
         self.viewport = False
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        if a.get("id"):
+        if a.get("id") and "{{" not in a["id"] and "{%" not in a["id"]:
             if a["id"] in self.ids: self.duplicates.add(a["id"])
             self.ids.add(a["id"])
         if tag == "meta" and a.get("name") == "viewport": self.viewport = True
