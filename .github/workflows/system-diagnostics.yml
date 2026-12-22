@@ -1,0 +1,47 @@
+name: System administrator diagnostics
+on:
+  pull_request:
+  push:
+    branches: [main, ui-mobile-refinement-20261219]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Critical JavaScript syntax
+        run: |
+          for file in assets/server-sync.js assets/site-live.js assets/mention-push.js assets/session-vault.js assets/session-clock.js assets/site-chat.js assets/site-team.js push-worker.js; do
+            node --check "$file" || exit 1
+          done
+      - name: Static diagnostics
+        run: python3 scripts/system-diagnostics.py
+      - name: Published site availability
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: curl --fail --silent --show-error --location --max-time 20 --retry 2 https://posedko863.github.io/mr-freeman-site/ -o /dev/null
+      - name: Install browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/freeman-browser" --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/freeman-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Mobile browser smoke test
+        env:
+          NODE_PATH: ${{ runner.temp }}/freeman-browser/node_modules
+        run: node scripts/browser-smoke.cjs
+      - name: Save diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: system-diagnostics
+          path: diagnostics-report.json
+          if-no-files-found: warn
